@@ -9,17 +9,20 @@ import { writeFileSync } from "node:fs";
 import { config, statePath, loadState } from "../lib/config.mjs";
 import { api, IG_USER } from "../lib/meta.mjs";
 import { toLocal } from "../lib/time.mjs";
+import { weeklyExperiment } from "../lib/weekly.mjs";
+import { notify } from "../lib/notify.mjs";
 import { yt, recentVideos } from "../lib/youtube.mjs";
 
 const arg = (k, d) => { const i = process.argv.indexOf("--" + k); return i > 0 ? process.argv[i + 1] : d; };
-const days = Number(arg("days", 60));
+const weekly = process.argv.includes("--weekly");
+const days = Number(arg("days", weekly ? 7 : 60));
 const only = process.argv.slice(2).find((a) => ["instagram", "threads", "youtube"].includes(a));
 const since = Date.now() - days * 86400e3;
 const saved = loadState("insights", { posts: {} });
 const problems = [];
 
 // insights answers come as [{ name, values: [{ value }] }] or [{ name, total_value: { value } }]
-const flat = (data = []) => Object.fromEntries(data.map((m) => [m.name, m.total_value?.value ?? m.values?.at(-1)?.value ?? 0]));
+const flat = (data = []) => Object.fromEntries(data.map((m) => [m.name, m.total_value?.value ?? m.values?.at(-1)?.value]));
 
 async function metrics(platform, id, sets) {
   for (const metric of sets) {
@@ -56,13 +59,13 @@ async function threads() {
 
 async function youtube() {
   const { videos } = await recentVideos(50);
-  const recent = videos.filter((v) => Date.parse(v.at) >= since);
+  const recent = videos.filter((v) => Date.parse(v.at) >= since && Date.parse(v.at) <= Date.now());
   if (!recent.length) return [];
   const stats = (await yt("GET", "/videos", { part: "statistics", id: recent.map((v) => v.id).join(",") })).items || [];
   return recent.map((v) => {
     const st = stats.find((x) => x.id === v.id)?.statistics || {};
     return { platform: "youtube", id: v.id, at: v.at, kind: "short", link: `https://youtube.com/shorts/${v.id}`, text: v.title,
-      views: Number(st.viewCount || 0), likes: Number(st.likeCount || 0), comments: Number(st.commentCount || 0) };
+      views: st.viewCount == null ? undefined : Number(st.viewCount), likes: Number(st.likeCount || 0), comments: Number(st.commentCount || 0) };
   });
 }
 
@@ -79,7 +82,20 @@ const score = (x) => x.views ?? x.reach ?? 0;
 const acts = (x) => (x.likes || 0) + (x.comments || 0) + (x.replies || 0) + (x.shares || 0) + (x.saved || 0) + (x.reposts || 0) + (x.quotes || 0);
 const avg = (a, f) => (a.length ? Math.round(a.reduce((s, x) => s + f(x), 0) / a.length) : 0);
 
-if (process.argv.includes("--json")) { console.log(JSON.stringify({ posts, problems }, null, 1)); process.exit(0); }
+const experiments = weekly ? ["instagram", "threads", "youtube"].filter(p => config[p] && (!only || p === only))
+  .map(p => weeklyExperiment(posts, p)) : undefined;
+if (weekly && !process.argv.includes("--json")) {
+  const messages = experiments.map(e => e.message);
+  if (!messages.length) messages.push("Connect Instagram, Threads or YouTube to collect weekly statistics.");
+  if (problems.length) messages.push("Some statistics could not be retrieved. Results may be incomplete.");
+  const report = [`Next week's experiments · last ${days} days`, ...messages].join("\n\n");
+  console.log(report);
+  if (process.argv.includes("--notify") && !await notify("PostWeft weekly report", report)) {
+    console.error("Weekly notification could not be delivered.");
+    process.exitCode = 1;
+  }
+}
+if (process.argv.includes("--json")) { console.log(JSON.stringify({ posts, problems, experiments }, null, 1)); process.exit(0); }
 
 const DAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 for (const platform of ["instagram", "threads", "youtube"]) {
@@ -106,4 +122,4 @@ for (const platform of ["instagram", "threads", "youtube"]) {
 }
 if (!posts.length) console.log("No posts with statistics found.");
 if (problems.length) { console.error(`\n${problems.length} problem(s):`); for (const p of problems.slice(0, 10)) console.error("  " + p); }
-process.exit(problems.length && !posts.length ? 1 : 0);
+process.exitCode ||= problems.length && !posts.length ? 1 : 0;

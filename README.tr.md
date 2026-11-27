@@ -28,6 +28,26 @@ yabancıların gönderilerine yorum yoktur. Bunlar hesap kapattırır ve spam'di
 > v0.1.0 ilk erken sürüm. Kod, gerçek bir markanın hesaplarını her gün yöneten bir düzenden çıkarıldı ve markadan bağımsız
 > olacak şekilde yeniden yazıldı. Bir betiği cron'a koymadan önce ne yaptığını oku ve `--dry` (deneme) modlarıyla başla.
 
+## İlk videoyu üretip telefonda dene
+
+Node bağımlılıkları, Playwright Chromium ve FFmpeg kuruluysa `bash video/demo.sh tr` komutu on saniyelik,
+Türkçe sesli, müzikli ve altyazılı bir MP4 üretir. İngilizce için `tr` yerine `en` kullan. İlk çalıştırmada
+Python 3 ve uv veya pip ile Piper ve seçilen ses indirilir. Sosyal medya hesabı gerekmez.
+Telefonda onayı da denemek için `bash video/demo.sh tr --review ÖZEL_IP` çalıştır. `ÖZEL_IP` yerine
+telefonun ev ağından veya VPN üzerinden erişebildiği sunucu adresini yaz. Bu örneğin ayrı bir deneme kuyruğu vardır.
+
+Kendi gönderinde her platformun normal `queue-add` komutuna aynı `--review AD` seçeneğini ekle.
+`node bin/review.mjs AD ÖZEL_IP` ile çıkan özel bağlantıyı telefonda aç. Videoyu dinle, platforma özel metni
+ve saati kontrol et, istediğin platformun onay düğmesine dokun. Sunucu açıkken bağlantıyı bilen kişi onay verebilir.
+Önizlemede yerel medya dosyalarını kullan. “Müziği biraz kıs” dediğinde asistan sesi değiştirip yeni sürümü
+aynı adla hazırlar. Sayfayı yenileyerek dinleyebilirsin. Onaylanan medya veri dizinindeki `reviews/` altında saklanır.
+
+“Cuma ne paylaşacağız?”, “Videoyu cumartesi 11’e taşı” ve “Yalnızca X gönderisini iptal et” diyebilirsin.
+Asistan hesap saat diliminde `node bin/queue.mjs list [YYYY-MM-DD]`, `move ID YYYY-MM-DDTHH:MM` ve `cancel ID`
+komutlarını kullanır. Haftalık değerlendirme için `node bin/insights.mjs --weekly` aynı platform ve biçimdeki
+gönderilerin ilk satırlarını karşılaştırır. Örnek sayısını verir ve yeterli veri varsa gelecek haftaya bir deneme
+önerir. İsteğe bağlı haftalık telefon bildirimi `examples/crontab.txt` içinde bulunur.
+
 ## Kurulum
 
 ```bash

@@ -18,3 +18,6 @@ POSTWEFT_HOME=/home/you/.config/postweft
 
 # evening summary to your phone
 0 22 * * *    cd "$SA" && node bin/summary.mjs >> "$POSTWEFT_HOME/logs/cron.log" 2>&1
+
+# optional weekly report with one experiment per connected insights platform
+# 0 9 * * 1    cd "$SA" && node bin/insights.mjs --weekly --notify >> "$POSTWEFT_HOME/logs/cron.log" 2>&1

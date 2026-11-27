@@ -32,6 +32,27 @@ X text posts can include links. Preview the exact caption, scheduled time and es
 check the X account before trying again. [X setup](skill/postweft/references/setup.md#5-accounts-and-tokens-the-user-does-this-you-guide) ·
 [X API pricing](https://docs.x.com/x-api/getting-started/pricing)
 
+## Try a narrated video and review it on your phone
+
+After installing Node dependencies, Playwright Chromium and FFmpeg, run `bash video/demo.sh tr` for Turkish or
+`bash video/demo.sh en` for English. The first run uses Python 3 and uv or pip to download Piper and its voice.
+The command prints the path to a ten-second MP4 with narration, music and timed captions. To try the entire
+approval flow in a separate demo queue, run `bash video/demo.sh tr --review PRIVATE_IP`. Replace
+`PRIVATE_IP` with the server's address on your phone's LAN or VPN.
+
+For your own content, add `--review NAME` to the usual per-platform `queue-add` commands. Use one name for
+all destinations of a single post, then run `node bin/review.mjs NAME PRIVATE_IP`. Open the printed private
+link on the phone to play the media, read each caption and time, and approve individual platforms. Anyone with
+the link can approve while the process runs. Use local media files. To revise the mix, lower `MUSIC_LEVEL` in the
+timeline, run `bash video/build.sh work/my-video --skip-frames` and repeat the staging commands. Refresh the page
+to review the new version. Approved media stays in the data directory's `reviews/` folder.
+
+Ask the assistant “What's scheduled for Friday?”, “Move that reel to Saturday at eleven” or “Cancel just X”.
+It uses `node bin/queue.mjs list [YYYY-MM-DD]`, `move ID YYYY-MM-DDTHH:MM` and `cancel ID` in the account time zone.
+For next week's plan, `node bin/insights.mjs --weekly` compares opening lines within each platform and format.
+It shows sample sizes and proposes a test when enough comparable posts exist. The optional weekly notification
+is in `examples/crontab.txt`.
+
 ## Why this one?
 
 Most social media tools for AI agents publish through their own hosted service, with an account and often a monthly

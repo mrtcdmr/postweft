@@ -15,7 +15,7 @@ import { nextSlot } from "../lib/slots.mjs";
 import { limitHashtags, captionProblem } from "../lib/text.mjs";
 import { CAROUSEL_LIMITS, trialParams } from "../lib/meta.mjs";
 import { TZ } from "../lib/config.mjs";
-import { fromLocal, toLocal } from "../lib/time.mjs";
+import { validPostingTime } from "../lib/time.mjs";
 import { xTextProblem, xPublishCostUsd } from "../lib/x-text.mjs";
 
 const args = {};
@@ -92,12 +92,15 @@ for (const k of Object.keys(item)) if (item[k] == null) delete item[k];
 
 item.at = args.at || nextSlot(platform, item.trial ? "trial_reel" : kind);
 if (!item.at) fail(`no free slot found for ${platform}/${kind}; pass --at or edit slots.json`);
-if (platform === "x") {
-  const badTime = () => fail(`invalid X posting time in ${TZ}; use YYYY-MM-DDTHH:MM`);
-  if (typeof item.at !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(item.at)) badTime();
-  let local;
-  try { local = toLocal(fromLocal(item.at)); } catch { badTime(); }
-  if (`${local.date}T${local.time}` !== item.at) badTime();
+if (!validPostingTime(item.at)) fail(`invalid ${platform} posting time in ${TZ}; use YYYY-MM-DDTHH:MM`);
+if (args.review !== undefined) {
+  if (args.dry) fail("Choose --dry or --review NAME");
+  const { stageReview } = await import("../lib/review.mjs");
+  try {
+    const draft = await stageReview(args.review, item);
+    console.log("Preview saved:", args.review, platform, draft.revision);
+  } catch (e) { fail(e.message); }
+  process.exit(0);
 }
 if (args.dry) {
   const preview = platform === "x" ? { ...item, timezone: TZ, estimatedPublishCostUsd: xPublishCostUsd(caption) } : item;

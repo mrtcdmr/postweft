@@ -49,6 +49,13 @@ When asked to plan, look at `queue/` (what is already scheduled), the logs (what
 carousels with useful tips get saved and shared. Base ideas on what worked, and say so. Keep it realistic for the
 user's time. Do not create anything until they pick.
 
+## First video without an account
+
+For “make a Turkish example”, run `bash video/demo.sh tr` (or `en` for English). It creates an isolated work
+folder, installs the selected Piper voice on first use, and renders a narrated ten-second MP4 with open captions.
+Show the resulting MP4. To try approval too, run `bash video/demo.sh tr --review PRIVATE_IP` with the server's
+address on the user's private network. Approval in this demo goes to its isolated demo queue.
+
 ## Making a video
 
 1. Copy a template: `cp -r "$POSTWEFT_HOME/templates/<name>" work/<date>-<slug>` for the brand's own templates (keep
@@ -121,8 +128,29 @@ X supports text posts with optional links. Preview the exact text, local time an
 The published link appears in the daily summary.
 
 Without `--at` the post goes to the next free best-time slot from `slots.json`. Add `--dry` to see the slot first and
-tell the user. To move or cancel a post, edit or delete its file in `queue/`. Only `pending` posts can be changed; a
-`prepared` post is already uploaded. Report what was queued (platform, date and time) and write it into `HANDOFF.md`.
+tell the user. Record approved changes with platform, date and time in `HANDOFF.md`.
+
+### Phone review
+
+Before approval, use the normal queue-add arguments with `--review NAME` once for each destination of the
+same post. Pick one name per post. This saves local snapshots of the final media and per-platform text outside
+the queue. Run `node bin/review.mjs NAME PRIVATE_IP` and give the user the printed private link. Use the server's
+private LAN or VPN address reachable by their phone. Omitting the address uses loopback. Anyone holding the link
+can review and approve while the server is running. Use the phone button for per-platform approval, then check
+`node bin/queue.mjs list` and update the handoff. A button approval already schedules that post.
+
+For “turn the music down”, lower `MUSIC_LEVEL` in the video's timeline, rebuild with `--skip-frames`, and stage
+the changed media again with the same review name and platforms. Ask the user to refresh the same page. Old
+revisions cannot be approved. If a post is already queued, confirm which scheduled entry to cancel before
+replacing it. Keep the review media under the data directory until the publisher finishes.
+
+### Changing the queue from chat
+
+Use `node bin/queue.mjs list [YYYY-MM-DD]` for “what goes out Friday?”. Resolve dates in the displayed
+timezone. Match the platform, time and caption before editing. If several entries match, ask which one.
+For an explicit reschedule use `node bin/queue.mjs move ID YYYY-MM-DDTHH:MM`. For “cancel just X”,
+use `node bin/queue.mjs cancel ID` for that entry. Read back the result. Only pending entries can change.
+
 
 ## Replies
 
@@ -135,6 +163,8 @@ tell the user. To move or cancel a post, edit or delete its file in `queue/`. On
 
 ## Checking how things went
 
+For a weekly report, run `node bin/insights.mjs --weekly`. Explain the suggested experiment in the user’s language,
+including the sample sizes and metric. If comparable posts are scarce, propose collecting examples first.
 Run `node bin/summary.mjs --print` for the last and next 24 hours. Logs are in `logs/publish.log`, `logs/comments.log`
 and `logs/dms.log`. For results, run `node bin/insights.mjs` (best posts, averages per format, best days and hours;
 `--days 30`, `--json`). Explain it in plain words; if it suggests better times, propose the `slots.json` change and

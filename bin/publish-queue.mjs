@@ -5,10 +5,8 @@
 // YouTube: the Short is uploaded 45 minutes early as private with a publish time, and YouTube publishes it on time.
 // TikTok: at the planned time the video is sent to the TikTok app's inbox as a draft and you get a phone notification
 // with the caption; you finish and post it in the app (direct posting needs an audited TikTok app).
-import { config, logger, QUEUE } from "../lib/config.mjs";
-import { readQueue, readItem, saveItem } from "../lib/queue.mjs";
-import { closeSync, openSync, unlinkSync } from "node:fs";
-import { join } from "node:path";
+import { config, logger } from "../lib/config.mjs";
+import { readQueue, saveItem, withQueueItem } from "../lib/queue.mjs";
 import { fromLocal } from "../lib/time.mjs";
 import { publicUrl, cleanup } from "../lib/media.mjs";
 import { createContainer, waitReady, publishContainer } from "../lib/meta.mjs";
@@ -21,6 +19,7 @@ import { xTextProblem } from "../lib/x-text.mjs";
 
 const log = logger("publish");
 const now = Date.now();
+if (config.demo === true) { console.log("Account-free demo queue. Publishing is disabled."); process.exit(0); }
 
 async function youtubeStep(item, due) {
   if (item.status !== "prepared" && now >= due - 45 * 60e3) {
@@ -49,59 +48,33 @@ async function tiktokStep(item, due) {
   await notify("TikTok draft is ready", `Open TikTok, tap the notification and post it. Caption to paste:\n\n${item.caption || ""}`, 4, "movie_camera");
 }
 
-async function xStep(file) {
-  const lock = join(QUEUE, `.${file}.x-lock`);
-  let fd;
-  try {
-    fd = openSync(lock, "wx", 0o600);
-  } catch (e) {
-    if (e.code === "EEXIST") return;
-    throw e;
+async function xStep(item) {
+  if (!config.x) throw new Error("X is not enabled in config.json");
+  if (item.kind !== "text" || item.video || item.image || item.media || item.cover)
+    throw new Error("X queue items must be text posts");
+  const problem = xTextProblem(item.caption);
+  if (problem) throw new Error(problem);
+  const token = await xAccessToken();
+  // Persist this before sending. After a timeout or interruption a second request could publish a duplicate.
+  saveItem({ ...item, status: "publishing" });
+  item.status = "publishing";
+  const response = await fetch(X_API + "/tweets", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ text: item.caption }),
+    signal: AbortSignal.timeout(30000),
+    redirect: "error",
+  });
+  if (!response.ok) {
+    if ([400, 401, 402, 403, 404, 422, 429].includes(response.status)) item.status = "pending";
+    throw new Error(`X rejected the publish request (HTTP ${response.status})`);
   }
-  let item;
-  let link;
-  try {
-    try { item = readItem(file); }
-    catch (e) { if (e.code === "ENOENT") return; throw e; }
-    if (item.platform !== "x" || (item.status || "pending") !== "pending") return;
-    const due = fromLocal(item.at).getTime();
-    if (now < due) return;
-    if (await markMissed(item, due)) return;
-    if (!config.x) throw new Error("X is not enabled in config.json");
-    if (item.kind !== "text" || item.video || item.image || item.media || item.cover)
-      throw new Error("X queue items must be text posts");
-    const problem = xTextProblem(item.caption);
-    if (problem) throw new Error(problem);
-    const token = await xAccessToken();
-    // Persist this before sending. After a timeout or interruption a second request could publish a duplicate.
-    saveItem({ ...item, status: "publishing" });
-    item.status = "publishing";
-    const response = await fetch(X_API + "/tweets", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ text: item.caption }),
-      signal: AbortSignal.timeout(30000),
-      redirect: "error",
-    });
-    if (!response.ok) {
-      if ([400, 401, 402, 403, 404, 422, 429].includes(response.status)) item.status = "pending";
-      throw new Error(`X rejected the publish request (HTTP ${response.status})`);
-    }
-    const { data } = await response.json();
-    if (typeof data?.id !== "string" || !/^\d+$/.test(data.id)) throw new Error("X did not return a post ID");
-    const postLink = `https://x.com/i/web/status/${data.id}`;
-    delete item.error;
-    saveItem({ ...item, status: "published", link: postLink, mediaId: data.id, publishedAt: new Date().toISOString() });
-    link = postLink;
-  } catch (e) {
-    // Save the result while still holding the lock so another publisher sees the latest status.
-    if (!item) throw e;
-    await publishError(item, e);
-  } finally {
-    closeSync(fd);
-    unlinkSync(lock);
-  }
-  if (link) log("published", "x", link);
+  const { data } = await response.json();
+  if (typeof data?.id !== "string" || !/^\d+$/.test(data.id)) throw new Error("X did not return a post ID");
+  const postLink = `https://x.com/i/web/status/${data.id}`;
+  delete item.error;
+  saveItem({ ...item, status: "published", link: postLink, mediaId: data.id, publishedAt: new Date().toISOString() });
+  log("published", "x", postLink);
 }
 
 async function markMissed(item, due) {
@@ -127,16 +100,19 @@ async function publishError(item, e) {
   if (item.status === "failed") await notify("Post failed", `${item._file}\n${item.error.slice(0, 300)}`, 4, "warning");
 }
 
-for (const item of readQueue()) {
-  if (!["pending", "prepared"].includes(item.status || "pending")) continue;
+async function processItem(item) {
+  if (!["pending", "prepared"].includes(item.status || "pending")) return;
   const due = fromLocal(item.at).getTime();
   const hasVideo = item.video || (item.media || []).some((f) => /\.(mp4|mov|m4v|webm)$/i.test(f));
   const early = hasVideo ? 45 * 60e3 : item.image || item.media ? 10 * 60e3 : 0;
   try {
-    if (item.platform === "x") { if (now >= due) await xStep(item._file); continue; }
-    if (await markMissed(item, due)) continue;
-    if (item.platform === "youtube") { await youtubeStep(item, due); continue; }
-    if (item.platform === "tiktok") { await tiktokStep(item, due); continue; }
+    if (await markMissed(item, due)) return;
+    if (item.platform === "x") {
+      if ((item.status || "pending") === "pending" && now >= due) await xStep(item);
+      return;
+    }
+    if (item.platform === "youtube") { await youtubeStep(item, due); return; }
+    if (item.platform === "tiktok") { await tiktokStep(item, due); return; }
     if (item.status !== "prepared" && now >= due - early) {
       const caption = item.platform === "threads" ? threadsText(item.caption || "") : item.caption || "";
       const video = item.video ? publicUrl(item.video) : null;
@@ -145,7 +121,7 @@ for (const item of readQueue()) {
       const media = (item.media || []).map((f) => publicUrl(f));
       item.uploaded = [video?.name, image?.name, cover?.name, ...media.map((m) => m.name)].filter(Boolean);
       item.container = await createContainer(item.platform, item.kind, {
-        caption, videoUrl: video?.url, imageUrl: image?.url, coverUrl: cover?.url, topicTag: config.threads?.topicTag,
+        caption, videoUrl: video?.url, imageUrl: image?.url, coverUrl: cover?.url, topicTag: item.topicTag ?? config.threads?.topicTag,
         items: media.map((m) => m.url), trial: item.trial,
       });
       if (video || image || media.length) await waitReady(item.platform, item.container);
@@ -158,10 +134,13 @@ for (const item of readQueue()) {
       saveItem(item); log("published", item.platform + (item.trial ? ` trial:${item.trial}` : ""), r.link || r.id);
     }
   } catch (e) {
-    if (item.platform === "x") {
-      log("ERROR", item._file, "Could not process the X queue item:", e.message);
-    } else {
-      await publishError(item, e);
-    }
+    await publishError(item, e);
   }
+}
+
+for (const snapshot of readQueue()) {
+  if (!["pending", "prepared"].includes(snapshot.status || "pending")) continue;
+  if (now < fromLocal(snapshot.at).getTime() - 45 * 60e3) continue;
+  try { await withQueueItem(snapshot._file, processItem); }
+  catch (e) { if (!["EBUSY", "ENOENT"].includes(e.code)) throw e; }
 }

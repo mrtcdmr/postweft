@@ -1,0 +1,21 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>
+* {box-sizing:border-box} body {margin:0;background:#183b38;color:#fff6df;font:36px "Inter",sans-serif}
+main {height:1280px;padding:100px 64px;display:flex;flex-direction:column;justify-content:space-between}
+header {font-size:35px} h1 {font:normal 132px Georgia,serif;margin:20px 0} .track {display:flex;gap:12px}
+i {height:8px;background:#50726b;flex:1} i.on {background:#ffbd75} p {min-height:200px;margin:0;font-size:53px;line-height:1.22}
+</style>
+<main><header></header><section><div class="track"><i></i><i></i><i></i></div><h1></h1></section><p></p></main>
+<script type="module">
+import {TITLE, STEPS, LINES, LANG} from "./timeline.mjs";
+document.documentElement.lang = LANG;
+document.querySelector("header").textContent = TITLE;
+window.render = t => {
+  const n = Math.max(0, LINES.findLastIndex(line => line.at <= t));
+  document.querySelector("h1").textContent = STEPS[n];
+  document.querySelector("p").textContent = t >= LINES[n].at && t <= LINES[n].until ? LINES[n].text : "";
+  document.querySelectorAll("i").forEach((bar, i) => bar.classList.toggle("on", i <= n));
+};
+window.ready = Promise.resolve();
+</script>
