@@ -12,6 +12,10 @@
     "replies": "node bin/reply-comments.mjs",
     "dms": "node bin/reply-dms.mjs",
     "summary": "node bin/summary.mjs",
+    "analyze": "node bin/analyze-posts.mjs",
+    "memory": "node bin/memory.mjs",
+    "scan-niche": "node bin/scan-niche.mjs",
+    "verify-copy": "node bin/verify-copy.mjs",
     "check": "for f in bin/*.mjs lib/*.mjs video/*.mjs; do node --check $f || exit 1; done && node --test test/*.test.mjs"
   },
   "dependencies": {

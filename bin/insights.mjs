@@ -10,7 +10,7 @@ import { config, statePath, loadState } from "../lib/config.mjs";
 import { api, IG_USER } from "../lib/meta.mjs";
 import { toLocal } from "../lib/time.mjs";
 import { weeklyExperiment } from "../lib/weekly.mjs";
-import { notify } from "../lib/notify.mjs";
+import { notifyChunked } from "../lib/notify.mjs";
 import { yt, recentVideos } from "../lib/youtube.mjs";
 
 const arg = (k, d) => { const i = process.argv.indexOf("--" + k); return i > 0 ? process.argv[i + 1] : d; };
@@ -90,7 +90,7 @@ if (weekly && !process.argv.includes("--json")) {
   if (problems.length) messages.push("Some statistics could not be retrieved. Results may be incomplete.");
   const report = [`Next week's experiments · last ${days} days`, ...messages].join("\n\n");
   console.log(report);
-  if (process.argv.includes("--notify") && !await notify("PostWeft weekly report", report)) {
+  if (process.argv.includes("--notify") && !await notifyChunked("PostWeft weekly report", report)) {
     console.error("Weekly notification could not be delivered.");
     process.exitCode = 1;
   }

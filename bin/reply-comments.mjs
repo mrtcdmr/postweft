@@ -8,12 +8,21 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { config, logger, loadState, statePath } from "../lib/config.mjs";
-import { api, IG_USER, waitReady } from "../lib/meta.mjs";
+import { api, IG_USER, IG_DM_TOKEN, waitReady } from "../lib/meta.mjs";
 import { askJson, brandFacts } from "../lib/ai.mjs";
 import { yt, recentVideos } from "../lib/youtube.mjs";
 import { mask, safeReply } from "../lib/text.mjs";
 import { notify } from "../lib/notify.mjs";
 import { today } from "../lib/time.mjs";
+import {
+  isOnCooldown,
+  markCooldown,
+  matchKeywordRule,
+  readKeywordRules,
+  readKeywordState,
+  sendPrivateReply,
+  writeKeywordState,
+} from "../lib/keyword-dm.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const dry = process.argv.includes("--dry");
@@ -32,7 +41,7 @@ async function fetchInstagram() {
     const cs = (await api("instagram", "GET", `/${m.id}/comments`, { fields: "id,text,username,timestamp,replies{username}", limit: 50 })).data || [];
     for (const c of cs) {
       if (c.username === me || (c.replies?.data || []).some((r) => r.username === me)) continue;
-      out.push({ platform: "instagram", id: c.id, text: c.text, post: m.caption || "", at: c.timestamp });
+      out.push({ platform: "instagram", id: c.id, user: c.username || c.id, text: c.text, post: m.caption || "", at: c.timestamp });
     }
   }
   return out;
@@ -92,6 +101,62 @@ const wasFirst = state.first; state.first = false;
 for (const [k, t] of Object.entries(state.seen)) if (Date.now() - t > 30 * 86400e3) delete state.seen[k];
 save();
 if (!fresh.length || (wasFirst && !dry)) { if (dry) console.log("no new comments"); process.exit(0); }
+
+// Keyword-triggered Instagram Private Reply DMs (official Private Replies API)
+const keywordRules = readKeywordRules();
+if (keywordRules.length) {
+  const dmState = readKeywordState();
+  let dmDirty = false;
+  const handled = new Set();
+  for (const c of fresh) {
+    if (c.platform !== "instagram") continue;
+    const rule = matchKeywordRule(c.text, c.post, keywordRules);
+    if (!rule) continue;
+    handled.add(c.id);
+    const onCooldown = isOnCooldown(dmState, rule.name, c.user, { cooldownDays: rule.cooldownDays ?? 7 });
+    if (dry) {
+      log("DRY", "instagram", "keyword-dm", rule.name, onCooldown ? "(cooldown)" : "-> DM + " + (rule.commentReply || "(no public reply)"));
+      console.log(`[instagram] keyword-dm:${rule.name} | ${mask(c.text).slice(0, 100)} -> ${onCooldown ? "cooldown" : (rule.commentReply || "DM only")}`);
+      continue;
+    }
+    if (state.count >= (opt.dailyLimit ?? 40)) {
+      await notify("Instagram keyword DM skipped", `"${mask(c.text).slice(0, 260)}"\n\nDaily reply limit reached (rule: ${rule.name}).`, 3);
+      continue;
+    }
+    try {
+      if (onCooldown) {
+        if (rule.cooldownReply) {
+          await sendReply(c, rule.cooldownReply);
+          state.count++;
+        }
+        log("instagram", "keyword-dm", rule.name, "cooldown");
+      } else {
+        await sendPrivateReply({
+          igUserId: IG_USER,
+          commentId: c.id,
+          message: rule.dm,
+          token: IG_DM_TOKEN,
+          apiBase: config.instagram?.apiBase || "https://graph.facebook.com/v23.0",
+          messagesPath: config.instagram?.messagesPath || "",
+        });
+        markCooldown(dmState, rule.name, c.user);
+        dmDirty = true;
+        if (rule.commentReply) {
+          await sendReply(c, rule.commentReply);
+          state.count++;
+        }
+        log("instagram", "keyword-dm", rule.name, "sent", JSON.stringify(mask(c.text).slice(0, 60)));
+      }
+      save();
+    } catch (e) {
+      log("ERROR keyword-dm", rule.name, e.message.slice(0, 180));
+      await notify("Instagram Private Reply failed", `"${mask(c.text).slice(0, 240)}"\n\nRule: ${rule.name} (${e.message.slice(0, 120)})`, 4, "warning");
+    }
+  }
+  if (dmDirty && !dry) writeKeywordState(dmState);
+  for (let i = fresh.length - 1; i >= 0; i--) if (handled.has(fresh[i].id)) fresh.splice(i, 1);
+  if (!fresh.length) process.exit(0);
+}
 
 const batch = fresh.slice(0, 15).map((c, i) => ({ id: String(i), platform: c.platform, post: mask(c.post).slice(0, 300), comment: mask(c.text).slice(0, 500) }));
 const prompt = readFileSync(join(ROOT, "prompts/comment-reply.md"), "utf8")

@@ -13,11 +13,14 @@ geçiş de yapabilirsin.
   boş zamana yerleşir, cron zamanı gelince yayınlar. Instagram (Deneme Reels dâhil), Threads ve X'e doğrudan, YouTube Shorts'a YouTube'un kendi
   zamanlamasıyla gider; TikTok'ta video uygulamana taslak olarak düşer, açıklamayı yapıştırıp sen paylaşırsın (TikTok
   doğrudan paylaşıma sadece inceleme yaptığı uygulamalarda izin veriyor).
-- **Düşünerek cevap.** Seçtiğin yapay zekâ (Claude, Codex, Gemini ya da herhangi bir komut) kendi gönderilerine
-  gelen Instagram, Threads ve YouTube yorumlarına ve Instagram DM'lerine cevap verir. Şikâyet, iş
-  teklifi ve emin olmadığı her şey telefonuna bildirim olarak gelir.
-- **İstatistik.** En iyi gönderiler, türlere göre sonuçlar ve en iyi gün/saatler resmî istatistik API'lerinden okunur;
-  sonraki plan işe yarayana göre yapılır.
+- **Düşünerek cevap ve anahtar kelimeli özel DM.** Seçtiğin yapay zekâ (Claude, Codex, Gemini ya da herhangi bir komut) kendi gönderilerine
+  gelen Instagram, Threads ve YouTube yorumlarına ve Instagram DM'lerine cevap verir. İsteğe bağlı anahtar kelime kuralları resmî Instagram
+  Özel Yanıt (Private Replies) API'siyle kişiye özel DM ve kısa yorum cevabı gönderir (kişi başı bekleme süreli). Şikâyet, iş
+  teklifi ve emin olmadığı her şey telefonuna bildirim olarak gelir (uzun bildirimler iPhone 4 KB sınırı için kendiliğinden bölünür).
+- **İstatistik ve öğrenme döngüsü.** En iyi gönderiler, türlere göre sonuçlar ve en iyi gün/saatlere ek olarak 72 saatlik
+  "tuttu / tutmadı" performans analizi, kullanıcı onaylı ortak öğrenme hafızası (`bin/memory.mjs`), resmî Business Discovery API ile
+  niş sıra dışı Reels tarayıcı (`bin/scan-niche.mjs`), Instagram izin denetimi (`bin/refresh-tokens.mjs --permissions`) ve
+  yayın öncesi iki adımlı metin doğrulama kapısı (`bin/verify-copy.mjs`) bulunur.
 - **Her asistan için tek kılavuz.** `AGENTS.md` (Codex, Antigravity, Cursor...), `CLAUDE.md` ve `GEMINI.md` aynı
   çalışma düzenini yükler: planla, yaz, videoyu üret, sana göster, sadece sen "evet" deyince yayınla. Ortak
   `HANDOFF.md` devir notu sayesinde hafta ortasında asistan değiştirebilirsin (ör. birinin kotası bitince).
@@ -92,6 +95,14 @@ sorar, dosyaları kendisi yazar, anahtarları nereden alacağını anlatır (ana
 sonucu `node bin/setup-check.mjs` ile kontrol eder.
 
 Gereken her şey, komutlar ve kendi şablonunu yapma: [README.md](README.md).
+
+## Öğrenme döngüsü, anahtar kelimeli DM ve yayın öncesi kontrol
+
+- **72 saatlik analiz ve ortak hafıza:** `node bin/analyze-posts.mjs [--dry] [--all]` 3–14 günlük gönderileri hesabın kendi ortanca performansıyla karşılaştırır. 2 kat ve üstü tutan gönderilere 3 yeni açılış önerir, yarısında kalanlar için `node bin/memory.mjs` üzerinden senin onayını bekleyen tek bir somut ders kaydeder.
+- **Niş sıra dışı tarayıcı:** `$POSTWEFT_HOME/niche-accounts.json` içine eklediğin herkese açık profesyonel Instagram hesaplarını resmî Business Discovery API ile tarar (`node bin/scan-niche.mjs [--dry]`), ortancasının 3 katı üstüne çıkan Reels örneklerinden kopyalamadan özgün kanca kalıpları ve konu fikirleri çıkarır.
+- **Instagram izin denetimi:** `node bin/refresh-tokens.mjs --permissions` mevcut anahtarın hangi izinlere sahip olduğunu; istatistik, niş tarama ve özel DM API'lerinin hazır olup olmadığını gösterir. DM konuşmaları için gerekirse `.env` içine ayrı `INSTAGRAM_DM_TOKEN` eklenebilir.
+- **Yorumda anahtar kelimeye özel DM:** `$POSTWEFT_HOME/keyword-dm-rules.json` (örnek: `config/keyword-dm-rules.example.json`) tanımlandığında `bin/reply-comments.mjs` eşleşen yorumlara resmî Özel Yanıt API'siyle DM ve kısa yorum cevabı gönderir; aynı kişiye bekleme süresi (varsayılan 7 gün) boyunca tekrar DM atmaz.
+- **Yayın öncesi metin doğrulama:** `node bin/verify-copy.mjs --platform instagram [--ai] dosya.txt` platform karakter sınırlarını, `brand.allowedLinks` dışı bağlantıları ve `config.json` içindeki `brand.guardrails` kurallarını denetler; `--ai` ile `brand.md` ve onaylı derslere göre ikinci adım kontrol yapar.
 
 ## X'te metin paylaşımı
 

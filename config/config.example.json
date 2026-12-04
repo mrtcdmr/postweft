@@ -5,7 +5,12 @@
     "name": "Example Coffee",
     "language": "English",
     "factsFile": "brand.md",
-    "allowedLinks": ["example.com"]
+    "allowedLinks": ["example.com"],
+    "guardrails": {
+      "blockExaggeratedScale": false,
+      "forbiddenPhrases": [],
+      "customRules": []
+    }
   },
 
   "instagram": {

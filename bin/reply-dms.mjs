@@ -9,7 +9,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { config, logger, loadState, statePath } from "../lib/config.mjs";
-import { api, IG_USER } from "../lib/meta.mjs";
+import { api, IG_USER, IG_DM_TOKEN } from "../lib/meta.mjs";
 import { askJson, brandFacts } from "../lib/ai.mjs";
 import { mask, safeReply } from "../lib/text.mjs";
 import { notify } from "../lib/notify.mjs";
@@ -28,7 +28,7 @@ let convs;
 try {
   convs = (await api("instagram", "GET", `/${IG_USER}/conversations`, {
     platform: "instagram", fields: "id,updated_time,messages.limit(10){id,message,from,created_time}", limit: 20,
-  })).data || [];
+  }, undefined, { token: IG_DM_TOKEN })).data || [];
 } catch (e) { log("ERROR read", e.message); process.exit(1); }
 
 const mine = (m) => m.from?.id === IG_USER;
@@ -70,7 +70,7 @@ for (const p of pending.slice(0, 10)) {
   if (dry) { console.log(`${d.decision} | ${lastText.slice(0, 100)} -> ${text} | ${d.reason || ""}`); continue; }
   if (d.decision === "reply") {
     try {
-      await api("instagram", "POST", config.instagram?.messagesPath || `/${IG_USER}/messages`, {}, { recipient: { id: p.to }, message: { text } });
+      await api("instagram", "POST", config.instagram?.messagesPath || `/${IG_USER}/messages`, {}, { recipient: { id: p.to }, message: { text } }, { token: IG_DM_TOKEN });
       state.count++; state.perConv[p.key] = (state.perConv[p.key] || 0) + 1;
     } catch (e) {
       log("ERROR send", e.message);

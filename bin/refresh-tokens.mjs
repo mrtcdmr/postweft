@@ -5,12 +5,13 @@
 // Instagram: use a Page access token made from a long-lived user token (it does not expire), see the setup guide.
 // TikTok: the refresh token lasts a year and is renewed here too (and whenever a video is sent).
 // YouTube needs nothing here: its refresh token does not expire while the Google app is "In production".
-//   node bin/refresh-tokens.mjs [--status]
+//   node bin/refresh-tokens.mjs [--status | --permissions [--json]]
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { config, env, logger, loadState, statePath } from "../lib/config.mjs";
 import { setEnvValue, ENV_FILE } from "../lib/envfile.mjs";
 import { notify } from "../lib/notify.mjs";
 import { refreshTiktok } from "../lib/tiktok.mjs";
+import { auditInstagramPermissions } from "../lib/meta-permissions.mjs";
 
 const log = logger("tokens");
 const state = loadState("tokens", {});
@@ -21,6 +22,32 @@ if (process.argv.includes("--status")) {
   else console.log("Threads token: never refreshed by this script (expiry unknown)");
   if (state.tiktok) console.log(`TikTok sign-in: renewed ${state.tiktok.refreshedAt.slice(0, 10)}${state.tiktok.expiresAt ? `, valid for ${daysLeft(state.tiktok.expiresAt)} day(s)` : ""}`);
   process.exit(0);
+}
+
+if (process.argv.includes("--permissions")) {
+  try {
+    const res = await auditInstagramPermissions({
+      token: env.INSTAGRAM_TOKEN,
+      dmToken: env.INSTAGRAM_DM_TOKEN,
+      igUserId: config.instagram?.userId,
+      apiBase: config.instagram?.apiBase || "https://graph.facebook.com/v23.0",
+    });
+    if (process.argv.includes("--json")) {
+      console.log(JSON.stringify(res, null, 2));
+    } else {
+      console.log(`Instagram token permissions${res.username ? ` (@${res.username})` : ""}:`);
+      console.log(`- Granted: ${res.granted.join(", ") || "(none)"}`);
+      console.log(`- Missing recommended: ${res.missing.length ? res.missing.join(", ") : "none (complete)"}`);
+      console.log(`- Insights API (views/saves): ${res.insights ? "READY" : "MISSING (add instagram_manage_insights)"}`);
+      console.log(`- Niche Scanner (Business Discovery): ${res.businessDiscovery ? "READY" : "MISSING (needs instagram_manage_insights, pages_read_engagement, pages_show_list)"}`);
+      console.log(`- DMs & Keyword Private Replies: ${res.messaging ? "READY" : "MISSING (add instagram_manage_messages)"}${res.separateDmToken ? " (via INSTAGRAM_DM_TOKEN)" : ""}`);
+    }
+    process.exit(0);
+  } catch (e) {
+    log("ERROR permissions", e.message);
+    console.error(e.message);
+    process.exit(1);
+  }
 }
 
 if (config.threads && env.THREADS_TOKEN) {

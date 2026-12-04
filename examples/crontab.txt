@@ -21,3 +21,9 @@ POSTWEFT_HOME=/home/you/.config/postweft
 
 # optional weekly report with one experiment per connected insights platform
 # 0 9 * * 1    cd "$SA" && node bin/insights.mjs --weekly --notify >> "$POSTWEFT_HOME/logs/cron.log" 2>&1
+
+# optional 72-hour hit/miss performance learning loop (saves lessons to state/memory.json)
+# 10 8 * * *   cd "$SA" && node bin/analyze-posts.mjs >> "$POSTWEFT_HOME/logs/cron.log" 2>&1
+
+# optional weekly Instagram niche outlier scan via official Business Discovery API
+# 15 6 * * 3   cd "$SA" && node bin/scan-niche.mjs >> "$POSTWEFT_HOME/logs/cron.log" 2>&1

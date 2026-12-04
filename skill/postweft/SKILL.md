@@ -43,10 +43,12 @@ them (create it if missing). Keep it short, newest on top:
 
 ## Weekly plan
 
-When asked to plan, look at `queue/` (what is already scheduled), the logs (what was published, what failed) and
-`node bin/insights.mjs` (which posts, formats and times did best). Then propose a short table: day, platform, format
+When asked to plan, look at `queue/` (what is already scheduled), the logs (what was published, what failed),
+`node bin/memory.mjs` (approved lessons, hook bank, pending niche topics) and
+`node bin/insights.mjs` (which posts, formats and times did best). Use `references/hooks-and-audit.md` for hook
+patterns and profile audits. Then propose a short table: day, platform, format
 (reel / carousel / image / story / text), idea, hook. Mix formats; one strong reel beats three weak ones, and
-carousels with useful tips get saved and shared. Base ideas on what worked, and say so. Keep it realistic for the
+carousels with useful tips get saved and shared. Base ideas on what worked and approved lessons, and say so. Keep it realistic for the
 user's time. Do not create anything until they pick.
 
 ## First video without an account
@@ -100,9 +102,10 @@ address on the user's private network. Approval in this demo goes to its isolate
 
 ## Captions
 
-Write in the brand language from `config.json`. The first line is the hook, because that is what people see. Use
+Write in the brand language from `config.json`. The first line is the hook, because feeds truncate around 125 characters. Use
 short paragraphs and one clear call to action. Instagram: at most 5 hashtags (the queue script cuts extras), with the
-brand tag first. Threads: no hashtags (the topic tag is set in config). Show the user the final text exactly as it
+brand tag first. Threads: no hashtags (the topic tag is set in config). Run `node bin/verify-copy.mjs --platform <p> <file>`
+(add `--ai` to cross-check against `brand.md` and approved lessons) before asking for approval, and show the user the final text exactly as it
 will be posted.
 
 ## Scheduling (only after a yes)
@@ -155,21 +158,26 @@ use `node bin/queue.mjs cancel ID` for that entry. Read back the result. Only pe
 ## Replies
 
 - `node bin/reply-comments.mjs --dry` and `node bin/reply-dms.mjs --dry` show what would be answered, without sending.
+- **Keyword-triggered Instagram Private Replies:** optional rules in `$POSTWEFT_HOME/keyword-dm-rules.json` (copy `config/keyword-dm-rules.example.json`) let `reply-comments.mjs` send an official Instagram Private Reply DM (`POST /{ig-user-id}/messages` with `comment_id`) + short public reply with a per-user cooldown (default 7 days). If a main publishing token cannot see DM threads, set an optional `INSTAGRAM_DM_TOKEN` in `.env`.
 - The AI that writes the replies is set in `config.json` → `ai.provider` (`claude`, `codex`, `gemini` or `command`).
   It follows `prompts/comment-reply.md` and `prompts/dm-reply.md`, plus `brand.md`. When the user disagrees with an
   answer, fix the rule or the brand facts there, then run the dry run again.
 - Items the AI is unsure about are sent to the user's phone (ntfy). Complaints, legal and privacy topics are never
   answered automatically.
 
-## Checking how things went
+## Checking how things went & learning loop
 
-For a weekly report, run `node bin/insights.mjs --weekly`. Explain the suggested experiment in the user’s language,
-including the sample sizes and metric. If comparable posts are scarce, propose collecting examples first.
-Run `node bin/summary.mjs --print` for the last and next 24 hours. Logs are in `logs/publish.log`, `logs/comments.log`
-and `logs/dms.log`. For results, run `node bin/insights.mjs` (best posts, averages per format, best days and hours;
-`--days 30`, `--json`). Explain it in plain words; if it suggests better times, propose the `slots.json` change and
-apply it only after the user agrees. Few posts give unreliable numbers: say so instead of drawing big conclusions.
-`node bin/refresh-tokens.mjs --status` shows when the Threads token expires. A post marked `failed` or `missed` needs the user's decision; do not quietly put it back in the queue.
+- **72-hour performance review:** `node bin/analyze-posts.mjs [--dry] [--all]` checks mature posts (72h–14d) on Instagram, Threads and YouTube against each platform's rolling median. Hits (`>= 2x`) generate 3 follow-up hooks; misses (`<= 0.5x`) propose a single `pending` lesson in `$POSTWEFT_HOME/state/memory.json` and notify the user's phone.
+- **Shared learning memory:** `node bin/memory.mjs` shows hooks, topics, and lessons. Lessons stay `pending` until the user approves (`node bin/memory.mjs approve <id>`) or rejects (`node bin/memory.mjs reject <id>`) them. Never approve a lesson without asking the user.
+- **Niche outlier scan:** `node bin/scan-niche.mjs [--dry]` reads public Instagram Business/Creator accounts listed in `$POSTWEFT_HOME/niche-accounts.json` via the official Business Discovery API, spots `>= 3x` outlier Reels, and stores original, brand-adapted hook patterns and topic ideas in memory.
+- **Instagram token permissions:** `node bin/refresh-tokens.mjs --permissions` audits granted/missing Meta scopes and reports readiness for Insights, Business Discovery, and Messaging/Private Replies.
+- For a weekly report, run `node bin/insights.mjs --weekly`. Explain the suggested experiment in the user’s language,
+  including the sample sizes and metric. If comparable posts are scarce, propose collecting examples first.
+- Run `node bin/summary.mjs --print` for the last and next 24 hours (including expiring Threads token and pending lesson reminders; long summaries split automatically for iOS APNs). Logs are in `logs/publish.log`, `logs/comments.log`
+  and `logs/dms.log`. For results, run `node bin/insights.mjs` (best posts, averages per format, best days and hours;
+  `--days 30`, `--json`). Explain it in plain words; if it suggests better times, propose the `slots.json` change and
+  apply it only after the user agrees. Few posts give unreliable numbers: say so instead of drawing big conclusions.
+- `node bin/refresh-tokens.mjs --status` shows when the Threads token expires. A post marked `failed` or `missed` needs the user's decision; do not quietly put it back in the queue.
 
 ## Updating PostWeft
 

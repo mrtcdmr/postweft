@@ -71,7 +71,7 @@ if (cfg) {
     if (!ig.userId || ig.userId === "17840000000000000") todo("instagram.userId", "set the Instagram account id (see references/setup.md)");
     else ok("instagram.userId");
     if (!env.INSTAGRAM_TOKEN) todo("INSTAGRAM_TOKEN", `the user pastes it into ${envFile} (never into the chat)`);
-    else ok("INSTAGRAM_TOKEN is set");
+    else ok(`INSTAGRAM_TOKEN is set${env.INSTAGRAM_DM_TOKEN ? " (+ separate INSTAGRAM_DM_TOKEN)" : ""}`);
   }
   if (th) {
     if (!env.THREADS_TOKEN) todo("THREADS_TOKEN", `the user pastes it into ${envFile} (never into the chat)`);

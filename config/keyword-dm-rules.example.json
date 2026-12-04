@@ -1,0 +1,12 @@
+[
+  {
+    "name": "guide",
+    "enabled": false,
+    "requirePostTrigger": true,
+    "keywords": ["guide", "link"],
+    "dm": "Hi! Here is the guide link you asked for: https://example.com/guide",
+    "commentReply": "Just sent it to your DMs!",
+    "cooldownReply": "We already sent you the link recently — check your message requests.",
+    "cooldownDays": 7
+  }
+]
