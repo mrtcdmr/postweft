@@ -6,8 +6,9 @@ Run a small brand's Instagram, Threads, YouTube Shorts, TikTok and X with an AI 
 **Claude Code, OpenAI Codex or Google Antigravity / Gemini CLI**, or switch between them. Free and open source (MIT).
 
 - **Video and carousels from HTML.** Vertical 1080x1920 videos and 1080x1350 carousel or image posts from simple
-  HTML templates. Built-in license-free music generator or your own `.mp3`/`.wav` tracks, voice-over from ElevenLabs,
-  OpenAI, Gemini, Piper, Edge TTS or a local TTS, and word-by-word captions.
+  HTML templates (`starter`, `explainer`, `carousel`). Includes visual storytelling helpers (`/_lib/story.js` for camera
+  zooms, hand-drawn SVG sketch markers, CC0 Natural Earth maps and route arcs), built-in license-free music and SFX generators (`stamp`, `telex`, `marker`, `whoosh`, `pop`, `shutter`, `cut`),
+  voice-over from ElevenLabs, OpenAI, Gemini, Piper, Edge TTS or a local TTS, and word-by-word captions.
 - **Posting queue with best times.** Each post is a small JSON file. It goes into the next free slot from your own
   "best times" table and is published on time by cron: Instagram (including Trial Reels), Threads and X directly, YouTube Shorts scheduled on
   YouTube, and TikTok as a draft in your TikTok app (TikTok allows direct posting only for audited apps).
@@ -207,8 +208,11 @@ OpenAI/Gemini/Edge TTS (`voice`) and `command`.
 |---|---|
 | `bash video/build.sh <dir>` | music + voice-over + captions + frames + mix -> `<dir>.mp4` and cover `<dir>.jpg` |
 | `bash video/build.sh <dir> --skip-frames` | rebuild audio and MP4 without re-rendering frames (after music/mix edits) |
+| `bash video/build.sh <dir> --from <sec> [--to <sec>]` | re-render only changed frame slice (e.g. edited CTA) and rebuild MP4 |
 | `node video/voice.mjs <dir> [--force]` | generate the voice-over only, to listen first |
+| `node video/sfx.mjs <dir> [preset ...]` | generate procedural WAV sound effects (`stamp`, `telex`, `marker`, `whoosh`, `pop`, `shutter`, `cut`) |
 | `node video/capture.mjs <dir> stills 1 2.5` | preview frames only |
+| `node video/capture.mjs <dir> range <start> [end]` | render frames only between `<start>` and `[end]` seconds |
 | `node video/capture.mjs <dir> slides` | carousel / image template -> `<dir>-slides/01.jpg ...` |
 | `node bin/queue-add.mjs --platform instagram --video x.mp4 --caption-file x.txt [--at 2026-12-01T19:00] [--dry]` | add a post (next best slot if no `--at`) |
 | `node bin/queue-add.mjs --platform instagram --video x.mp4 --caption-file x.txt --trial [manual\|auto]` | add an Instagram Trial Reel (tested on non-followers first) |
@@ -225,7 +229,7 @@ OpenAI/Gemini/Edge TTS (`voice`) and `command`.
 | `node bin/analyze-posts.mjs [--dry] [--all]` | 72-hour hit/miss review against account medians; saves lessons to memory |
 | `node bin/memory.mjs [summary\|approve\|reject\|add-lesson]` | inspect and approve/reject shared learning memory (hooks, topics, lessons) |
 | `node bin/scan-niche.mjs [--dry] [--no-ai]` | scan niche Business/Creator Reels via official Business Discovery API for `>= 3x` outliers |
-| `node bin/verify-copy.mjs [--platform <p>] [--ai] <file\|text>` | deterministic + optional AI brand guardrail and claim check before publishing |
+| `node bin/verify-copy.mjs [--platform <p>] [--ad-safe] [--timeline <dir>] [--ai] <file\|text>` | guardrail, ad-safety ("yellow-dollar") and optional AI claim check before TTS or publishing |
 | `node bin/refresh-tokens.mjs [--status\|--permissions]` | renew Threads/TikTok tokens or audit Instagram API scopes and feature readiness |
 | `node bin/setup-check.mjs [--online]` | what is set up, missing or outdated (`--online` also tests tokens and checks GitHub for updates) |
 | `npm run check` | syntax check + tests |
@@ -259,6 +263,10 @@ so the open-source `postweft` repo stays clean, and copy one into `work/<date>-<
   the built-in generator for a single video.
 - **Caption theme:** word-by-word captions support CSS variables in `video.html`: `--caption-font`, `--caption-bg`,
   `--caption-on-bg`, and `--caption-on-fg`.
+- **Visual storytelling (`/_lib/story.js`, `explainer`):** load `<script src="/_lib/story.js"></script>` and `fetch("/_lib/world-110m.json")`
+  for deterministic SVG sketch annotations (`sketchUnderline`, `sketchEllipse`, `drawAt`), Natural Earth/Mercator maps
+  (`renderMap`, `routeArc`), virtual camera zooms (`cameraAt`), and tabular counters (`countAt`). Try `cp -r video/templates/explainer work/demo-explainer`.
+- **SFX mix bus & partial re-renders:** add `{ at: 3.85, sfx: "stamp", volume: 0.5 }` cues in `LINES`; `mix.mjs` generates the WAV automatically and routes SFX through a dedicated uncompressed bus separate from voice makeup gain. After changing only late scenes, run `bash video/build.sh <dir> --from <sec>` to re-capture only changed frames.
 - **Faster audio tweaks:** after changing only music or mix levels, run `bash video/build.sh <dir> --skip-frames` to
   reuse existing frames.
 

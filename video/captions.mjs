@@ -26,7 +26,7 @@ const norm = (x) => x.toLocaleLowerCase().normalize("NFC").replace(/[^\p{L}\p{N}
 const words = [];
 
 for (const [i, l] of (M.LINES || []).entries()) {
-  if (i === 0 || !l.text || l.file) continue;
+  if (i === 0 || !l.text || l.file || l.sfx) continue;
   if (M.END != null && l.at >= M.END) continue;
   const wav = join(V, "voice", i + ".wav");
   if (!existsSync(wav)) continue;

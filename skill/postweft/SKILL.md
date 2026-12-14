@@ -62,33 +62,39 @@ address on the user's private network. Approval in this demo goes to its isolate
 
 1. Copy a template: `cp -r "$POSTWEFT_HOME/templates/<name>" work/<date>-<slug>` for the brand's own templates (keep
    brand templates in `$POSTWEFT_HOME/templates/` so the open-source `postweft` repo stays clean), or start from
-   `cp -r video/templates/starter work/<date>-<slug>`.
-2. Edit `timeline.mjs` (`DATA`, timings, `LINES` for the voice-over) and, if needed, `video.html`. Keep the hook on
-   screen in the first second, aim for 10-20 seconds, and put the call to action at the end.
+   `cp -r video/templates/starter work/<date>-<slug>` or the documentary map/annotation template `video/templates/explainer`
+   (see [references/visual-storytelling.md](references/visual-storytelling.md) for camera zooms, `/_lib/story.js` SVG sketch markers,
+   `/_lib/world-110m.json` maps, safe zones, and built-in SFX presets).
+2. Edit `timeline.mjs` (`DATA`, timings, `LINES` for the voice-over and `{ at, sfx: "stamp|telex|marker|whoosh|pop|shutter|cut", volume }` cues)
+   and, if needed, `video.html`. Keep the hook on screen in the first second (5–6 words with clear tension), aim for 15–58 seconds,
+   and close with an honest question or next-episode bridge.
    - **Language (`LANG`):** for multi-language brands, set `export const LANG = "tr"` (or `"en"`, etc.) once in
      `timeline.mjs`. Both `voice.mjs` (via `config.json` → `voice.voices`) and `captions.mjs` use it automatically.
-   - **Music (`MUSIC_TRACK`):** to use a real `.mp3`/`.wav` track instead of the built-in synth, put tracks in
+   - **Music & SFX (`MUSIC_TRACK` / `LINES`):** to use a real `.mp3`/`.wav` track instead of the built-in synth, put tracks in
      `$POSTWEFT_HOME/music/` and set `export const MUSIC_TRACK = "calm.mp3"` (or an absolute path, or default
      `video.musicTrack` in `config.json`), with optional `MUSIC_OFFSET` (seconds) and `MUSIC_LEVEL` (default `0.26`
-     under speech). Set `MUSIC_TRACK = "synth"` to force the built-in generator for one video.
-   - **Local assets:** `capture.mjs` only serves files inside the video folder (plus `/_lib/`) and blocks `../` paths,
-     so keep each template's images and `.woff2` fonts inside its own `assets/` folder.
+     under speech). Set `MUSIC_TRACK = "synth"` to force the built-in generator for one video. Procedural SFX cues (`sfx` in `LINES`)
+     are mixed on a separate uncompressed bus so voice gain never over-drives them.
+   - **Pre-TTS ad-safety check:** before paying for TTS, run `node bin/verify-copy.mjs --ad-safe --timeline work/<dir>` to check
+     for ad-suitability triggers across English and Turkish scripts and get neutral narration/screen alternatives.
+   - **Local assets:** `capture.mjs` only serves files inside the video folder (plus `/_lib/`, which includes `common.css`, `common.js`,
+     `story.js`, and `world-110m.json`) and blocks `../` paths, so keep each template's own images and `.woff2` fonts inside its `assets/` folder.
    - **Caption styling:** customize word-by-word captions in `video.html` with CSS variables `--caption-font`,
-     `--caption-bg`, `--caption-on-bg`, and `--caption-on-fg`.
+     `--caption-bg`, `--caption-on-bg`, and `--caption-on-fg`. Keep visuals clear of the caption band (`CAPTION_TOP`) and right edge (`140 px`).
 3. Preview before the full render: run `node video/capture.mjs work/<dir> stills 0.5 2 5 9` and look at the images.
    All text must be inside the 1080x1920 frame. Keep important text out of the bottom ~350 px and the right ~150 px,
    because the platform's buttons cover them. If you cannot view images, tell the user to check the stills.
 4. Voice-over (optional): `node video/voice.mjs work/<dir>` turns every `LINES[i].text` into `voice/<i>.wav` with
    the provider in `config.json` → `voice` (ElevenLabs, OpenAI, Gemini, Piper, Edge TTS or a local command); `voice.voices`
    maps language codes to voices/models using `LANG`, and a video can override anything with `export const VOICE = {...}`
-   in `timeline.mjs`. Each line must fit between its `at` and `until`. When the script says a line is too long, shorten
-   the text (better) or raise `speed`. Own recordings in `voice/` are kept. Write numbers, abbreviations and brand names
+   in `timeline.mjs`. Each line's trimmed speech duration must fit between its `at` and `until`. When the script says a line is too long,
+   shorten the text (better) or raise `speed`. Own recordings in `voice/` are kept. Write numbers, abbreviations and brand names
    the way they should be pronounced.
 5. Build: `bash video/build.sh work/<dir>` produces `work/<dir>.mp4` and the cover `work/<dir>.jpg`. Check the cover and a
    few frames before showing the user. Captions are added automatically when there is a voice-over and
    faster-whisper is installed (uses `CAPTION_LANG` env var, `timeline.mjs` `LANG`, or `en`). If you only change the
-   music or mix (without changing visual frames or caption timings), run `bash video/build.sh work/<dir> --skip-frames`
-   to skip re-rendering frames.
+   music or mix (without changing visual frames or caption timings), run `bash video/build.sh work/<dir> --skip-frames`.
+   If you only edit late scenes or the CTA, re-render just that slice with `bash video/build.sh work/<dir> --from <sec>`.
 6. No emoji inside `video.html` (headless Chromium draws boxes); use the SVG icons in `video/lib/common.js`.
 
 ## Making a carousel or image post

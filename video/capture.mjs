@@ -2,19 +2,20 @@
 // A template folder holds video.html + timeline.mjs. The page must define window.render(t) (draws the frame at t seconds,
 // a pure function of t) and window.ready (a promise that resolves when images/fonts are loaded).
 //   node video/capture.mjs <video-dir> all                 -> <video-dir>/frames/0000.jpg ... (30 fps, length = DURATION)
+//   node video/capture.mjs <video-dir> range <start> [end] -> re-renders frames between startSec and endSec only
 //   node video/capture.mjs <video-dir> stills 0.5 2 4.2    -> <video-dir>/stills/ (quick previews)
 //   node video/capture.mjs <post-dir> slides               -> <post-dir>-slides/01.jpg ... (image / carousel templates:
 //        timeline.mjs exports SLIDES = number of slides, and window.render(i) draws slide i)
 // Files are served from the video folder; /_lib/ maps to this repo's video/lib (common.css, common.js).
 import { createServer } from "node:http";
-import { readFileSync, mkdirSync, existsSync, rmSync, statSync } from "node:fs";
+import { readFileSync, readdirSync, mkdirSync, existsSync, rmSync, statSync } from "node:fs";
 import { extname, join, resolve, dirname, sep } from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 
 const LIB = join(dirname(fileURLToPath(import.meta.url)), "lib");
 const [dirArg, mode = "all", ...times] = process.argv.slice(2);
-if (!dirArg) { console.error("usage: node video/capture.mjs <dir> all|stills [t ...]|slides"); process.exit(1); }
+if (!dirArg) { console.error("usage: node video/capture.mjs <dir> all|range <startSec> [endSec]|stills [t ...]|slides"); process.exit(1); }
 const VDIR = resolve(dirArg);
 const TL = await import(pathToFileURL(join(VDIR, "timeline.mjs")).href);
 const W = TL.WIDTH || 1080, H = TL.HEIGHT || 1920, FPS = TL.FPS || 30;
@@ -78,6 +79,24 @@ if (mode === "slides") {
 } else if (mode === "stills") {
   mkdirSync(join(VDIR, "stills"), { recursive: true });
   for (const t of times) await shot(Number(t), join(VDIR, "stills", `t${Number(t).toFixed(2)}.jpg`));
+} else if (mode === "range") {
+  mkdirSync(join(VDIR, "frames"), { recursive: true });
+  const n = Math.round(TL.DURATION * FPS);
+  for (const f of readdirSync(join(VDIR, "frames"))) {
+    const m = f.match(/^(\d+)\.jpg$/);
+    if (m && Number(m[1]) >= n) rmSync(join(VDIR, "frames", f), { force: true });
+  }
+  const hasFrame0 = existsSync(join(VDIR, "frames", "0000.jpg"));
+  const rawStart = Number(times[0]);
+  let a = Number.isFinite(rawStart) ? Math.max(0, Math.floor(rawStart * FPS)) : 0;
+  if (a > 0 && !hasFrame0) a = 0;
+  const rawEnd = times[1] != null ? Number(times[1]) : null;
+  const b = rawEnd != null && Number.isFinite(rawEnd) ? Math.min(n - 1, Math.ceil(rawEnd * FPS)) : n - 1;
+  for (let i = a; i <= b; i++) {
+    await shot(i / FPS, join(VDIR, "frames", `${String(i).padStart(4, "0")}.jpg`));
+    if (process.stdout.isTTY && (i - a) % 30 === 0) process.stdout.write(`\rframe ${i}/${n}`);
+  }
+  if (process.stdout.isTTY) process.stdout.write("\n");
 } else {
   rmSync(join(VDIR, "frames"), { recursive: true, force: true });
   mkdirSync(join(VDIR, "frames"), { recursive: true });

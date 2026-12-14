@@ -1,0 +1,38 @@
+# Visual Storytelling Guide for Video Templates
+
+Use this pattern when turning a topic into a documentary-style vertical video (`video/templates/explainer` is the built-in starter).
+
+## 1. Hook & Pacing Structure
+
+1. **Tension hook (`0.0–3.5s`):** Open with the high-stakes number, paradox, or turning point instead of a generic title or raw calendar date. Keep the on-screen headline to 5–6 punchy words. When running a chronological/anniversary series, combine a short time-capsule anchor (`"X years ago today"`) directly with the tension headline.
+2. **Optional audio-visual micro-intro (`1.2–1.5s`):** After the opening hook lands, drop a fast mechanical date/chapter lock backed by `{ at, sfx: "telex", volume: 0.45 }` and `{ at, sfx: "stamp", volume: 0.50 }` so the channel stamp registers without hurting the 3-second hold rate.
+3. **Visual progression:** Instead of static bullet cards, combine document camera zooms (`Story.cameraAt`), animated hand-drawn callouts (`Story.sketchUnderline`, `Story.sketchEllipse`), world/regional map routes (`Story.renderMap` + `Story.routeArc`), and tabular counters (`Story.countAt`).
+4. **Honest CTA:** End with the next episode cliffhanger plus an episode-specific question or memory prompt. Never promise bonus custom videos you do not plan to actually produce.
+
+## 2. Deterministic Browser Helpers (`/_lib/story.js`)
+
+`capture.mjs` renders frame-by-frame (`window.render(t)`), so never rely on wall-clock CSS transitions or `setInterval`. Load `<script src="/_lib/story.js"></script>` inside `video.html`:
+
+- **Sketch annotations (SVG):** Call `sketchUnderline`, `sketchEllipse`, `sketchBox`, `sketchBracket`, or `sketchArrow` inside `window.ready` after `document.fonts.ready`, then animate deterministically in `window.render(t)` via `Story.drawAt(handle, t, startSec, durSec)`.
+- **World & regional maps (CC0 Public Domain):** Fetch `/_lib/world-110m.json` (or any local GeoJSON/TopoJSON inside `./assets/`) and render with `Story.renderMap(svg, data, { projection: "naturalEarth" | "mercator", fit: [lonMin, latMin, lonMax, latMax], extent, style })`. Draw animated corridors using `Story.routeArc(svg, proj(from), proj(to))` + `Story.drawAt(...)`.
+- **Virtual document camera & tabular counters:** Use `Story.cameraAt(el, t, [{ at, x, y, s }, ...])` with `transform-origin` near your focal anchor (`6% 24%`) to avoid clipping the left edge, and set `font-variant-numeric: tabular-nums` on animated `Story.countAt(...)` readouts.
+- **Illustrations:** Prefer line/ink editorial illustrations or vector diagrams in `./assets/` rather than synthetic photorealistic images pretending to be archival photography.
+
+## 3. Safe Zones & Captions
+
+- Leave the right `~140 px` clear for platform action buttons.
+- When scenes carry Whisper word-by-word captions (`CAPTION_TOP = 1450`), keep cards and maps inside a clean `.safe-cap` region (`inset: 96px 140px 510px 68px`) so captions never collide with visuals.
+- Hook, micro-intro, and closing CTA (`t >= END`, skipped by `captions.mjs`) can use up to `bottom: 350px`.
+
+## 4. SFX Bus, Partial Re-Renders & Ad-Safety Pre-Check
+
+- **SFX cues in `timeline.mjs`:** Use `{ at: 3.85, sfx: "stamp", volume: 0.5 }` (`stamp | telex | marker | whoosh | pop | shutter | cut`) or `{ at, file: "assets/sfx/custom.wav", sfx: true, volume: 0.4 }`. `mix.mjs` routes SFX through a dedicated uncompressed bus so voice makeup gain (`2.2x`) never over-amplifies sound effects.
+- **Partial scene re-renders:** After editing only late scenes or CTA text, rebuild faster without re-capturing untouched opening frames:
+  ```bash
+  bash video/build.sh work/<dir> --from 13
+  ```
+- **Pre-TTS ad-safety check:** Audit narration lines before calling paid TTS providers:
+  ```bash
+  node bin/verify-copy.mjs --ad-safe --timeline work/<dir>
+  ```
+  If sensitive words trigger ad-suitability warnings, switch narration to neutral documentary phrasing and apply editorial masking on screen cards.

@@ -6,8 +6,9 @@ Küçük bir markanın Instagram, Threads, YouTube Shorts, TikTok ve X hesaplar�
 (MIT) bir araç seti. **Claude Code, OpenAI Codex ve Google Antigravity / Gemini CLI** ile çalışır; aralarında
 geçiş de yapabilirsin.
 
-- **HTML'den video ve kaydırmalı gönderi.** Basit HTML şablonlarından dikey 1080x1920 video ve 1080x1350 kaydırmalı
-  (carousel) ya da tek görselli gönderi üretilir. Telifsiz müzik üretici veya kendi `.mp3`/`.wav` parçaların,
+- **HTML'den video ve kaydırmalı gönderi.** Basit HTML şablonlarından (`starter`, `explainer`, `carousel`) dikey 1080x1920 video ve 1080x1350 kaydırmalı
+  (carousel) ya da tek görselli gönderi üretilir. El çizimi SVG vurgular, kamera yakınlaştırma ve harita rotaları (`/_lib/story.js` + `/_lib/world-110m.json`),
+  telifsiz müzik ve ses efekti üreticisi (`stamp`, `telex`, `marker`, `whoosh`, `pop`, `shutter`, `cut`),
   seslendirme (ElevenLabs, OpenAI, Gemini, Piper, Edge TTS ya da yerel program) ve kelime kelime altyazı içerir.
 - **En iyi saatlerde paylaşım kuyruğu.** Her paylaşım küçük bir JSON dosyasıdır. Senin "en iyi saatler" tablondaki ilk
   boş zamana yerleşir, cron zamanı gelince yayınlar. Instagram (Deneme Reels dâhil), Threads ve X'e doğrudan, YouTube Shorts'a YouTube'un kendi
@@ -102,7 +103,7 @@ Gereken her şey, komutlar ve kendi şablonunu yapma: [README.md](README.md).
 - **Niş sıra dışı tarayıcı:** `$POSTWEFT_HOME/niche-accounts.json` içine eklediğin herkese açık profesyonel Instagram hesaplarını resmî Business Discovery API ile tarar (`node bin/scan-niche.mjs [--dry]`), ortancasının 3 katı üstüne çıkan Reels örneklerinden kopyalamadan özgün kanca kalıpları ve konu fikirleri çıkarır.
 - **Instagram izin denetimi:** `node bin/refresh-tokens.mjs --permissions` mevcut anahtarın hangi izinlere sahip olduğunu; istatistik, niş tarama ve özel DM API'lerinin hazır olup olmadığını gösterir. DM konuşmaları için gerekirse `.env` içine ayrı `INSTAGRAM_DM_TOKEN` eklenebilir.
 - **Yorumda anahtar kelimeye özel DM:** `$POSTWEFT_HOME/keyword-dm-rules.json` (örnek: `config/keyword-dm-rules.example.json`) tanımlandığında `bin/reply-comments.mjs` eşleşen yorumlara resmî Özel Yanıt API'siyle DM ve kısa yorum cevabı gönderir; aynı kişiye bekleme süresi (varsayılan 7 gün) boyunca tekrar DM atmaz.
-- **Yayın öncesi metin doğrulama:** `node bin/verify-copy.mjs --platform instagram [--ai] dosya.txt` platform karakter sınırlarını, `brand.allowedLinks` dışı bağlantıları ve `config.json` içindeki `brand.guardrails` kurallarını denetler; `--ai` ile `brand.md` ve onaylı derslere göre ikinci adım kontrol yapar.
+- **Yayın öncesi metin ve reklam uygunluğu denetimi:** `node bin/verify-copy.mjs --platform instagram [--ad-safe] [--timeline klasör] [--ai] dosya.txt` platform karakter sınırlarını, `brand.allowedLinks` dışı bağlantıları ve `config.json` içindeki `brand.guardrails` kurallarını denetler. `--ad-safe` ile İngilizce/Türkçe reklama duyarlı ("sarı dolar" riskli) kelimeleri ses ve ekran önerileriyle yakalar; `--timeline` ile seslendirme metnini TTS'ten önce kontrol eder.
 
 ## X'te metin paylaşımı
 
@@ -178,7 +179,8 @@ Videonun `timeline.mjs` dosyasına tek satır `export const LANG = "tr";` yazdı
 
 - **Markaya özel şablonlar:** Açık kaynak depoyu kirletmemek için kendi şablonlarını `$POSTWEFT_HOME/templates/<ad>/` altında tutabilirsin. `video/capture.mjs` güvenlik gereği video klasörü dışına (`../`) erişmediğinden görselleri ve yerel `.woff2` yazı tiplerini şablonun kendi `assets/` klasöründe taşı.
 - **Gerçek müzik dosyası:** Yerleşik müzik üretici yerine `$POSTWEFT_HOME/music/` klasörüne `.mp3`/`.wav` koyup `timeline.mjs` içinde `export const MUSIC_TRACK = "sakin.mp3"` (veya tam dosya yolu, ya da `config.json` → `video.musicTrack`) ile `MUSIC_OFFSET` (başlangıç saniyesi) belirtebilirsin. FFmpeg parçayı `DURATION` süresine göre döngüleyip keser, yumuşak giriş/çıkış ve ses seviyesi dengelemesi uygular; konuşma altındaki varsayılan müzik düzeyi `MUSIC_LEVEL = 0.26`'dır.
-- **Altyazı teması ve hızlı yeniden derleme:** Altyazı görünümü `video.html` içinde `--caption-font`, `--caption-bg`, `--caption-on-bg`, `--caption-on-fg` CSS değişkenleriyle özelleştirilebilir. Yalnızca müzik/mikste değişiklik yaptıysan kareleri baştan almamak için `bash video/build.sh <klasör> --skip-frames` kullan.
+- **Görsel anlatım ve harita (`/_lib/story.js`, `video/templates/explainer`):** Belgesel tarzı yakınlaştırma (`cameraAt`), el çizimi daire/alt çizgi (`sketchEllipse`, `sketchUnderline`), CC0 Natural Earth harita ve rota çizimi (`renderMap`, `routeArc`) için `/_lib/story.js` kullanılabilir.
+- **Ayrı SFX kanalı ve hızlı kısmi render:** `LINES` içine `{ at: 3.85, sfx: "stamp", volume: 0.5 }` eklendiğinde efekt WAV'ı kendiliğinden üretilir ve konuşma yükselticisinden ayrı dengelenir. Yalnızca müzik/mikste değişiklik yaptığında `bash video/build.sh <klasör> --skip-frames`, yalnızca geç sahneyi değiştirdiğinde ise `bash video/build.sh <klasör> --from <saniye>` ile tek parçayı hızla yeniden alabilirsin.
 
 ## Lisans
 

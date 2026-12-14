@@ -1,0 +1,542 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <link rel="stylesheet" href="/_lib/common.css" />
+  <style>
+    :root {
+      --bg: #122029;
+      --paper: #f6f1e7;
+      --card: #fffdf8;
+      --ink: #17232d;
+      --accent: #c83e2b;
+      --muted: #5a6570;
+      --line: #d4cbb9;
+      --serif: Georgia, "Times New Roman", serif;
+      --mono: "Courier New", ui-monospace, monospace;
+      --caption-bg: rgba(18, 32, 41, 0.92);
+      --caption-on-bg: #c83e2b;
+      --caption-on-fg: #f6f1e7;
+    }
+
+    body {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Safe container keeps clear of right-side UI buttons (140px) and caption band (CAPTION_TOP=1460) */
+    .safe-cap {
+      position: absolute;
+      inset: 96px 140px 510px 68px;
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+    }
+    .safe-uncap {
+      position: absolute;
+      inset: 96px 140px 350px 68px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 3px solid currentColor;
+      padding-bottom: 14px;
+      font-family: var(--mono);
+      font-weight: 800;
+      font-size: 20px;
+      letter-spacing: 0.05em;
+    }
+    .kicker {
+      font-family: var(--mono);
+      font-size: 21px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      color: var(--accent);
+      text-transform: uppercase;
+    }
+    .dark-bg {
+      background:
+        radial-gradient(720px 600px at 22% 18%, rgba(200, 62, 43, 0.22), transparent 65%),
+        linear-gradient(180deg, #162631 0%, #0d1820 100%);
+      color: var(--paper);
+    }
+
+    /* Hook */
+    .hook-title {
+      font-size: 74px;
+      font-weight: 900;
+      line-height: 1.04;
+      letter-spacing: -0.02em;
+    }
+    .hook-badge {
+      display: inline-block;
+      align-self: flex-start;
+      background: var(--accent);
+      color: var(--paper);
+      font-size: 80px;
+      font-weight: 900;
+      line-height: 1.04;
+      padding: 12px 24px;
+      border-radius: 12px;
+      box-shadow: 0 18px 36px rgba(200, 62, 43, 0.35);
+    }
+    .fact-list {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      margin-top: 18px;
+    }
+    .fact-row {
+      background: rgba(246, 241, 231, 0.08);
+      border: 2px solid rgba(246, 241, 231, 0.22);
+      border-left: 10px solid var(--accent);
+      border-radius: 12px;
+      padding: 22px 26px;
+      font-size: 32px;
+      font-weight: 700;
+      color: var(--paper);
+    }
+
+    /* Micro-intro */
+    .intro-center {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 34px;
+    }
+    .year-box {
+      background: var(--ink);
+      color: var(--paper);
+      border-radius: 18px;
+      padding: 42px 36px;
+      border-bottom: 10px solid var(--accent);
+    }
+    .year-val {
+      margin-top: 10px;
+      font-family: var(--mono);
+      font-size: 92px;
+      font-weight: 900;
+    }
+    .seal-box {
+      align-self: center;
+      background: var(--card);
+      border: 6px solid var(--accent);
+      border-radius: 14px;
+      padding: 22px 34px;
+      font-family: var(--mono);
+      font-size: 34px;
+      font-weight: 900;
+      color: var(--accent);
+      transform: rotate(-2deg);
+    }
+
+    /* Light-table brief camera */
+    .doc-viewport {
+      width: 100%;
+      height: 780px;
+      border: 3px solid var(--ink);
+      border-radius: 16px;
+      overflow: hidden;
+      background: #e5dccb;
+      position: relative;
+      box-shadow: 0 22px 46px rgba(23, 35, 45, 0.14);
+    }
+    .doc-canvas {
+      width: 872px;
+      height: 780px;
+      background: var(--card);
+      padding: 28px 32px;
+      position: relative;
+      transform-origin: 6% 24%;
+    }
+    .doc-mast {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      border-bottom: 5px solid var(--ink);
+      padding-bottom: 12px;
+      margin-bottom: 18px;
+    }
+    .doc-mast h2 {
+      font-family: var(--serif);
+      font-size: 40px;
+    }
+    .doc-meta {
+      font-family: var(--mono);
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+    .doc-grid {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 22px;
+    }
+    .doc-lead {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .doc-headline {
+      font-family: var(--serif);
+      font-size: 62px;
+      font-weight: 700;
+      line-height: 1.04;
+      color: var(--ink);
+      display: inline-block;
+      align-self: flex-start;
+    }
+    .doc-body {
+      font-size: 28px;
+      line-height: 1.4;
+      color: #2c3a47;
+    }
+    .doc-stat {
+      margin-top: 10px;
+      background: var(--paper);
+      border: 2px solid var(--ink);
+      border-left: 10px solid var(--accent);
+      border-radius: 12px;
+      padding: 20px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+    }
+    .doc-stat-lbl {
+      font-family: var(--mono);
+      font-size: 17px;
+      font-weight: 800;
+      color: var(--muted);
+    }
+    .doc-stat-val {
+      font-family: var(--mono);
+      font-size: 36px;
+      font-weight: 900;
+      color: var(--accent);
+      white-space: nowrap;
+    }
+    .faux-col {
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      border-left: 1px solid var(--line);
+      padding-left: 18px;
+    }
+    .faux-bar { height: 14px; background: #dfd6c5; border-radius: 3px; }
+    .rough-overlay {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      overflow: visible;
+    }
+
+    /* Map scene */
+    .map-card {
+      background: var(--card);
+      border: 2px solid var(--line);
+      border-radius: 16px;
+      padding: 24px 26px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      box-shadow: 0 18px 36px rgba(23, 35, 45, 0.12);
+    }
+    .map-title {
+      font-family: var(--serif);
+      font-size: 46px;
+      font-weight: 700;
+      line-height: 1.1;
+      color: var(--ink);
+    }
+    .map-box {
+      background: #e8e0cf;
+      border: 1.5px solid #c9bfab;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .map-box svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+    .map-foot {
+      font-family: var(--mono);
+      font-size: 18px;
+      color: var(--muted);
+    }
+
+    /* CTA scene */
+    .kpi-card {
+      background: rgba(246, 241, 231, 0.08);
+      border: 2px solid rgba(246, 241, 231, 0.24);
+      border-left: 10px solid var(--accent);
+      border-radius: 16px;
+      padding: 32px;
+    }
+    .kpi-num {
+      font-size: 126px;
+      font-weight: 900;
+      line-height: 1;
+      color: var(--paper);
+      margin-top: 10px;
+    }
+    .cta-box {
+      background: var(--paper);
+      color: var(--ink);
+      border-radius: 18px;
+      padding: 34px;
+      border-top: 10px solid var(--accent);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .cta-box h2 {
+      font-family: var(--serif);
+      font-size: 50px;
+      line-height: 1.1;
+    }
+    .cta-box p {
+      font-size: 29px;
+      line-height: 1.38;
+      color: #2c3a47;
+    }
+  </style>
+</head>
+<body>
+<div id="stage">
+  <!-- SCENE 0: HOOK -->
+  <section id="s0" class="scene dark-bg">
+    <div class="safe-uncap">
+      <div class="topbar"><span>VISUAL EXPLAINER</span><span>00:16</span></div>
+      <div id="hookKicker" class="kicker" style="color:#ff8f7d;"></div>
+      <div id="hookTop" class="hook-title"></div>
+      <div id="hookAccent" class="hook-badge"></div>
+      <div id="hookFacts" class="fact-list"></div>
+    </div>
+  </section>
+
+  <!-- SCENE 1: AUDIO-VISUAL MICRO-INTRO -->
+  <section id="s1" class="scene paper">
+    <div class="safe-uncap">
+      <div class="topbar"><span>EXPLAINER ARCHIVE</span><span>STEP 01</span></div>
+      <div class="intro-center">
+        <div id="yearCard" class="year-box">
+          <div class="kicker" style="color:#c9d3dc;">SUBSEA TIMELINE</div>
+          <div id="yearVal" class="year-val">1956</div>
+        </div>
+        <div id="introSeal" class="seal-box"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SCENE 2: ZOOMED BRIEF + SKETCH MARKERS -->
+  <section id="s2" class="scene paper">
+    <div class="safe-cap">
+      <div class="topbar"><span>ENGINEERING BRIEF</span><span>DOCUMENT CAMERA</span></div>
+      <div class="doc-viewport">
+        <div id="docCanvas" class="doc-canvas">
+          <div class="doc-mast">
+            <h2 id="briefHeader"></h2>
+            <span id="briefMeta" class="doc-meta"></span>
+          </div>
+          <div class="doc-grid">
+            <div class="doc-lead">
+              <div class="kicker">SUBMARINE BACKBONE</div>
+              <h1 id="briefHeadline" class="doc-headline"></h1>
+              <p id="briefBody" class="doc-body"></p>
+              <div class="doc-stat">
+                <span id="briefStatLbl" class="doc-stat-lbl"></span>
+                <span id="briefStatVal" class="doc-stat-val"></span>
+              </div>
+            </div>
+            <div class="faux-col">
+              <div class="faux-bar" style="height:26px;background:#c5bca8;"></div>
+              <div class="faux-bar" style="width:94%"></div>
+              <div class="faux-bar" style="width:82%"></div>
+              <div class="faux-bar" style="width:90%"></div>
+              <div class="faux-bar" style="width:74%"></div>
+              <div class="faux-bar" style="height:26px;background:#c5bca8;margin-top:16px;"></div>
+              <div class="faux-bar" style="width:88%"></div>
+              <div class="faux-bar" style="width:92%"></div>
+              <div class="faux-bar" style="width:68%"></div>
+            </div>
+          </div>
+          <svg id="briefSvg" class="rough-overlay" viewBox="0 0 872 780"></svg>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SCENE 3: WORLD MAP ROUTE -->
+  <section id="s3" class="scene paper">
+    <div class="safe-cap">
+      <div class="topbar"><span>TRANSATLANTIC CORRIDOR</span><span>MAP ROUTE</span></div>
+      <div id="mapKicker" class="kicker"></div>
+      <div id="mapCard" class="map-card">
+        <h2 id="mapTitle" class="map-title"></h2>
+        <div class="map-box">
+          <svg id="worldSvg" viewBox="0 0 820 440"></svg>
+        </div>
+        <div id="mapRouteLabel" class="kicker"></div>
+        <p id="mapNote" class="map-foot"></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- SCENE 4: KPI TAKEAWAY & QUESTION CTA -->
+  <section id="s4" class="scene dark-bg">
+    <div class="safe-uncap">
+      <div class="topbar"><span>KEY TAKEAWAY</span><span>DISCUSSION</span></div>
+      <div class="kpi-card">
+        <div id="ctaNumLbl" class="kicker" style="color:#ff8f7d;"></div>
+        <div id="ctaPct" class="kpi-num">0%</div>
+      </div>
+      <div id="ctaBox" class="cta-box">
+        <div id="ctaKicker" class="kicker"></div>
+        <h2 id="ctaTitle"></h2>
+        <p id="ctaBody"></p>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script src="/_lib/common.js"></script>
+<script src="/_lib/story.js"></script>
+<script type="module">
+  import * as M from "./timeline.mjs";
+  const { DATA, T_INTRO, T_BRIEF, T_MAP, END, DURATION } = M;
+  const { sketchUnderline, sketchEllipse, drawAt, renderMap, routeArc, cameraAt, countAt } = window.Story;
+
+  $("hookKicker").textContent = DATA.kicker;
+  $("hookTop").textContent = DATA.hookTop;
+  $("hookAccent").textContent = DATA.hookAccent;
+  $("hookFacts").innerHTML = DATA.hookFacts
+    .map((f, i) => `<div id="hf${i}" class="fact-row">${f}</div>`)
+    .join("");
+  $("introSeal").textContent = DATA.introStamp;
+
+  $("briefHeader").textContent = DATA.brief.header;
+  $("briefMeta").textContent = DATA.brief.meta;
+  $("briefHeadline").textContent = DATA.brief.headline;
+  $("briefBody").textContent = DATA.brief.body;
+  $("briefStatLbl").textContent = DATA.brief.statLabel;
+  $("briefStatVal").textContent = DATA.brief.statValue;
+
+  $("mapKicker").textContent = DATA.map.kicker;
+  $("mapTitle").textContent = DATA.map.title;
+  $("mapRouteLabel").textContent = DATA.map.routeLabel;
+  $("mapNote").textContent = DATA.map.note;
+
+  $("ctaNumLbl").textContent = DATA.cta.numberLabel;
+  $("ctaKicker").textContent = DATA.cta.kicker;
+  $("ctaTitle").textContent = DATA.cta.title;
+  $("ctaBody").textContent = DATA.cta.body;
+
+  let briefDrawHandle = [];
+  let routeHandle = [];
+  let londonPulse = null;
+
+  function relBox(el, box) {
+    const er = el.getBoundingClientRect();
+    const br = box.getBoundingClientRect();
+    return { x: er.left - br.left, y: er.top - br.top, w: er.width, h: er.height };
+  }
+
+  window.ready = (async () => {
+    const topo = await fetch("/_lib/world-110m.json").then((r) => r.json());
+    const worldSvg = $("worldSvg");
+    const { proj } = renderMap(worldSvg, topo, {
+      fit: [-95, 18, 22, 64],
+      extent: [[16, 16], [804, 424]],
+      style: (feat) => {
+        const id = String(feat.id || "");
+        if (id === "840") return { fill: "#17232d", stroke: "#17232d", strokeWidth: 1.5 };
+        if (id === "826") return { fill: "#c83e2b", stroke: "#17232d", strokeWidth: 1.5 };
+        return { fill: "#d4ccb8", stroke: "#7a7367", strokeWidth: 1 };
+      },
+    });
+
+    const pNy = proj([-74.0, 40.7]);
+    const pLon = proj([-0.1, 51.5]);
+    routeHandle = routeArc(worldSvg, pNy, pLon, { lift: 0.25, stroke: "#c83e2b", strokeWidth: 5 });
+
+    const ns = "http://www.w3.org/2000/svg";
+    londonPulse = document.createElementNS(ns, "circle");
+    londonPulse.setAttribute("cx", pLon[0]);
+    londonPulse.setAttribute("cy", pLon[1]);
+    londonPulse.setAttribute("r", "12");
+    londonPulse.setAttribute("fill", "none");
+    londonPulse.setAttribute("stroke", "#c83e2b");
+    londonPulse.setAttribute("stroke-width", "3");
+    worldSvg.appendChild(londonPulse);
+
+    await document.fonts.ready;
+    await imagesReady();
+
+    const docCanvas = $("docCanvas");
+    const rH = relBox($("briefHeadline"), docCanvas);
+    const rS = relBox($("briefStatVal"), docCanvas);
+    briefDrawHandle = [
+      ...sketchUnderline($("briefSvg"), rH.x, rH.y + rH.h + 4, rH.x + rH.w * 0.85, rH.y + rH.h + 4),
+      ...sketchEllipse($("briefSvg"), rS.x + rS.w / 2, rS.y + rS.h / 2, rS.w * 0.62, rS.h * 0.82),
+    ];
+  })();
+
+  window.render = (t) => {
+    scenes(t, [
+      ["s0", 0, T_INTRO],
+      ["s1", T_INTRO, T_BRIEF],
+      ["s2", T_BRIEF, T_MAP],
+      ["s3", T_MAP, END],
+      ["s4", END, DURATION + 1],
+    ]);
+
+    if (t < T_INTRO) {
+      T("hookTop", slideIn(t, 0.05, 0, 32, 0.28));
+      T("hookAccent", stampIn(t, 0.16));
+      DATA.hookFacts.forEach((_, i) => {
+        const s = 0.55 + i * 0.55;
+        T("hf" + i, t >= s ? slideIn(t, s, 48, 0, 0.32) : { o: 0 });
+      });
+    }
+
+    if (t >= T_INTRO && t < T_BRIEF) {
+      const idx = Math.min(DATA.introYears.length - 1, Math.floor(P(t, T_INTRO, 0.65) * DATA.introYears.length));
+      $("yearVal").textContent = DATA.introYears[idx];
+      T("yearCard", { ...slideIn(t, T_INTRO, 0, 28, 0.24), x: shake(t, [T_INTRO + 0.65]) });
+      T("introSeal", t >= T_INTRO + 0.62 ? stampIn(t, T_INTRO + 0.62) : { o: 0 });
+    }
+
+    if (t >= T_BRIEF && t < T_MAP) {
+      cameraAt($("docCanvas"), t, [
+        { at: T_BRIEF, x: 0, y: 0, s: 1 },
+        { at: T_BRIEF + 2.4, x: -6, y: -10, s: 1.16 },
+      ]);
+      drawAt(briefDrawHandle, t, T_BRIEF + 0.9, 0.85);
+    }
+
+    if (t >= T_MAP && t < END) {
+      T("mapCard", slideIn(t, T_MAP, 0, 44, 0.36));
+      drawAt(routeHandle, t, T_MAP + 0.45, 1.8);
+      if (londonPulse) {
+        const p = (t * 1.4) % 1;
+        londonPulse.setAttribute("r", (10 + 16 * p).toFixed(1));
+        londonPulse.style.opacity = (1 - p).toFixed(2);
+      }
+    }
+
+    if (t >= END) {
+      $("ctaPct").textContent = countAt(DATA.cta.targetPct, t, END + 0.1, 0.9, { suffix: "%" });
+      T("ctaBox", pop(t, END + 0.35, 0.36));
+    }
+  };
+</script>
+</body>
+</html>

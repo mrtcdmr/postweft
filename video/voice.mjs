@@ -21,7 +21,7 @@ import { createHash } from "node:crypto";
 import { pathToFileURL } from "node:url";
 import { HOME } from "../lib/data-home.mjs";
 import { piperVoice } from "../lib/piper.mjs";
-import { resolveVoiceSettings, edgeTtsPcm } from "../lib/video.mjs";
+import { resolveVoiceSettings, edgeTtsPcm, trimmedWavSeconds } from "../lib/video.mjs";
 
 const V = resolve(process.argv[2] || "."), force = process.argv.includes("--force");
 const readJson = (f) => (existsSync(f) ? JSON.parse(readFileSync(f, "utf8")) : {});
@@ -104,7 +104,7 @@ mkdirSync(join(V, "voice"), { recursive: true });
 const settings = JSON.stringify(S);
 let made = 0, problems = 0;
 for (const [i, l] of (M.LINES || []).entries()) {
-  if (!l.text || l.file) continue;
+  if (!l.text || l.file || l.sfx) continue;
   const out = join(V, "voice", i + ".wav"), meta = join(V, "voice", i + ".json");
   const key = createHash("md5").update(l.text + "\n" + settings).digest("hex");
   if (existsSync(out) && !existsSync(meta) && !force) continue;            // your own recording: keep it
@@ -117,8 +117,9 @@ for (const [i, l] of (M.LINES || []).entries()) {
   if (buf) writeFileSync(out, buf);
   writeFileSync(meta, JSON.stringify({ key, text: l.text }));
   made++;
-  // does the line fit its slot? (build.sh trims silence at both ends, so this is a slight overestimate)
-  const len = seconds(readFileSync(out)), slot = l.until != null ? l.until - l.at : null;
+  // Check trimmed active speech length (excluding leading/trailing TTS silence padding) against until - at.
+  const len = trimmedWavSeconds(readFileSync(out)) || seconds(readFileSync(out));
+  const slot = l.until != null ? l.until - l.at : null;
   if (slot != null && len > slot + 0.15) {
     problems++;
     console.warn(`line ${i} is ${len.toFixed(1)} s but has ${slot.toFixed(1)} s: shorten the text, raise "speed", or move "until"`);
