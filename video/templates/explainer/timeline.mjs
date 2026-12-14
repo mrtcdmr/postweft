@@ -50,6 +50,7 @@ export const DURATION = 16.0;
 export const POSTER = 0.8;
 export const MUSIC_UP = DURATION - 1.0;
 export const CAPTION_TOP = 1460;
+export const CAPTION_STYLE = "strip";
 
 // Voice-over lines + synthesized procedural SFX cues (see lib/sfx.mjs)
 export const LINES = [

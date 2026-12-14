@@ -18,13 +18,24 @@ Use this pattern when turning a topic into a documentary-style vertical video (`
 - **Virtual document camera & tabular counters:** Use `Story.cameraAt(el, t, [{ at, x, y, s }, ...])` with `transform-origin` near your focal anchor (`6% 24%`) to avoid clipping the left edge, and set `font-variant-numeric: tabular-nums` on animated `Story.countAt(...)` readouts.
 - **Illustrations:** Prefer line/ink editorial illustrations or vector diagrams in `./assets/` rather than synthetic photorealistic images pretending to be archival photography.
 
-## 3. Safe Zones & Captions
+## 3. Minimal Editorial Design (Avoid the "AI Template" Look)
+
+Short-form viewers scan a frame in under two seconds; they do not pause to read dense dashboards. Keep every scene editorial and uncluttered:
+
+- **Skip eyebrow titles:** Avoid tiny all-caps kickers stacked above every heading (`BRIEFING #01`, `DATA REALITY CHECK`, etc.). Let the main headline stand on its own.
+- **Skip colored card accent bars:** Avoid thick `border-left` / `border-top` colored stripes on cards — they are an instant visual tell of generic AI-generated layouts. Prefer clean typography, generous whitespace, and quiet hairline rules.
+- **Avoid monospace overload:** Do not set every label, date, and tag in monospace (`JetBrains Mono`, `Courier New`). Pair one editorial serif (or strong display face) with one clean humanist sans in normal case.
+- **One focus per scene, zero repetition:** Show at most one focal visual or 2–3 headline numbers per scene. Never repeat the same date twice on one frame, and never print long body paragraphs or closing question cards that merely repeat what the voice-over and captions already say.
+- **Single focal stamp over lists:** When marking a list of items (e.g., 5 events or companies), keep the list clean and slam **one** central stamp across it rather than repeating small badges on every row.
+
+## 4. Safe Zones & Single-Strip Captions
 
 - Leave the right `~140 px` clear for platform action buttons.
 - When scenes carry Whisper word-by-word captions (`CAPTION_TOP = 1450`), keep cards and maps inside a clean `.safe-cap` region (`inset: 96px 140px 510px 68px`) so captions never collide with visuals.
 - Hook, micro-intro, and closing CTA (`t >= END`, skipped by `captions.mjs`) can use up to `bottom: 350px`.
+- **Single-strip captions (default):** `CAPTION_STYLE = "strip"` renders captions inside one continuous translucent bar with only the spoken word highlighted by color (`--caption-fg`, `--caption-on-fg`, `--caption-bg`), avoiding choppy per-word pill boxes. Set `export const CAPTION_STYLE = "pills"` in `timeline.mjs` if a template explicitly wants separate word pills.
 
-## 4. SFX Bus, Partial Re-Renders & Ad-Safety Pre-Check
+## 5. SFX Bus, Partial Re-Renders & Ad-Safety Pre-Check
 
 - **SFX cues in `timeline.mjs`:** Use `{ at: 3.85, sfx: "stamp", volume: 0.5 }` (`stamp | telex | marker | whoosh | pop | shutter | cut`) or `{ at, file: "assets/sfx/custom.wav", sfx: true, volume: 0.4 }`. `mix.mjs` routes SFX through a dedicated uncompressed bus so voice makeup gain (`2.2x`) never over-amplifies sound effects.
 - **Partial scene re-renders:** After editing only late scenes or CTA text, rebuild faster without re-capturing untouched opening frames:

@@ -79,8 +79,7 @@ address on the user's private network. Approval in this demo goes to its isolate
      for ad-suitability triggers across English and Turkish scripts and get neutral narration/screen alternatives.
    - **Local assets:** `capture.mjs` only serves files inside the video folder (plus `/_lib/`, which includes `common.css`, `common.js`,
      `story.js`, and `world-110m.json`) and blocks `../` paths, so keep each template's own images and `.woff2` fonts inside its `assets/` folder.
-   - **Caption styling:** customize word-by-word captions in `video.html` with CSS variables `--caption-font`,
-     `--caption-bg`, `--caption-on-bg`, and `--caption-on-fg`. Keep visuals clear of the caption band (`CAPTION_TOP`) and right edge (`140 px`).
+   - **Caption styling:** captions default to a single continuous strip (`CAPTION_STYLE = "strip"`, only the spoken word changes color via `--caption-fg` / `--caption-on-fg` on `--caption-bg` — avoiding choppy per-word boxes). Set `export const CAPTION_STYLE = "pills"` in `timeline.mjs` for separate word pills. Customize via `--caption-font`, `--caption-bg`, `--caption-fg`, `--caption-on-bg`, and `--caption-on-fg`. Keep visuals clear of the caption band (`CAPTION_TOP`) and right edge (`140 px`), and follow the minimal editorial rules in [references/visual-storytelling.md](references/visual-storytelling.md) (no eyebrow titles, no colored `border-left` card stripes, one clear focus per scene).
 3. Preview before the full render: run `node video/capture.mjs work/<dir> stills 0.5 2 5 9` and look at the images.
    All text must be inside the 1080x1920 frame. Keep important text out of the bottom ~350 px and the right ~150 px,
    because the platform's buttons cover them. If you cannot view images, tell the user to check the stills.

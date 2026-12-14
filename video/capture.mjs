@@ -12,6 +12,7 @@ import { readFileSync, readdirSync, mkdirSync, existsSync, rmSync, statSync } fr
 import { extname, join, resolve, dirname, sep } from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import { chromium } from "playwright";
+import { resolveCaptionStyle, buildCaptionCss } from "../lib/video.mjs";
 
 const LIB = join(dirname(fileURLToPath(import.meta.url)), "lib");
 const [dirArg, mode = "all", ...times] = process.argv.slice(2);
@@ -41,28 +42,30 @@ if (errors.length) { console.error("PAGE ERROR:", errors.join(" | ")); process.e
 
 // Word-by-word captions: if captions.json exists (written by captions.mjs) the spoken word is highlighted on every frame.
 const CAP = join(VDIR, "captions.json");
-if (existsSync(CAP)) await page.evaluate((A) => {
-  const st = document.createElement("style");
-  st.textContent = `#sa-cap{position:absolute;left:50px;right:50px;top:${A.top}px;text-align:center;font-weight:800;font-size:58px;line-height:1.25;color:#fff;z-index:999;pointer-events:none;font-family:var(--caption-font, var(--display-font, sans-serif))}
-#sa-cap .k{display:inline-block;padding:4px 16px;margin:4px 2px;border-radius:16px;background:var(--caption-bg, rgba(0,0,0,.65))}
-#sa-cap .k.on{background:var(--caption-on-bg, #ffe14d);color:var(--caption-on-fg, #111)}`;
-  document.head.appendChild(st);
-  const cap = document.createElement("div"); cap.id = "sa-cap";
-  (document.getElementById("stage") || document.body).appendChild(cap);
-  const K = A.words, orig = window.render;
-  window.render = async (t) => {
-    await orig(t);
-    let html = "";
-    if (A.end == null || t < A.end) {
-      const i = K.findIndex((x, n) => t >= x.a - 0.05 && t < (K[n + 1]?.s === x.s ? K[n + 1].a : x.b + 0.35));
-      if (i >= 0) {
-        const line = K.filter((x) => x.s === K[i].s), j = line.indexOf(K[i]), b = Math.floor(j / 3) * 3;
-        html = line.slice(b, b + 3).map((x, k) => `<span class="k${b + k === j ? " on" : ""}">${x.w.replace(/[.,;:!?…]+$/, "")}</span>`).join(" ");
+if (existsSync(CAP)) {
+  const capData = JSON.parse(readFileSync(CAP, "utf8"));
+  const capCss = buildCaptionCss(capData.top ?? TL.CAPTION_TOP ?? 1700, resolveCaptionStyle(TL, capData));
+  await page.evaluate(({ A, css }) => {
+    const st = document.createElement("style");
+    st.textContent = css;
+    document.head.appendChild(st);
+    const cap = document.createElement("div"); cap.id = "sa-cap";
+    (document.getElementById("stage") || document.body).appendChild(cap);
+    const K = A.words, orig = window.render;
+    window.render = async (t) => {
+      await orig(t);
+      let html = "";
+      if (A.end == null || t < A.end) {
+        const i = K.findIndex((x, n) => t >= x.a - 0.05 && t < (K[n + 1]?.s === x.s ? K[n + 1].a : x.b + 0.35));
+        if (i >= 0) {
+          const line = K.filter((x) => x.s === K[i].s), j = line.indexOf(K[i]), b = Math.floor(j / 3) * 3;
+          html = line.slice(b, b + 3).map((x, k) => `<span class="k${b + k === j ? " on" : ""}">${x.w.replace(/[.,;:!?…]+$/, "")}</span>`).join(" ");
+        }
       }
-    }
-    if (cap.innerHTML !== html) cap.innerHTML = html;
-  };
-}, JSON.parse(readFileSync(CAP, "utf8")));
+      if (cap.innerHTML !== html) cap.innerHTML = html;
+    };
+  }, { A: capData, css: capCss });
+}
 
 const shot = async (t, path) => {
   await page.evaluate((t) => window.render(t), t);

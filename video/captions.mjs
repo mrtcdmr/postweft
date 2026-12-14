@@ -10,7 +10,7 @@ import { homedir } from "node:os";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { pathToFileURL, fileURLToPath } from "node:url";
-import { resolveCaptionLang } from "../lib/video.mjs";
+import { resolveCaptionLang, resolveCaptionStyle } from "../lib/video.mjs";
 
 const V = resolve(process.argv[2] || ".");
 const out = join(V, "captions.json");
@@ -57,5 +57,10 @@ for (const [i, l] of (M.LINES || []).entries()) {
   const s = z[0][0]; // build.sh trims leading silence, so the first word starts at l.at
   known.forEach((x, n) => words.push({ w: x, a: +(l.at + z[n][0] - s).toFixed(2), b: +(l.at + z[n][1] - s).toFixed(2), s: i }));
 }
-writeFileSync(out, JSON.stringify({ top: old.top ?? M.CAPTION_TOP ?? 1700, end: M.END ?? null, words }));
+writeFileSync(out, JSON.stringify({
+  top: old.top ?? M.CAPTION_TOP ?? 1700,
+  style: old.style ?? resolveCaptionStyle(M),
+  end: M.END ?? null,
+  words,
+}));
 console.log("captions:", words.length, "words");

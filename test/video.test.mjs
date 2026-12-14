@@ -7,6 +7,8 @@ import { tmpdir } from "node:os";
 import {
   normalizeLang,
   resolveCaptionLang,
+  resolveCaptionStyle,
+  buildCaptionCss,
   resolveVoiceSettings,
   resolveMusicTrack,
   musicFfmpegArgs,
@@ -28,6 +30,24 @@ function makeWav(seconds, rate = 44100, channels = 2) {
   }
   return buf;
 }
+
+test("caption style defaults to single-strip and supports legacy pills mode", () => {
+  assert.equal(resolveCaptionStyle({}, {}), "strip");
+  assert.equal(resolveCaptionStyle({ CAPTION_STYLE: "pills" }, {}), "pills");
+  assert.equal(resolveCaptionStyle({}, { style: "pills" }), "pills");
+  assert.equal(resolveCaptionStyle({ CAPTION_STYLE: "strip" }, { style: "pills" }), "strip");
+
+  const stripCss = buildCaptionCss(1450, "strip");
+  assert.match(stripCss, /top:1450px/);
+  assert.match(stripCss, /#sa-cap:not\(:empty\)/);
+  assert.match(stripCss, /#sa-cap \.k\{display:inline;/);
+  assert.doesNotMatch(stripCss, /border-radius:16px/);
+
+  const pillsCss = buildCaptionCss(1700, "pills");
+  assert.match(pillsCss, /top:1700px/);
+  assert.match(pillsCss, /#sa-cap \.k\{display:inline-block;/);
+  assert.match(pillsCss, /border-radius:16px/);
+});
 
 test("multilingual voice.voices and caption LANG resolution", () => {
   assert.equal(normalizeLang("tr-TR"), "tr");
