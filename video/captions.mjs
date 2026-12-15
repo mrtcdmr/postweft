@@ -2,8 +2,10 @@
 //   node video/captions.mjs <video-dir> [language]     -> <video-dir>/captions.json (capture.mjs draws it)
 // Every LINES[i] in timeline.mjs with a "text" and a voice/<i>.wav file is aligned. Only the known script is shown on
 // screen: speech recognition is used for timing only, so it can never put invented words in the captions.
-// Skipped: line 0 (the hook is usually already big on screen), lines with "file" (ready-made audio), lines after END,
-// and everything if <video-dir>/no-captions exists. Caption position: "top" in captions.json (default 1700 px, kept if edited).
+// Skipped by default: line 0 (set CAPTION_HOOK = true to include), lines with "file" or "sfx", lines at/after END
+// (set CAPTION_CLOSING = true to include), and everything if <video-dir>/no-captions exists.
+// Set CAPTION_SPLIT_SENTENCES = true to prevent two sentences from sharing a caption strip.
+// Caption position: "top" in captions.json (default 1700 px, kept if edited).
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 import { join, resolve, dirname } from "node:path";
 import { homedir } from "node:os";
@@ -26,8 +28,8 @@ const norm = (x) => x.toLocaleLowerCase().normalize("NFC").replace(/[^\p{L}\p{N}
 const words = [];
 
 for (const [i, l] of (M.LINES || []).entries()) {
-  if (i === 0 || !l.text || l.file || l.sfx) continue;
-  if (M.END != null && l.at >= M.END) continue;
+  if ((i === 0 && !M.CAPTION_HOOK) || !l.text || l.file || l.sfx) continue;
+  if (!M.CAPTION_CLOSING && M.END != null && l.at >= M.END) continue;
   const wav = join(V, "voice", i + ".wav");
   if (!existsSync(wav)) continue;
   const key = createHash("md5").update(readFileSync(wav)).update(LANG).digest("hex"), cf = join(CACHE, key + ".json");
@@ -55,12 +57,17 @@ for (const [i, l] of (M.LINES || []).entries()) {
     }
   }
   const s = z[0][0]; // build.sh trims leading silence, so the first word starts at l.at
-  known.forEach((x, n) => words.push({ w: x, a: +(l.at + z[n][0] - s).toFixed(2), b: +(l.at + z[n][1] - s).toFixed(2), s: i }));
+  let sub = 0;
+  known.forEach((x, n) => {
+    const segId = M.CAPTION_SPLIT_SENTENCES ? `${i}.${sub}` : i;
+    words.push({ w: x, a: +(l.at + z[n][0] - s).toFixed(2), b: +(l.at + z[n][1] - s).toFixed(2), s: segId });
+    if (M.CAPTION_SPLIT_SENTENCES && /[.?!;…]+$/.test(x.trim())) sub++;
+  });
 }
 writeFileSync(out, JSON.stringify({
   top: old.top ?? M.CAPTION_TOP ?? 1700,
   style: old.style ?? resolveCaptionStyle(M),
-  end: M.END ?? null,
+  end: M.CAPTION_CLOSING ? null : (M.END ?? null),
   words,
 }));
 console.log("captions:", words.length, "words");

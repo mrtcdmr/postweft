@@ -108,6 +108,7 @@ test("resolveMusicTrack and musicFfmpegArgs", () => {
   assert.ok(args.includes("-ss") && args[args.indexOf("-ss") + 1] === "3.5");
   assert.ok(args.includes("-t") && args[args.indexOf("-t") + 1] === "14");
   const af = args[args.indexOf("-af") + 1];
+  assert.match(af, /^asetpts=PTS-STARTPTS,/);
   assert.match(af, /loudnorm=I=-16:TP=-1\.5:LRA=11/);
   assert.match(af, /afade=t=in:st=0:d=0\.4/);
   assert.match(af, /afade=t=out:st=13\.2:d=0\.8/);
