@@ -1,6 +1,7 @@
 // Voice-over: turns every LINES[i].text in timeline.mjs into <video-dir>/voice/<i>.wav with the text-to-speech service
 // you choose. build.sh runs it automatically; you can also run it alone to listen first:
-//   node video/voice.mjs <video-dir> [--force]
+//   node video/voice.mjs <video-dir> [--force] [--quote | --approve ID]
+// Include --force in both the quote and approval to regenerate paid audio.
 //
 // Settings: "voice" in config.json (data directory), overridden per language by "voice.voices" + `export const LANG = "tr"`
 // in timeline.mjs, and per video by `export const VOICE = {...}` in timeline.mjs.
@@ -14,22 +15,40 @@
 // Keys go in the .env file of the data directory (or the environment): ELEVENLABS_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY.
 // voice/<i>.json tracks changes to the text and voice settings, plus subtitle timings for Edge TTS.
 // Existing Edge TTS audio can be refreshed to add timings. A .wav without .json is a manual recording.
-import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
+import { readFileSync, writeFileSync, existsSync, realpathSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { execSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { pathToFileURL } from "node:url";
+import { paidDigest, paidDirectory, readPaidFile, runPaid, withPaidLock, writePaidFile } from "../lib/paid.mjs";
 import { HOME } from "../lib/data-home.mjs";
 import { piperVoice } from "../lib/piper.mjs";
 import { resolveVoiceSettings, edgeTtsPcm, trimmedWavSeconds } from "../lib/video.mjs";
 
-const V = resolve(process.argv[2] || "."), force = process.argv.includes("--force");
-const readJson = (f) => (existsSync(f) ? JSON.parse(readFileSync(f, "utf8")) : {});
+const args = process.argv.slice(2);
+let dir, force = false, quote = false, approve;
+for (const arg of args) {
+  if (approve === null) {
+    if (!/^[a-f0-9]{64}$/.test(arg)) throw new Error("--approve requires a quote ID");
+    approve = arg;
+  } else if (arg === "--approve" && approve === undefined) approve = null;
+  else if (arg === "--force") force = true;
+  else if (arg === "--quote") quote = true;
+  else if (!arg.startsWith("-") && !dir) dir = arg;
+  else throw new Error("Usage: node video/voice.mjs DIR [--force] [--quote | --approve ID]");
+}
+if (approve === null || (quote && approve)) throw new Error("Use --quote or --approve ID");
+const V = realpathSync(resolve(dir || "."));
+function readConfig(file) {
+  if (!existsSync(file)) return {};
+  try { return JSON.parse(readFileSync(file, "utf8")); }
+  catch { throw new Error("Could not read voice configuration JSON"); }
+}
 const env = { ...Object.fromEntries((existsSync(join(HOME, ".env")) ? readFileSync(join(HOME, ".env"), "utf8") : "").split("\n")
   .filter((l) => /^[A-Z0-9_]+=/.test(l)).map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1).trim()])), ...process.env };
 const M = await import(pathToFileURL(join(V, "timeline.mjs")).href + "?" + Date.now());
-const S = resolveVoiceSettings(readJson(join(HOME, "config.json")).voice || {}, M);
-if (!S.provider || S.provider === "none" || existsSync(join(V, "no-voice"))) process.exit(0);
+const S = resolveVoiceSettings(readConfig(join(HOME, "config.json")).voice || {}, M);
+
 
 // 16-bit mono PCM -> WAV file
 function wav(pcm, rate) {
@@ -47,42 +66,91 @@ function seconds(buf) {
   return buf.length / (rate * 2);
 }
 const need = (k) => { if (!env[k]) throw new Error(`${k} missing (put it in ${join(HOME, ".env")})`); return env[k]; };
+const paidKeys = new Map([
+  ["elevenlabs", "ELEVENLABS_API_KEY"], ["openai", "OPENAI_API_KEY"], ["gemini", "GEMINI_API_KEY"],
+]);
+
+function pcmWav(pcm) {
+  if (!pcm.length || pcm.length % 2) throw new Error("Invalid 16-bit PCM");
+  return wav(pcm, 24000);
+}
+
+function checkedWav(bytes) {
+  if (bytes.length < 44 || bytes.toString("ascii", 0, 4) !== "RIFF" ||
+      bytes.toString("ascii", 8, 12) !== "WAVE") throw new Error("Invalid WAV header");
+  const declared = bytes.readUInt32LE(4);
+  const end = declared === 0xffffffff ? bytes.length : declared + 8;
+  if (end !== bytes.length) throw new Error("Truncated or malformed WAV");
+  let alignment = 0, audio = false;
+  for (let offset = 12; offset + 8 <= end;) {
+    const kind = bytes.toString("ascii", offset, offset + 4);
+    const start = offset + 8;
+    const length = bytes.readUInt32LE(offset + 4);
+    const size = kind === "data" && length === 0xffffffff ? end - start : length;
+    offset = start + size + (size % 2);
+    if (offset > end) throw new Error("Truncated WAV chunk");
+    if (kind === "fmt " && size >= 16) {
+      const channels = bytes.readUInt16LE(start + 2);
+      const rate = bytes.readUInt32LE(start + 4);
+      alignment = bytes.readUInt16LE(start + 12);
+      if (bytes.readUInt16LE(start) !== 1 || !channels || !rate ||
+          bytes.readUInt16LE(start + 14) !== 16 || alignment !== channels * 2 ||
+          bytes.readUInt32LE(start + 8) !== rate * alignment) throw new Error("Invalid PCM format");
+    }
+    if (kind === "data") {
+      if (!alignment || !size || size % alignment) throw new Error("Invalid WAV audio");
+      audio = true;
+    }
+  }
+  if (!audio) throw new Error("WAV contains no audio");
+  return bytes;
+}
 
 const PROVIDERS = {
   async elevenlabs(text) {
     if (!S.voiceId) throw new Error('voice.voiceId is required for ElevenLabs');
-    const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${S.voiceId}?output_format=pcm_24000`, {
-      method: "POST",
+    const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(S.voiceId)}?output_format=pcm_24000`, {
+      method: "POST", redirect: "error",
       headers: { "xi-api-key": need("ELEVENLABS_API_KEY"), "content-type": "application/json" },
       body: JSON.stringify({ text, model_id: S.model || "eleven_multilingual_v2", ...(S.language ? { language_code: S.language } : {}),
         ...(S.speed || S.stability != null ? { voice_settings: { ...(S.speed ? { speed: S.speed } : {}), ...(S.stability != null ? { stability: S.stability } : {}) } } : {}) }),
     });
-    if (!r.ok) throw new Error(`ElevenLabs ${r.status}: ${(await r.text()).slice(0, 200)}`);
-    return { buf: wav(Buffer.from(await r.arrayBuffer()), 24000) };
+    const type = r.headers.get("content-type");
+    if (!r.ok || (type && !/^(?:audio\/(?:pcm|x-pcm|l16)|(?:application|binary)\/octet-stream)(?:;|$)/i.test(type))) {
+      throw new Error("ElevenLabs returned no PCM audio");
+    }
+    return { buf: pcmWav(Buffer.from(await r.arrayBuffer())) };
   },
   async openai(text) {
     const r = await fetch("https://api.openai.com/v1/audio/speech", {
-      method: "POST",
+      method: "POST", redirect: "error",
       headers: { authorization: "Bearer " + need("OPENAI_API_KEY"), "content-type": "application/json" },
       body: JSON.stringify({ model: S.model || "gpt-4o-mini-tts", voice: S.voice || "alloy", input: text, response_format: "wav",
         ...(S.instructions ? { instructions: S.instructions } : {}), ...(S.speed ? { speed: S.speed } : {}) }),
     });
-    if (!r.ok) throw new Error(`OpenAI ${r.status}: ${(await r.text()).slice(0, 200)}`);
+    if (!r.ok) throw new Error("OpenAI returned no WAV audio");
     return { buf: Buffer.from(await r.arrayBuffer()) };
   },
   async gemini(text) {
     const model = S.model || "gemini-2.5-flash-preview-tts";
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-      method: "POST",
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+      method: "POST", redirect: "error",
       headers: { "x-goog-api-key": need("GEMINI_API_KEY"), "content-type": "application/json" },
       body: JSON.stringify({ contents: [{ parts: [{ text: S.instructions ? `${S.instructions} ${text}` : text }] }],
         generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: S.voice || "Kore" } } } } }),
     });
+    if (!r.ok) throw new Error("Gemini returned no PCM audio");
     const j = await r.json();
-    if (j.error) throw new Error("Gemini: " + j.error.message);
-    const data = j.candidates?.[0]?.content?.parts?.find((p) => p.inlineData)?.inlineData?.data;
-    if (!data) throw new Error("Gemini returned no audio");
-    return { buf: wav(Buffer.from(data, "base64"), 24000) };
+    const audio = j.candidates?.[0]?.content?.parts?.find((p) => p.inlineData)?.inlineData;
+    if (!audio || !/^audio\/(?:L16|pcm)(?:;|$)/i.test(audio.mimeType) ||
+        !/^[A-Za-z0-9+/]+={0,2}$/.test(audio.data)) throw new Error("Gemini returned no PCM audio");
+    const pcm = Buffer.from(audio.data, "base64");
+    if (pcm.toString("base64").replace(/=+$/, "") !== audio.data.replace(/=+$/, "")) {
+      throw new Error("Invalid Gemini audio encoding");
+    }
+    const rate = audio.mimeType.match(/;\s*rate=(\d+)/i)?.[1];
+    if (rate && rate !== "24000") throw new Error("Unexpected Gemini PCM rate");
+    return { buf: pcmWav(pcm) };
   },
   piper(text) {
     return { buf: piperVoice(S, text) };
@@ -97,43 +165,186 @@ const PROVIDERS = {
     return {}; // the command wrote the file itself
   },
 };
-const make = PROVIDERS[S.provider];
-if (!make) { console.error(`unknown voice.provider "${S.provider}" (elevenlabs | openai | gemini | piper | edge-tts | command | none)`); process.exit(1); }
-
-mkdirSync(join(V, "voice"), { recursive: true });
+const voiceDir = join(V, "voice");
+const forceFile = join(voiceDir, ".paid-force.json");
 const settings = JSON.stringify(S);
+const disabled = !S.provider || S.provider === "none" || existsSync(join(V, "no-voice"));
+const make = Object.hasOwn(PROVIDERS, S.provider) ? PROVIDERS[S.provider] : undefined;
 let made = 0, problems = 0;
-for (const [i, l] of (M.LINES || []).entries()) {
-  if (!l.text || l.file || l.sfx) continue;
-  const out = join(V, "voice", i + ".wav"), meta = join(V, "voice", i + ".json");
-  const key = createHash("md5").update(l.text + "\n" + settings).digest("hex");
-  let refreshTimings = false;
-  if (existsSync(out) && !force) {
-    if (!existsSync(meta)) continue; // manual recording
-    const cached = readJson(meta);
-    if (cached.key === key) {
-      refreshTimings = S.provider === "edge-tts" && !Array.isArray(cached.timings);
-      if (!refreshTimings) continue;
-    }
-  }
-  let result;
-  try { result = await make(l.text, out); } catch (e) {
-    if (refreshTimings) {
-      console.warn(`voice: kept existing audio for line ${i} because Edge TTS could not refresh its timings`);
-      continue;
-    }
-    console.error(`voice: line ${i} could not be made with ${S.provider}: ${e.message}`);
-    process.exit(1);
-  }
-  if (result.buf) writeFileSync(out, result.buf);
-  writeFileSync(meta, JSON.stringify({ key, text: l.text, timings: result.timings }));
+
+function checkLength(i, line, bytes) {
   made++;
-  // Check trimmed active speech length (excluding leading/trailing TTS silence padding) against until - at.
-  const len = trimmedWavSeconds(readFileSync(out)) || seconds(readFileSync(out));
-  const slot = l.until != null ? l.until - l.at : null;
+  const len = trimmedWavSeconds(bytes) || seconds(bytes);
+  const slot = line.until != null ? line.until - line.at : null;
   if (slot != null && len > slot + 0.15) {
     problems++;
     console.warn(`line ${i} is ${len.toFixed(1)} s but has ${slot.toFixed(1)} s: shorten the text, raise "speed", or move "until"`);
   }
 }
-console.log(`voice: ${made} line(s) generated with ${S.provider}${problems ? `, ${problems} too long` : ""}`);
+
+function voiceLines() {
+  paidDirectory(V, voiceDir);
+  const rows = [];
+  for (const [i, line] of (M.LINES || []).entries()) {
+    if (!line.text || line.file || line.sfx) continue;
+    const out = join(voiceDir, i + ".wav"), meta = join(voiceDir, i + ".json");
+    const key = createHash("md5").update(line.text + "\n" + settings).digest("hex");
+    const bytes = readPaidFile(out), metadata = readPaidFile(meta);
+    let cached;
+    if (metadata) {
+      try { cached = JSON.parse(metadata); }
+      catch { throw new Error(`Invalid voice metadata for line ${i}`); }
+    }
+    const digest = bytes && paidDigest(bytes);
+    if (bytes && (!cached?.key || (cached.digest && cached.digest !== digest && cached.priorDigest !== digest))) {
+      continue; // manual recording or a manual replacement of generated audio
+    }
+    rows.push({ i, line, out, meta, key, cached, digest, metadata: metadata && paidDigest(metadata) });
+  }
+  return rows;
+}
+
+async function freeVoice() {
+  for (const row of voiceLines()) {
+    const { i, line, out, meta, key, cached, digest } = row;
+    const refreshTimings = !force && digest && cached?.key === key &&
+      S.provider === "edge-tts" && !Array.isArray(cached.timings);
+    if (!force && digest && cached?.key === key && !refreshTimings) continue;
+    let result;
+    try { result = await make(line.text, out); }
+    catch (error) {
+      if (!refreshTimings) throw new Error(`voice: line ${i} could not be made with ${S.provider}: ${error.message}`);
+      console.warn(`voice: kept existing audio for line ${i} because Edge TTS could not refresh its timings`);
+      continue;
+    }
+    if (result.buf) {
+      if (!unchanged(out, digest) || !unchanged(meta, row.metadata)) {
+        throw new Error(`Voice line ${i} changed during generation`);
+      }
+      writePaidFile(out, result.buf, { create: !digest });
+    }
+    writePaidFile(meta, JSON.stringify({ key, text: line.text, timings: result.timings }));
+    checkLength(i, line, result.buf || readFileSync(out));
+  }
+}
+
+function estimate(i, text) {
+  const chars = [...text].length;
+  let units;
+  if (S.provider === "elevenlabs") {
+    units = `${chars} input characters, about ${chars} credits at 1 credit/character (model and plan rates vary)`;
+  } else if (S.provider === "openai" && ["tts-1", "tts-1-hd"].includes(S.model)) {
+    units = `${chars} input characters (character-based billing)`;
+  } else {
+    const input = S.instructions ? `${S.instructions} ${text}` : text;
+    const inputTokens = Math.ceil([...input].length / 4);
+    const audioSeconds = Math.ceil(text.trim().split(/\s+/).length / (2.5 * (S.provider === "openai" ? S.speed || 1 : 1)));
+    units = `about ${inputTokens} input text tokens and ${audioSeconds * 25} output audio tokens (4 characters/text token, 150 words/minute at 1×, 25 audio tokens/second)`;
+  }
+  const provider = { elevenlabs: "ElevenLabs", openai: "OpenAI", gemini: "Gemini" }[S.provider];
+  return `${provider} voice line ${i}: ${units}`;
+}
+
+function unchanged(file, expected) {
+  const bytes = readPaidFile(file);
+  return (bytes && paidDigest(bytes)) === expected;
+}
+
+function installVoice(row) {
+  const { i, line, out, meta, key, digest, metadata, job } = row;
+  const bytes = checkedWav(readPaidFile(job.file));
+  const next = paidDigest(bytes);
+  if (!unchanged(out, digest) || !unchanged(meta, metadata)) {
+    throw new Error(`Voice line ${i} changed during generation. Cached audio retained.`);
+  }
+  if (digest === next && row.cached?.paidKey === job.key && !Object.hasOwn(row.cached, "priorDigest")) return;
+  const record = { key, text: line.text, digest: next, paidKey: job.key };
+  if (digest !== next) {
+    // An interrupted install can recognize the old WAV or the new WAV as ours.
+    writePaidFile(meta, JSON.stringify({ ...record, priorDigest: digest ?? null }), { create: !metadata });
+    if (!unchanged(out, digest)) throw new Error(`Voice line ${i} changed during installation. Cached audio retained.`);
+    writePaidFile(out, bytes, { create: !digest });
+  }
+  writePaidFile(meta, JSON.stringify(record));
+  checkLength(i, line, bytes);
+}
+
+async function paidVoice() {
+  const rows = voiceLines();
+  const forceBytes = force ? readPaidFile(forceFile) : undefined;
+  const revision = forceBytes ? JSON.parse(forceBytes) : 0;
+  if (!Number.isSafeInteger(revision) || revision < 0 || revision === Number.MAX_SAFE_INTEGER) {
+    throw new Error("Invalid paid voice force revision");
+  }
+  const jobs = [];
+  for (const row of rows) {
+    const { i, line, key, cached, digest } = row;
+    const requestedKey = paidDigest(JSON.stringify(["postweft-voice-v1", i, line.text, settings, force ? revision : null]));
+    const incompleteInstall = !force && cached?.key === key && Object.hasOwn(cached, "priorDigest");
+    // A default build can also finish an interrupted local install from --force.
+    const jobKey = incompleteInstall ? cached.paidKey : requestedKey;
+    if (typeof jobKey !== "string" || !/^[a-f0-9]{64}$/.test(jobKey)) {
+      throw new Error(`Invalid paid cache key for voice line ${i}`);
+    }
+    if (!force && digest && cached?.key === key && cached.paidKey !== jobKey &&
+        !Object.hasOwn(cached, "priorDigest")) continue; // legacy or force-generated cache
+    row.job = {
+      key: jobKey,
+      file: join(voiceDir, ".paid-cache", jobKey + ".wav"),
+      summary: estimate(i, line.text),
+      generate: async () => checkedWav((await make(line.text)).buf),
+    };
+    jobs.push(row.job);
+  }
+  const options = { dir: V, jobs };
+  const cost = await runPaid(options);
+  if (quote) return console.log(JSON.stringify(cost));
+  if (approve !== undefined && approve !== cost.id) {
+    throw new Error(`Paid approval does not match the voice quote. Current quote ID is ${cost.id}.\n${cost.summary}`);
+  }
+  if (!cost.completed) {
+    if (approve === undefined) {
+      throw new Error(`Paid voice requires approval. Quote ID: ${cost.id}\n${cost.summary}`);
+    }
+    // Check configuration before any request is recorded as pending.
+    if (S.provider === "elevenlabs" && !S.voiceId) throw new Error("voice.voiceId is required for ElevenLabs");
+    need(paidKeys.get(S.provider));
+    await runPaid({ ...options, approve });
+  }
+  for (const row of rows) if (row.job) installVoice(row);
+  if (force && jobs.length) writePaidFile(forceFile, JSON.stringify(revision + 1));
+}
+
+async function main() {
+  if (!disabled && !make) throw new Error("Unknown voice provider");
+  const paid = !disabled && paidKeys.has(S.provider);
+  if (quote && paid) return paidVoice();
+  if (!paid) {
+    const cost = { id: paidDigest(JSON.stringify([V, "free-voice", S, force, disabled])), summary: "No paid generation needed.", completed: true };
+    if (quote) return console.log(JSON.stringify(cost));
+    if (approve !== undefined && approve !== cost.id) throw new Error("Paid approval does not match the voice quote.");
+    if (disabled) {
+      if (approve) console.log(JSON.stringify(cost));
+      return;
+    }
+  }
+
+  paidDirectory(V, voiceDir);
+  // Even default paid builds plan before creating a lock or an output directory.
+  if (paid && approve === undefined && !existsSync(voiceDir)) {
+    return paidVoice();
+  }
+  paidDirectory(V, voiceDir, true);
+  await withPaidLock(join(voiceDir, ".voice-lock"), paid ? paidVoice : freeVoice);
+  if (approve) {
+    console.log(JSON.stringify({ id: approve, completed: true, summary: `Voice: ${made} line(s) generated with ${S.provider}${problems ? `, ${problems} too long` : ""}` }));
+    return;
+  }
+  console.log(`voice: ${made} line(s) generated with ${S.provider}${problems ? `, ${problems} too long` : ""}`);
+}
+
+try { await main(); }
+catch (error) {
+  console.error(error.message);
+  process.exitCode = 1;
+}

@@ -35,6 +35,18 @@ its API charge, use the previewed time with
 check the X account before trying again. [X setup](skill/postweft/references/setup.md#5-accounts-and-tokens-the-user-does-this-you-guide) ·
 [X API pricing](https://docs.x.com/x-api/getting-started/pricing)
 
+## PostWeft Studio
+
+Copy `video/templates/starter` or `video/templates/carousel` to `work/draft`.
+Run `node bin/studio.mjs --browser work/draft` and open the private link locally.
+Edit text, adjust timing and music, render, then review the final post before
+approving it for the queue. [MCP Apps setup](docs/studio.md) is optional.
+Use [the Node build command](docs/build.md) on Linux, macOS or Windows.
+
+[Paid speech](docs/paid.md) requires a quote and approval before generation.
+[Optional Gemini media](docs/media.md) adds images, instrumental music and
+video clips with `GEMINI_API_KEY`. Built-in music and stock assets remain available.
+
 ## Try a narrated video and review it on your phone
 
 After installing Node dependencies, Playwright Chromium and FFmpeg, run `bash video/demo.sh tr` for Turkish or

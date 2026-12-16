@@ -24,37 +24,41 @@
 
 <script src="/_lib/common.js"></script>
 <script type="module">
-import * as M from "./timeline.mjs";
-const { DATA, TIPS, CLOSING, SLIDES } = M;
-const count = (i) => (SLIDES > 1 ? `<div class="count">${i + 1}/${SLIDES}</div>` : "");
+window.ready = (async () => {
+  const M = window.postweftStudioTimeline ?? await import("./timeline.mjs");
+  const escapeText = (text) => String(text).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+  const { DATA, TIPS, CLOSING, SLIDES } = M;
+  const count = (i) => (SLIDES > 1 ? `<div class="count">${i + 1}/${SLIDES}</div>` : "");
 
-const html = [`
-  <div id="s0" class="slide cover dots">
-    <div class="chip kicker raised-sm">${DATA.kicker}</div>
-    <h1 class="disp">${DATA.hook}</h1>
-    ${SLIDES > 1 ? `<div class="chip swipe raised-sm">Swipe ${ico(ICON.arrow(), 40)}</div>` : ""}
-    ${count(0)}
-  </div>`];
-TIPS.forEach((tip, k) => html.push(`
-  <div id="s${k + 1}" class="slide tip dots">
-    <div class="card raised">
-      <div class="num disp raised-sm">${k + 1}</div>
-      <h2 class="disp">${tip.title}</h2>
-      <p>${tip.note}</p>
-    </div>
-    ${count(k + 1)}
-  </div>`));
-if (CLOSING) html.push(`
-  <div id="s${SLIDES - 1}" class="slide closing paper">
-    <h2 class="disp">${DATA.cta}</h2>
-    <div class="chip raised-sm">${DATA.handle} ${ico(ICON.arrow(), 48)}</div>
-    ${count(SLIDES - 1)}
-  </div>`);
-$("stage").innerHTML = html.join("");
+  const html = [`
+    <div id="s0" class="slide cover dots">
+      <div class="chip kicker raised-sm">${escapeText(DATA.kicker)}</div>
+      <h1 class="disp">${escapeText(DATA.hook)}</h1>
+      ${SLIDES > 1 ? `<div class="chip swipe raised-sm">Swipe ${ico(ICON.arrow(), 40)}</div>` : ""}
+      ${count(0)}
+    </div>`];
+  TIPS.forEach((tip, k) => html.push(`
+    <div id="s${k + 1}" class="slide tip dots">
+      <div class="card raised">
+        <div class="num disp raised-sm">${k + 1}</div>
+        <h2 class="disp">${escapeText(tip.title)}</h2>
+        <p>${escapeText(tip.note)}</p>
+      </div>
+      ${count(k + 1)}
+    </div>`));
+  if (CLOSING) html.push(`
+    <div id="s${SLIDES - 1}" class="slide closing paper">
+      <h2 class="disp">${escapeText(DATA.cta)}</h2>
+      <div class="chip raised-sm">${escapeText(DATA.handle)} ${ico(ICON.arrow(), 48)}</div>
+      ${count(SLIDES - 1)}
+    </div>`);
+  $("stage").innerHTML = html.join("");
 
-// render(i) shows slide i (whole numbers; capture.mjs "slides" mode calls it once per slide)
-window.render = (i) => { for (let k = 0; k < SLIDES; k++) show("s" + k, k === Math.round(i)); };
-window.ready = (async () => { await document.fonts.ready; await imagesReady(); })();
+  // render(i) shows slide i (whole numbers; capture.mjs "slides" mode calls it once per slide)
+  window.render = (i) => { for (let k = 0; k < SLIDES; k++) show("s" + k, k === Math.round(i)); };
+  await document.fonts.ready;
+  await imagesReady();
+})();
 </script>
 </body>
 </html>

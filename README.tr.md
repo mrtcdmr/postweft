@@ -32,6 +32,18 @@ yabancıların gönderilerine yorum yoktur. Bunlar hesap kapattırır ve spam'di
 > v0.1.0 ilk erken sürüm. Kod, gerçek bir markanın hesaplarını her gün yöneten bir düzenden çıkarıldı ve markadan bağımsız
 > olacak şekilde yeniden yazıldı. Bir betiği cron'a koymadan önce ne yaptığını oku ve `--dry` (deneme) modlarıyla başla.
 
+## PostWeft Studio
+
+`video/templates/starter` veya `video/templates/carousel` klasörünü `work/draft` olarak kopyala.
+`node bin/studio.mjs --browser work/draft` komutunu çalıştırıp özel bağlantıyı aynı bilgisayarda aç.
+Metin, süre ve müziği düzenle. Son çıktıyı, açıklamayı ve saati kontrol edip her platform için ayrı onay ver.
+[MCP Apps kurulumu](docs/studio.md) isteğe bağlıdır. Linux, macOS ve Windows için
+[Node.js video komutu](docs/build.md) kullanılabilir.
+
+[Ücretli seslendirme](docs/paid.md) öncesinde tahmini kullanımı görüp onay vermen gerekir.
+`GEMINI_API_KEY` ile [görsel, enstrümantal müzik ve kısa video](docs/media.md) üretebilirsin.
+Yerleşik müzik ve stok medya seçenekleri de kullanılabilir.
+
 ## İlk videoyu üretip telefonda dene
 
 Node bağımlılıkları, Playwright Chromium ve FFmpeg kuruluysa `bash video/demo.sh tr` komutu on saniyelik,

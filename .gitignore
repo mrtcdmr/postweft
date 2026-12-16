@@ -10,3 +10,9 @@ mix.args.json
 captions.json
 *.mp4
 work/
+
+# Local generation receipts, private artifacts and Studio drafts
+.postweft-paid/
+.paid-cache/
+.paid-force.json
+studio-overrides.json

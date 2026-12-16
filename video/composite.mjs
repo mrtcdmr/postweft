@@ -28,7 +28,7 @@ try {
     }
   }
 
-  const command = !isAbsolute(ffmpeg) && ffmpeg.includes(sep) ? resolve(ffmpeg) : ffmpeg;
+  const command = !isAbsolute(ffmpeg) && (ffmpeg.includes(sep) || ffmpeg.includes("/")) ? resolve(ffmpeg) : ffmpeg;
   function run(args) {
     const result = spawnSync(command, args, { cwd: dir, stdio: "inherit" });
     if (result.error) throw result.error;

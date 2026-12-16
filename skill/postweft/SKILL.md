@@ -34,6 +34,10 @@ Give the variable names, where to get them, and the full path to `.env` so the u
    For X, confirm the publish fee before queueing or publishing. For paid TTS (including ElevenLabs, OpenAI,
    or Gemini when billable), confirm the cost before running `voice.mjs`, `build.sh`, or a retry that would add a charge.
    A configured API key does not authorize spending.
+   Run `node video/voice.mjs DIR --quote` or `node bin/generate-media.mjs --dir DIR --type image|music|video --prompt TEXT`.
+   Show the estimate, get approval, then run the same command without `--quote` and with `--approve ID`.
+   Keep `--force` consistent across both speech commands. For uncertain outcomes follow `docs/paid.md`.
+   Never remove an uncertain journal or simulate a Studio button click to bypass approval.
 
 ## Working with more than one agent (HANDOFF.md)
 
@@ -61,6 +65,12 @@ For “make a Turkish example”, run `bash video/demo.sh tr` (or `en` for Engli
 folder, installs the selected Piper voice on first use, and renders a narrated ten-second MP4 with open captions.
 Show the resulting MP4. To try approval too, run `bash video/demo.sh tr --review PRIVATE_IP` with the server's
 address on the user's private network. Approval in this demo goes to its isolated demo queue.
+
+## Studio
+
+For updated Starter and Carousel copies, offer `node bin/studio.mjs --browser DIR` or MCP Apps
+(`docs/studio.md`). Keep the private browser URL local. Studio saves overrides beside the timeline.
+A user click on **Approve and queue** schedules the shown post. Check the queue before adding anything again.
 
 ## Making a video
 

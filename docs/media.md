@@ -1,0 +1,30 @@
+# Optional Gemini media
+
+Run from the repository root. The first command quotes one job without calling Google.
+For generation, set `GEMINI_API_KEY` in the PostWeft data directory’s `.env` or your environment and replace `QUOTE_ID` with the returned ID.
+
+```sh
+node bin/generate-media.mjs --dir work/demo --type music --prompt "Quiet piano loop"
+node bin/generate-media.mjs --dir work/demo --type music --prompt "Quiet piano loop" --approve QUOTE_ID
+```
+
+| Type | Model | Estimated standard USD cost |
+| --- | --- | --- |
+| image | gemini-2.5-flash-image | $0.039 per PNG plus input |
+| music | lyria-3-clip-preview | $0.04 per 30-second instrumental MP3 |
+| video | gemini-omni-1.2-flash | $0.42 for 6 seconds of vertical 720p MP4 plus input |
+
+Check [Google pricing](https://ai.google.dev/gemini-api/docs/pricing) before approval.
+Estimates are not spending caps. Approved prompts go to Google. Keep secrets out of prompts.
+
+The command prints one JSON object. When `completed` is true, use the returned
+project-relative `path` in your timeline. In Starter, use the Studio selectors or edit the existing exports instead of declaring them twice. Other templates can use these examples.
+
+```js
+export const MUSIC_TRACK = "assets/music-HASH.mp3";
+export const BACKGROUND_VIDEO = "assets/video-HASH.mp4";
+```
+
+Completed jobs reuse cached files. For a pending video with a saved interaction ID,
+repeat the same approved command to retrieve it. If a request failed without a saved
+ID, check provider activity and billing before trying again. See [recovery](paid.md) and [video details](omni.md). It may already have been charged.
