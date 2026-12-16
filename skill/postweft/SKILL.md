@@ -68,8 +68,10 @@ address on the user's private network. Approval in this demo goes to its isolate
 
 ## Studio
 
-For updated Starter and Carousel copies, offer `node bin/studio.mjs --browser DIR` or MCP Apps
-(`docs/studio.md`). Keep the private browser URL local. Studio saves overrides beside the timeline.
+For trusted Starter and Carousel copies, offer `node bin/studio.mjs --browser DIR` or MCP `--auto`
+(`docs/studio.md`). Use `open_studio` for the editor and `preview_studio` for an overview, a one-based
+slide or a video timestamp. Use `--chat` on headless clients. When editing from chat, check saved
+overrides first and refresh the preview after an edit. Never paste a private browser URL into chat. Studio saves overrides beside the timeline.
 A user click on **Approve and queue** schedules the shown post. Check the queue before adding anything again.
 
 ## Making a video

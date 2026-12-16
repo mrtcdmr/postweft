@@ -8,6 +8,7 @@ const review = $("review");
 const quoteBox = $("quote");
 let state, call, working, previewTimer, channel, frameReady, position, animation;
 let settings, staged, quote, previewDeadline, dirty = false;
+let pending, polling, pollTimer;
 let reviewLoads = 0;
 const objectURLs = new Map();
 
@@ -17,7 +18,7 @@ function message(text, error = false) {
 }
 
 async function connect() {
-  if (window.postweftStudioConnect) return window.postweftStudioConnect(window.postweftStudioSession);
+  if (window.postweftStudioConnect) return window.postweftStudioConnect();
   const token = new URLSearchParams(location.hash.slice(1)).get("session");
   if (!token) throw new Error("Open the private URL printed by Studio.");
   return async (action, input) => {
@@ -30,7 +31,7 @@ async function connect() {
 }
 
 function rpc(action, input = {}) {
-  return call(action, { ...input, version: state?.version });
+  return call(action, { version: state?.version, ...input });
 }
 
 function lock(active) {
@@ -38,39 +39,87 @@ function lock(active) {
   for (const panel of [design, $("schedule"), $("generation")]) {
     for (const input of panel.querySelectorAll("input,select,textarea,button")) input.disabled = active;
   }
-  $("render").disabled = active || dirty;
+  const blocked = active || Boolean(pending || state.workspaceError);
+  const unavailable = blocked || dirty;
+  design.querySelector('[type="submit"]').disabled = blocked;
+  $("render").disabled = unavailable;
+  $("generation").querySelector("button").disabled = unavailable;
+  $("reload").disabled = active || Boolean(pending?.workspaceError);
   updatePlatform();
-  review.querySelector("button")?.toggleAttribute("disabled", active || !staged?.ready);
-  quoteBox.querySelector("button")?.toggleAttribute("disabled", active || !quote);
+  review.querySelector("button")?.toggleAttribute("disabled", unavailable || !staged?.ready);
+  quoteBox.querySelector("button")?.toggleAttribute("disabled", unavailable || !quote);
 }
 
 async function operation(label, fn) {
   if (working) return;
+  const version = state.version;
   lock(true);
-  message(label);
   try {
+    await polling;
+    if (pending || state.workspaceError) return;
+    if (version !== state.version) return message("Project updated. Try the action again.", true);
+    message(label);
     await fn();
   } catch (error) {
     message(error.message, true);
-    // A failed render or uncertain paid operation may already have invalidated review receipts.
-    try {
-      const latest = await rpc("state");
-      if (latest.version !== state.version) {
-        if (JSON.stringify(latest.settings) !== JSON.stringify(state.settings)) {
-          message("Settings changed in another view. Reload Studio before continuing.", true);
-        } else {
-          clearReview();
-          clearQuote();
-          sync(latest);
-        }
-      }
-    } catch {
-      // Preserve the original error.
-    }
+    await refresh();
   } finally {
     lock(false);
   }
 }
+
+function updateNotice() {
+  const notice = $("workspace-notice");
+  const error = (pending ?? state).workspaceError;
+  notice.hidden = !pending && !error;
+  $("workspace-warning").textContent = error ?? "The project changed. Reload to discard your unsaved design edits.";
+  $("reload").hidden = !pending;
+}
+
+function applyRefresh(next, reload = false) {
+  clearReview();
+  clearQuote();
+  clearTimeout(previewTimer);
+  if (dirty && !reload) {
+    pending = next;
+    clearRendered();
+  } else {
+    const previous = state;
+    pending = null;
+    dirty = false;
+    sync(next);
+    if (!next.workspaceError) {
+      applyProject(next, previous);
+      updatePreview();
+    }
+  }
+  updateNotice();
+  lock(working);
+}
+
+function refresh() {
+  if (polling) return polling;
+  const known = pending ?? state;
+  polling = rpc("refresh", { version: known.version }).then(result => {
+    if (result.changed) applyRefresh(result.state);
+  }).catch(() => {
+    // A disconnected view retries on the next visible poll.
+  }).finally(() => { polling = null; });
+  return polling;
+}
+
+function poll(delay = 2000) {
+  clearTimeout(pollTimer);
+  if (document.hidden) return;
+  pollTimer = setTimeout(async () => {
+    if (!working) await refresh();
+    poll();
+  }, delay);
+}
+
+$("reload").onclick = () => {
+  if (pending && !pending.workspaceError && !working) applyRefresh(pending, true);
+};
 
 function control(parent, name, value, update, props = {}, multiline = false) {
   const input = el(multiline ? "textarea" : "input", "", { ...props });
@@ -144,7 +193,11 @@ function editor() {
     const label = el("label", name);
     const select = el("select", "");
     select.append(new Option(fallback, ""));
+    if (key === "musicTrack") select.append(new Option("Built-in music", "synth"));
     for (const path of state.available.filter(file => format.test(file))) select.append(new Option(path.slice(7), path));
+    if (settings[key] && settings[key] !== "synth" && !state.available.includes(settings[key])) {
+      select.append(new Option(settings[key].slice(7) + " (unavailable)", settings[key]));
+    }
     select.value = settings[key];
     select.oninput = () => { settings[key] = select.value; };
     label.append(select);
@@ -174,8 +227,8 @@ function clearQuote() {
 function changed() {
   dirty = true;
   $("save-state").textContent = "Unsaved edits";
-  $("render").disabled = true;
   discardStaged();
+  lock(working);
   clearQuote();
   clearTimeout(previewTimer);
   previewTimer = setTimeout(updatePreview, 180);
@@ -241,7 +294,7 @@ function transport() {
 }
 
 async function updatePreview() {
-  const request = crypto.randomUUID();
+  const request = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, "0")).join("");
   channel = request;
   frameReady = false;
   clearTimeout(previewDeadline);
@@ -321,19 +374,49 @@ async function loadMedia(container, files) {
   }));
 }
 
-function sync(next) {
-  state = next;
-  $("save-state").textContent = dirty ? "Unsaved edits" : "Saved project";
-  $("rendered").hidden = !state.rendered;
+function clearRendered() {
+  $("rendered").hidden = true;
   revokeInside($("rendered-media"));
   $("rendered-media").replaceChildren();
   $("rendered").open = false;
+}
+
+function sync(next) {
+  state = next;
+  $("save-state").textContent = dirty ? "Unsaved edits" : "Saved project";
+  clearRendered();
+  $("rendered").hidden = !state.rendered;
   updatePlatform();
+}
+
+function applyProject(next, previous) {
+  if (previous?.kind !== next.kind) {
+    const starter = next.kind === "starter";
+    $("format").textContent = starter ? "Starter · 9:16" : "Carousel · 4:5";
+    viewport.style.setProperty("--ratio", starter ? "9 / 16" : "4 / 5");
+    viewport.style.setProperty("--frame-height", starter ? "1920px" : "1350px");
+    const speech = $("media-type").querySelector('[value="speech"]');
+    speech.hidden = speech.disabled = !starter;
+    if (!starter && speech.selected) $("media-type").value = "image";
+    $("media-type").onchange();
+    position = undefined;
+  }
+  if (JSON.stringify(previous?.platforms) !== JSON.stringify(next.platforms)) {
+    const select = $("platform");
+    const platform = select.value;
+    select.replaceChildren(...next.platforms.map(value => new Option(names[value], value)));
+    if (next.platforms.includes(platform)) select.value = platform;
+  }
+  if (previous?.kind !== next.kind || JSON.stringify(settings) !== JSON.stringify(next.settings) ||
+    JSON.stringify(previous?.available) !== JSON.stringify(next.available)) {
+    settings = structuredClone(next.settings);
+    editor();
+  }
 }
 
 function updatePlatform() {
   $("title-label").hidden = $("platform").value !== "youtube";
-  $("schedule").querySelector("button").disabled = working || state.approved.includes($("platform").value);
+  $("schedule").querySelector("button").disabled = working || dirty || Boolean(pending || state.workspaceError) || state.approved.includes($("platform").value);
 }
 
 async function showReview(value) {
@@ -423,8 +506,13 @@ $("generation").onsubmit = event => {
         clearQuote();
         clearReview();
         const generated = await rpc("generate", { id: result.id });
+        const previous = state;
         sync(generated.state);
-        editor();
+        if (!state.workspaceError) {
+          applyProject(state, previous);
+          await updatePreview();
+        }
+        updateNotice();
         const media = el("div", "", { className: "media" });
         quoteBox.append(el("p", generated.summary), media);
         if (generated.output) await loadMedia(media, [generated.output]);
@@ -454,22 +542,17 @@ $("schedule").onsubmit = event => {
 try {
   call = await connect();
   state = await rpc("state");
-  settings = structuredClone(state.settings);
   $("project").textContent = state.label;
-  $("format").textContent = state.kind === "starter" ? "Starter · 9:16" : "Carousel · 4:5";
-  if (state.kind === "carousel") {
-    viewport.style.setProperty("--ratio", "4 / 5");
-    viewport.style.setProperty("--frame-height", "1350px");
-    $("media-type").querySelector('[value="speech"]').remove();
-  }
-  for (const platform of state.platforms) $("platform").append(el("option", names[platform], { value: platform }));
-  $("prompt").required = true;
   $("workspace").hidden = false;
   sync(state);
-  editor();
+  applyProject(state);
+  updateNotice();
   lock(false);
   scale();
-  updatePreview();
+  if (!state.workspaceError) updatePreview();
+  document.addEventListener("visibilitychange", () => poll(0));
+  window.addEventListener("focus", () => poll(0));
+  poll();
   message("Studio ready.");
 } catch (error) {
   message(error.message, true);

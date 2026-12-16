@@ -14,6 +14,10 @@
   <main>
     <div id="connection" class="notice" role="status" aria-live="polite">Opening Studio…</div>
     <div id="workspace" hidden>
+      <div id="workspace-notice" class="workspace-notice" hidden>
+        <span id="workspace-warning" role="status" aria-live="polite"></span>
+        <button type="button" id="reload">Discard edits and reload</button>
+      </div>
       <div class="layout">
         <section class="preview panel" aria-labelledby="preview-heading">
           <div class="section-head"><h1 id="preview-heading">Live preview</h1><span id="format" class="muted"></span></div>

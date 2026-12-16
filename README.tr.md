@@ -37,7 +37,7 @@ yabancıların gönderilerine yorum yoktur. Bunlar hesap kapattırır ve spam'di
 `video/templates/starter` veya `video/templates/carousel` klasörünü `work/draft` olarak kopyala.
 `node bin/studio.mjs --browser work/draft` komutunu çalıştırıp özel bağlantıyı aynı bilgisayarda aç.
 Metin, süre ve müziği düzenle. Son çıktıyı, açıklamayı ve saati kontrol edip her platform için ayrı onay ver.
-[MCP Apps kurulumu](docs/studio.md) isteğe bağlıdır. Linux, macOS ve Windows için
+[Codex ve diğer MCP istemcilerinde](docs/studio.md) `--auto`, gömülü paneli, yerel tarayıcıyı veya sohbet görsellerini seçer. Canlı panele telefondan SSH tüneli veya özel ağda HTTPS ile erişebilirsin. Linux, macOS ve Windows için
 [Node.js video komutu](docs/build.md) kullanılabilir.
 
 [Ücretli seslendirme](docs/paid.md) öncesinde tahmini kullanımı görüp onay vermen gerekir.

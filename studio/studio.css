@@ -43,3 +43,13 @@ figure{margin:0;min-width:0}figure img,figure video,figure audio{display:block;w
 figcaption{color:var(--muted);font-size:.82rem;margin-top:.25rem}
 @media(max-width:48rem){.layout{grid-template-columns:1fr}}
 @media(max-width:24rem){.split{grid-template-columns:1fr;gap:0}.panel{padding:.8rem}}
+.workspace-notice{display:flex;flex-wrap:wrap;align-items:center;gap:.65rem 1rem;margin:0 0 .8rem;border:1px solid #cc997a;border-radius:.65rem;background:#fff2e4;padding:.65rem .85rem;color:#752f1b}
+.workspace-notice span{flex:1 1 16rem;overflow-wrap:anywhere}
+.transport button{flex-shrink:0}
+@media(max-width:48rem){
+  .masthead,main{padding-inline:.75rem}
+  .actions>button,.workspace-notice button{flex:1 1 9rem}
+  button,summary{min-height:2.75rem}
+  input:not([type=checkbox],[type=range]),select,textarea{font-size:1rem}
+  .transport input{flex-basis:calc(100% - 5rem);min-width:0}
+}

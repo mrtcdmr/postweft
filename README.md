@@ -40,7 +40,7 @@ check the X account before trying again. [X setup](skill/postweft/references/set
 Copy `video/templates/starter` or `video/templates/carousel` to `work/draft`.
 Run `node bin/studio.mjs --browser work/draft` and open the private link locally.
 Edit text, adjust timing and music, render, then review the final post before
-approving it for the queue. [MCP Apps setup](docs/studio.md) is optional.
+approving it for the queue. For [Codex and other MCP clients](docs/studio.md), `--auto` selects an embedded panel, a local browser or chat images. The live editor also supports phone access over SSH or private HTTPS.
 Use [the Node build command](docs/build.md) on Linux, macOS or Windows.
 
 [Paid speech](docs/paid.md) requires a quote and approval before generation.
