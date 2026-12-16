@@ -29,7 +29,8 @@ auto-following and no commenting on strangers' posts. Those get accounts banned,
 > brand-neutral. Read what a script does before you put it in cron, and start with the `--dry` modes.
 
 X text posts can include links. Preview the exact caption, scheduled time and estimated publish charge with
-`node bin/queue-add.mjs --platform x --caption-file x.txt --dry`. After approval, use the previewed time with
+`node bin/queue-add.mjs --platform x --caption-file x.txt --dry`. After the user explicitly approves the post and
+its API charge, use the previewed time with
 `--at` and omit `--dry`. The daily summary shows the post link. If a publish attempt has an uncertain result,
 check the X account before trying again. [X setup](skill/postweft/references/setup.md#5-accounts-and-tokens-the-user-does-this-you-guide) ·
 [X API pricing](https://docs.x.com/x-api/getting-started/pricing)
@@ -88,7 +89,8 @@ cron ──> bin/summary.mjs ──> daily summary to your phone
   an app with Login Kit and the Content Posting API. For X, a developer app with OAuth 2.0 and API credits.
 - For Instagram or Threads media, a place to host files at a public URL while Meta downloads them: a folder your web server
   publishes, or any bucket you can upload to from the command line (`media` in config)
-- Optional: Python 3 + `pip install faster-whisper` for captions; [ntfy](https://ntfy.sh) app for phone notifications
+- Optional: Python 3 + `pip install faster-whisper` for captions with other voice providers. Edge TTS needs no caption setup.
+- Optional: [ntfy](https://ntfy.sh) app for phone notifications.
 
 ## Setup
 
@@ -130,8 +132,8 @@ existing `~/.config/social-autopilot` directory. Use `POSTWEFT_HOME` to select a
 6. **Cron**: see `examples/crontab.txt`.
 
 Or let your agent do it: after `npm install`, open the folder in your agent and say *"set me up"*. It asks about
-your brand, writes the files, explains how to get the tokens (you paste them into `.env` yourself) and checks the
-result with `node bin/setup-check.mjs`.
+your brand, writes the files, and gives you one checklist of all missing keys and settings for your chosen
+features. Enter keys directly in `.env`. The agent checks the result with `node bin/setup-check.mjs`.
 
 ## Try it without any account
 
@@ -173,8 +175,8 @@ the absolute model path in `voice.model`. Keep the model's `.onnx.json` file nex
 [voice's model card](https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/VOICES.md) for its license before publishing.
 
 For Edge TTS, install the community CLI with `pipx install edge-tts` and make sure it is on your PATH.
-It sends the narration text to Microsoft Edge's online speech service. PostWeft uses FFmpeg to convert
-the audio to WAV. Set:
+It sends the narration text to Microsoft Edge's online speech service. The build generates word-by-word
+captions without an API key or separate caption setup. Use this voice configuration.
 
 ```json
 { "voice": { "provider": "edge-tts", "voice": "en-US-AndrewNeural", "speed": 1.0 } }
@@ -255,6 +257,11 @@ so the open-source `postweft` repo stays clean, and copy one into `work/<date>-<
   (resolves when images and fonts are loaded). For safety, `video/capture.mjs` only serves files inside the video folder
   (plus `/_lib/` -> `video/lib/`) and blocks `../` paths, so keep images and local `.woff2` fonts inside the template's
   own `assets/` folder. Don't use emoji in templates; use SVG.
+- **Aspect ratio** is set in `timeline.mjs` with `export const ASPECT = "9:16"` (default vertical), `"16:9"`
+  (landscape), or `"1:1"` (square).
+- **Stock backgrounds** use the official Pixabay API. Add `PIXABAY_API_KEY` to `.env` and use
+  `node bin/fetch-stock.mjs --dir work/demo --query "clouds" --type video`. Set `BACKGROUND_VIDEO` in
+  `timeline.mjs` to the downloaded clip's relative path in `assets/`.
 - **Music:** by default `video/music.mjs` synthesizes a license-free track with effects from `POPS`, `CUTS`, `STAMPS`,
   `BELLS`, `SUCCESS`, `TYPES` and `RISES`. To use a real `.mp3`/`.wav` file instead, put tracks in `$POSTWEFT_HOME/music/`
   and set `export const MUSIC_TRACK = "calm.mp3"` (or an absolute path, or `video.musicTrack` in `config.json`), with
@@ -272,6 +279,7 @@ so the open-source `postweft` repo stays clean, and copy one into `work/<date>-<
 
 ## Safety notes
 
+- The agent asks for explicit approval before any paid API action, including X publishing and billable TTS.
 - The reply bots see comments and messages only as data, with every tool disabled, and every reply passes a filter
   (length, no foreign links, no @ or #) before it is sent. Daily limits are in `config.json`.
 - The first real run of each reply script only marks existing comments and messages as seen, so the bot never answers

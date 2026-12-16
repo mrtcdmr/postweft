@@ -1,10 +1,16 @@
 # First-time setup (guided)
 
 Use this when the data directory has no `config.json`, when `node bin/setup-check.mjs` reports something missing, or
-when the user asks to set things up. The user may not be technical: ask in plain words, one or two questions at a
-time, in the user's language, and do the file work yourself.
+when the user asks to set things up. Use plain words in the user's language and do the file work yourself.
 
-Run `node bin/setup-check.mjs` first and after every step: it is the checklist. It never prints secret values.
+Run `node bin/setup-check.mjs` first. Review the requirements for the user's chosen platforms and features,
+including optional tools they requested. Ask for every missing credential and setting in one checklist.
+For each credential, give its variable name, where to get it, and the full path to the `.env` file where the user
+can enter it. Ask for non-secret settings in the same message. Rerun the check after the user completes the list.
+
+Get explicit user approval before any paid API action. Show what will run and the estimated charge. For X,
+confirm the fee before queueing or publishing a post. For billable TTS, confirm the provider and cost before a
+test, build, or retry that calls the provider. Setup and credentials alone do not authorize charges.
 
 ## 0. Start
 - Find the data directory with `node bin/setup-check.mjs` (default `~/.config/postweft`, override with
@@ -47,12 +53,21 @@ Total followers → Most active times. Until they know, the example windows work
   OpenAI and Gemini need a key in `.env`. For offline Piper, choose a voice for the user's language, check its model card, run
   `bash video/install-piper.sh <voice>` and set `voice.provider` to `piper` and `voice.model` to that voice name.
   For online Edge TTS, install the community CLI with `pipx install edge-tts` and set `voice.provider` to `edge-tts`.
+  Edge TTS needs no API key. The build generates word-by-word captions without faster-whisper or any separate
+  caption setup.
   Choose `en-US-AndrewNeural` for English or `tr-TR-AhmetNeural` for Turkish in `voice.voice`. For multi-language brands,
   add `voice.voices` (for example `{ "en": "en-US-AndrewNeural", "tr": "tr-TR-AhmetNeural" }`, or Piper model names) so
   each video only needs `export const LANG = "tr"` in `timeline.mjs` for both voice and captions.
 - Music and brand templates (optional): custom templates belong in `$POSTWEFT_HOME/templates/<name>/` (with local images
   and `.woff2` fonts in `assets/`), and real background tracks (`.mp3`/`.wav`) can live in `$POSTWEFT_HOME/music/` and be
   selected via `MUSIC_TRACK` in `timeline.mjs` or `video.musicTrack` in `config.json`.
+- Stock backgrounds (optional) use the official Pixabay API. Include `PIXABAY_API_KEY` in the missing-credentials
+  checklist when the user wants stock clips, and have them set it in `.env`. Run
+  `node bin/fetch-stock.mjs --dir work/<dir> --query "clouds" --type video` to download to the template's `assets/` folder.
+  Set `BACKGROUND_VIDEO` in `timeline.mjs` to the downloaded clip's relative path, such as
+  `export const BACKGROUND_VIDEO = "assets/pixabay-video-<id>.mp4"`.
+- Video format is set with `ASPECT` in `timeline.mjs`. Choose `"9:16"` (default vertical), `"16:9"` (landscape),
+  or `"1:1"` (square), based on where the video will be used.
 - Phone notifications: generate the topic yourself (`node -e "console.log('sa-' + require('crypto').randomBytes(12).toString('hex'))"`),
   put it in `notify.ntfyTopic`, and tell the user to install the ntfy app and subscribe to exactly that name.
   Then send a test with `node lib/notify.mjs "Test" "Hello"` after they subscribed.
@@ -100,7 +115,8 @@ button names.
   confidential app. Run `node bin/connect.mjs x`, open the sign-in link and grant access. Paste the redirected
   address into the waiting terminal or run `node bin/connect.mjs x "<address>"` from the same data directory.
   Connect saves the refresh token to `.env`. Enable [API credits](https://docs.x.com/x-api/getting-started/pricing)
-  for publishing and set an `x` schedule in `slots.json` or pass `--at` for each post.
+  for publishing and set an `x` schedule in `slots.json` or pass `--at` for each post. Use
+  `node bin/queue-add.mjs --platform x --caption-file <file> --dry` to show the estimated fee before the user approves it.
 - Then run `node bin/setup-check.mjs --online`. It checks configured credentials and verifies supported accounts
   with read-only requests. For X it checks local settings and the presence of the refresh token.
 
@@ -114,7 +130,7 @@ they have:
 
 ## 7. Test and finish
 1. `node bin/setup-check.mjs --online` shows no `MISSING`.
-2. A video without any account: `cp -r video/templates/starter work/demo && bash video/build.sh work/demo`.
+2. A video without any account: `bash video/demo.sh en` (or `tr` for Turkish). The isolated demo uses local Piper voice-over.
 3. Dry runs: `node bin/reply-comments.mjs --dry` and `node bin/reply-dms.mjs --dry` (shows what would be answered).
 4. Offer the cron lines from `examples/crontab.txt` with the real paths. Installing cron starts automatic posting and
    replies, so ask first. Nothing is published until a post is approved and queued.

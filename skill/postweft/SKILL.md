@@ -16,9 +16,9 @@ At the start of a session, read `config.json`, `brand.md` and `HANDOFF.md` in th
 language, time zone and what is in progress.
 
 **First time?** If there is no `config.json`, or the user asks to set things up, or a command fails because of
-missing settings, do not just print the README steps: follow `references/setup.md`. Ask the user the questions there,
-write the files yourself, and use `node bin/setup-check.mjs` as the checklist. The user puts tokens into `.env`
-themselves; never ask for them in the chat.
+missing settings, follow `references/setup.md` and do the file work yourself. Run `node bin/setup-check.mjs` and check
+the requirements for the requested work. Ask for all missing credentials and settings together in one checklist.
+Give the variable names, where to get them, and the full path to `.env` so the user can enter secrets there.
 
 ## Hard rules
 
@@ -30,6 +30,10 @@ themselves; never ask for them in the chat.
 4. **Official social platform APIs only.** Do not automate a browser to post, comment, like or follow, and do not comment on other
    people's posts to promote the brand: platforms ban accounts for it.
 5. Follow `references/platform-rules.md` for limits (hashtags, lengths, formats). Check every caption against it.
+6. **Get explicit approval before any paid API action.** Show the action and estimated charge before asking.
+   For X, confirm the publish fee before queueing or publishing. For paid TTS (including ElevenLabs, OpenAI,
+   or Gemini when billable), confirm the cost before running `voice.mjs`, `build.sh`, or a retry that would add a charge.
+   A configured API key does not authorize spending.
 
 ## Working with more than one agent (HANDOFF.md)
 
@@ -79,9 +83,15 @@ address on the user's private network. Approval in this demo goes to its isolate
      for ad-suitability triggers across English and Turkish scripts and get neutral narration/screen alternatives.
    - **Local assets:** `capture.mjs` only serves files inside the video folder (plus `/_lib/`, which includes `common.css`, `common.js`,
      `story.js`, and `world-110m.json`) and blocks `../` paths, so keep each template's own images and `.woff2` fonts inside its `assets/` folder.
+   - **Aspect ratio:** set `export const ASPECT = "9:16"` (default vertical), `"16:9"` (landscape), or `"1:1"`
+     (square) in `timeline.mjs`. Preview the layout in the chosen frame and check the destination platform's format rules.
+   - **Stock video background:** add `PIXABAY_API_KEY` to the data directory's `.env` and run
+     `node bin/fetch-stock.mjs --dir work/<dir> --query "clouds" --type video`. The official Pixabay API fetcher saves
+     the clip in `assets/` and prints its path and source. Set `export const BACKGROUND_VIDEO = "assets/pixabay-video-<id>.mp4"`
+     in `timeline.mjs`, using the returned filename. Add `--dry` to see matches and credits before downloading.
    - **Caption styling & toggles:** captions default to a single continuous strip (`CAPTION_STYLE = "strip"`, only the spoken word changes color via `--caption-fg` / `--caption-on-fg` on `--caption-bg` — avoiding choppy per-word boxes). Set `export const CAPTION_STYLE = "pills"` in `timeline.mjs` for separate word pills, `CAPTION_HOOK = true` to caption line 0, `CAPTION_CLOSING = true` to keep captions past `END`, and `CAPTION_SPLIT_SENTENCES = true` to avoid merging adjacent sentences into one caption block. Customize via `--caption-font`, `--caption-bg`, `--caption-fg`, `--caption-on-bg`, and `--caption-on-fg`. Keep visuals clear of the caption band (`CAPTION_TOP`) and right edge (`140 px`), and follow the minimal editorial rules in [references/visual-storytelling.md](references/visual-storytelling.md) (no eyebrow titles, no colored `border-left` card stripes, one clear focus per scene).
 3. Preview before the full render: run `node video/capture.mjs work/<dir> stills 0.5 2 5 9` and look at the images.
-   All text must be inside the 1080x1920 frame. Keep important text out of the bottom ~350 px and the right ~150 px,
+   All text must fit inside the selected frame. For vertical posts, keep important text out of the bottom ~350 px and the right ~150 px,
    because the platform's buttons cover them. If you cannot view images, tell the user to check the stills.
 4. Voice-over (optional): `node video/voice.mjs work/<dir>` turns every `LINES[i].text` into `voice/<i>.wav` with
    the provider in `config.json` → `voice` (ElevenLabs, OpenAI, Gemini, Piper, Edge TTS or a local command); `voice.voices`
@@ -90,8 +100,9 @@ address on the user's private network. Approval in this demo goes to its isolate
    shorten the text (better) or raise `speed`. Own recordings in `voice/` are kept. Write numbers, abbreviations and brand names
    the way they should be pronounced.
 5. Build: `bash video/build.sh work/<dir>` produces `work/<dir>.mp4` and the cover `work/<dir>.jpg`. Check the cover and a
-   few frames before showing the user. Captions are added automatically when there is a voice-over and
-   faster-whisper is installed (uses `CAPTION_LANG` env var, `timeline.mjs` `LANG`, or `en`). If you only change the
+   few frames before showing the user. With Edge TTS, the build generates word-by-word captions without an API key
+   or extra caption setup. For other voice-overs, install faster-whisper for automatic captions (uses the `CAPTION_LANG`
+   env var, `timeline.mjs` `LANG`, or `en`). If you only change the
    music or mix (without changing visual frames or caption timings), run `bash video/build.sh work/<dir> --skip-frames`.
    If you only edit late scenes or the CTA, re-render just that slice with `bash video/build.sh work/<dir> --from <sec>`.
 6. No emoji inside `video.html` (headless Chromium draws boxes); use the SVG icons in `video/lib/common.js`.
@@ -132,7 +143,7 @@ performs well); useful for testing hooks without cluttering the profile grid (ne
 the description can be longer. TikTok: the video arrives in the TikTok app as a draft at the planned time and the user
 gets a phone notification with the caption; they paste it and post. Tell the user this when you queue a TikTok post.
 X supports text posts with optional links. Preview the exact text, local time and estimated X API charge with
-`--dry` before asking for approval. After approval, pass the previewed time with `--at` and omit `--dry`.
+`--dry` and ask the user to approve the post and its charge. After approval, pass the previewed time with `--at` and omit `--dry`.
 The published link appears in the daily summary.
 
 Without `--at` the post goes to the next free best-time slot from `slots.json`. Add `--dry` to see the slot first and
@@ -144,7 +155,8 @@ Before approval, use the normal queue-add arguments with `--review NAME` once fo
 same post. Pick one name per post. This saves local snapshots of the final media and per-platform text outside
 the queue. Run `node bin/review.mjs NAME PRIVATE_IP` and give the user the printed private link. Use the server's
 private LAN or VPN address reachable by their phone. Omitting the address uses loopback. Anyone holding the link
-can review and approve while the server is running. Use the phone button for per-platform approval, then check
+can review and approve while the server is running. For X, point out the estimated API charge and ask the user to
+approve it along with the post. Use the phone button for per-platform approval, then check
 `node bin/queue.mjs list` and update the handoff. A button approval already schedules that post.
 
 For “turn the music down”, lower `MUSIC_LEVEL` in the video's timeline, rebuild with `--skip-frames`, and stage

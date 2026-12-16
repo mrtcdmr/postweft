@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds a finished vertical video from a template folder:
+# Builds a finished video from a template folder:
 #   music -> captions (optional) -> frames -> cover -> audio mix -> MP4
 # Usage: video/build.sh <video-dir> [--skip-frames | --from <sec> [--to <sec>]]
 # Output: <video-dir>.mp4 and <video-dir>.jpg (cover = frame at POSTER seconds)
@@ -28,35 +28,68 @@ done
 # Emoji do not render reliably in headless Chromium (empty boxes): use SVG icons instead.
 if grep -nP '[\x{2600}-\x{27BF}\x{1F000}-\x{1FFFF}]' "$V/video.html"; then echo "Emoji found in video.html, replace them with SVG"; exit 1; fi
 
+BROLL=$(node --input-type=module - "$V" "$HERE" <<'NODE'
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+const [dir, here] = process.argv.slice(2);
+const { resolveBackgroundVideo } = await import(pathToFileURL(join(here, "../lib/video.mjs")));
+const timeline = await import(pathToFileURL(join(dir, "timeline.mjs")));
+console.log(resolveBackgroundVideo(timeline, dir) ? "1" : "0");
+NODE
+)
+
 # Music: the template's own music.mjs if it has one, otherwise the shared generator (or MUSIC_TRACK file)
 if [ -f "$V/music.mjs" ]; then FFMPEG="$FF" node "$V/music.mjs" "$V/timeline.mjs"; else FFMPEG="$FF" node "$HERE/music.mjs" "$V/timeline.mjs"; fi
 
 # Voice-over from your text-to-speech settings ("voice" in config.json, voice.voices + LANG, or VOICE in timeline.mjs)
 FFMPEG="$FF" node "$HERE/voice.mjs" "$V"
 
-# Captions only when there is a voice-over and faster-whisper is installed (uses CAPTION_LANG env, timeline LANG, or "en")
-if [ -d "$V/voice" ] && ${PYTHON:-python3} -c "import faster_whisper" 2>/dev/null; then
+# Captions use faster-whisper when installed, or word timings stored with Edge TTS voice-over.
+has_tts_timings() {
+  node -e '
+    const { readdirSync, readFileSync } = require("node:fs");
+    const { join } = require("node:path");
+    const dir = process.argv[1];
+    const found = readdirSync(dir, { withFileTypes: true }).some((file) => {
+      if (!file.isFile() || !file.name.endsWith(".json")) return false;
+      try {
+        const { timings } = JSON.parse(readFileSync(join(dir, file.name), "utf8"));
+        return Array.isArray(timings) && timings.length > 0;
+      } catch {
+        return false;
+      }
+    });
+    process.exitCode = found ? 0 : 1;
+  ' "$V/voice"
+}
+if [ -d "$V/voice" ] && { has_tts_timings || "${PYTHON:-python3}" -c "import faster_whisper" 2>/dev/null; }; then
   node "$HERE/captions.mjs" "$V" "${CAPTION_LANG:-}" || echo "captions failed, continuing without"
 fi
 
 if [ "$SKIP_FRAMES" = "1" ]; then
   :
-elif [ -n "$FROM_SEC" ]; then
+elif [ -n "$FROM_SEC" ] && { [ "$BROLL" = "0" ] || [ -f "$V/frames/0000.png" ]; }; then
   node "$HERE/capture.mjs" "$V" range "$FROM_SEC" ${TO_SEC:+"$TO_SEC"}
 else
   node "$HERE/capture.mjs" "$V" all
 fi
 
-FPS=$(node -e "import('$V/timeline.mjs').then(m=>console.log(m.FPS||30))")
-POSTER_SEC=$(node -e "import('$V/timeline.mjs').then(m=>console.log(m.POSTER??0))")
-POSTER=$(node -e "import('$V/timeline.mjs').then(m=>console.log(String(Math.round((m.POSTER??0)*(m.FPS||30))).padStart(4,'0')))")
-[ -f "$V/frames/$POSTER.jpg" ] || node "$HERE/capture.mjs" "$V" range "$POSTER_SEC" "$POSTER_SEC"
-cp "$V/frames/$POSTER.jpg" "$V.jpg"
-# Some platforms show the first frame as the thumbnail: make it the cover too
-cp "$V/frames/$POSTER.jpg" "$V/frames/0000.jpg"
+if [ "$BROLL" = "0" ]; then
+  FPS=$(node -e "import('$V/timeline.mjs').then(m=>console.log(m.FPS||30))")
+  POSTER_SEC=$(node -e "import('$V/timeline.mjs').then(m=>console.log(m.POSTER??0))")
+  POSTER=$(node -e "import('$V/timeline.mjs').then(m=>console.log(String(Math.round((m.POSTER??0)*(m.FPS||30))).padStart(4,'0')))")
+  [ -f "$V/frames/$POSTER.jpg" ] || node "$HERE/capture.mjs" "$V" range "$POSTER_SEC" "$POSTER_SEC"
+  cp "$V/frames/$POSTER.jpg" "$V.jpg"
+  # Some platforms show the first frame as the thumbnail: make it the cover too
+  cp "$V/frames/$POSTER.jpg" "$V/frames/0000.jpg"
+fi
 
 FFMPEG="$FF" node "$HERE/mix.mjs" "$V"
-"$FF" -hide_banner -loglevel error -y -framerate "$FPS" -i "$V/frames/%04d.jpg" -i "$V/audio.wav" \
-  -c:v libx264 -preset slow -crf 18 -pix_fmt yuv420p -profile:v high -c:a aac -b:a 192k -movflags +faststart -shortest "$V.mp4"
+if [ "$BROLL" = "1" ]; then
+  node "$HERE/composite.mjs" "$V" "$FF"
+else
+  "$FF" -hide_banner -loglevel error -y -framerate "$FPS" -i "$V/frames/%04d.jpg" -i "$V/audio.wav" \
+    -c:v libx264 -preset slow -crf 18 -pix_fmt yuv420p -profile:v high -c:a aac -b:a 192k -movflags +faststart -shortest "$V.mp4"
+fi
 "$FP" -v error -show_entries format=duration,size -of compact "$V.mp4" || true
 echo "done: $V.mp4"

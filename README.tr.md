@@ -91,9 +91,9 @@ Mevcut kurulumların verileri yerinde kalabilir. PostWeft `SOCIAL_AUTOPILOT_HOME
    Sonra *"gelecek haftayı planla"*, *"yeni ürünümüz için bir Reels yap"*, *"yarın ne paylaşılacak?"* gibi şeyler söyle.
 6. **Cron**: `examples/crontab.txt` dosyasına bak.
 
-Ya da asistana yaptır: `npm install` sonrası klasörü asistanında aç ve *"kurulumu yap"* de. Marka hakkında sorular
-sorar, dosyaları kendisi yazar, anahtarları nereden alacağını anlatır (anahtarları `.env` dosyasına sen yapıştırırsın) ve
-sonucu `node bin/setup-check.mjs` ile kontrol eder.
+Ya da asistana yaptır: `npm install` sonrası klasörü asistanında aç ve *"kurulumu yap"* de. Asistan dosyaları yazar
+ve seçtiğin özellikler için eksik anahtarlarla ayarların tamamını tek listede ister. Anahtarları doğrudan `.env`
+dosyasına gir. Asistan sonucu `node bin/setup-check.mjs` ile kontrol eder.
 
 Gereken her şey, komutlar ve kendi şablonunu yapma: [README.md](README.md).
 
@@ -109,8 +109,9 @@ Gereken her şey, komutlar ve kendi şablonunu yapma: [README.md](README.md).
 
 Geliştirici uygulamanı kurduktan sonra `node bin/connect.mjs x` ile hesabı bağla.
 `node bin/queue-add.mjs --platform x --caption-file x.txt --dry` metni, saati ve tahmini yayın ücretini gösterir.
-Onayladığın saati `--at` ile verip `--dry` seçeneğini kaldırınca gönderi kuyruğa alınır. Yayın bağlantısı günlük
-özette görünür. X kullanım başına ücret alır. [Hesap bağlama adımları](skill/postweft/references/setup.md#5-accounts-and-tokens-the-user-does-this-you-guide) · [X fiyatları](https://docs.x.com/x-api/getting-started/pricing)
+Gönderiyi ve API ücretini açıkça onayladıktan sonra asistan, önizlemedeki saati `--at` ile verip `--dry`
+seçeneğini kaldırarak gönderiyi kuyruğa alır. Yayın bağlantısı günlük özette görünür.
+[Hesap bağlama adımları](skill/postweft/references/setup.md#5-accounts-and-tokens-the-user-does-this-you-guide) · [X fiyatları](https://docs.x.com/x-api/getting-started/pricing)
 
 ## Hesapsız dene
 
@@ -122,6 +123,9 @@ bash video/build.sh work/demo          # -> work/demo.mp4 ve kapak work/demo.jpg
 Altyazı dili için: `CAPTION_LANG=tr bash video/build.sh work/demo`.
 
 ## Seslendirme
+
+Asistan, ücretli bir seslendirme isteği dahil, ücret doğuran her API işleminden önce tahmini bedeli gösterir ve
+açık onayını alır.
 
 `config.json` içindeki `voice` bölümünü bir kez ayarla, her video `LINES` metinlerinden kendiliğinden seslendirilsin:
 
@@ -150,7 +154,8 @@ veri kümesi için ticari olmayan kullanım lisansı belirtiliyor. Kullanacağı
 [Türkçe DFKI model kartı](https://huggingface.co/rhasspy/piper-voices/blob/main/tr/tr_TR/dfki/medium/MODEL_CARD)
 
 Edge TTS için topluluk aracını `pipx install edge-tts` ile kur. Araç seslendirme metnini Microsoft Edge'in çevrimiçi
-ses hizmetine gönderir. PostWeft çıkan sesi FFmpeg ile WAV'a dönüştürür. Türkçe için şu ayarı kullan:
+ses hizmetine gönderir. Video hazırlanırken kelime kelime altyazı üretilir. API anahtarı veya
+ayrı altyazı kurulumu gerekmez. Türkçe için aşağıdaki ayarı kullan.
 
 ```json
 { "voice": { "provider": "edge-tts", "voice": "tr-TR-AhmetNeural", "speed": 1.0 } }
@@ -177,6 +182,11 @@ Videonun `timeline.mjs` dosyasına tek satır `export const LANG = "tr";` yazdı
 
 ## Şablonlar ve gerçek müzik
 
+- **En boy oranı** için `timeline.mjs` içinde `export const ASPECT = "9:16"` (varsayılan dikey), `"16:9"` (yatay)
+  veya `"1:1"` (kare) seç.
+- **Stok arka plan** için `.env` dosyasına `PIXABAY_API_KEY` ekle ve
+  `node bin/fetch-stock.mjs --dir work/demo --query "clouds" --type video` komutunu çalıştır. Araç resmî Pixabay
+  API'sini kullanır. `timeline.mjs` içindeki `BACKGROUND_VIDEO` ayarına indirilen klibin `assets/` altındaki yolunu yaz.
 - **Markaya özel şablonlar:** Açık kaynak depoyu kirletmemek için kendi şablonlarını `$POSTWEFT_HOME/templates/<ad>/` altında tutabilirsin. `video/capture.mjs` güvenlik gereği video klasörü dışına (`../`) erişmediğinden görselleri ve yerel `.woff2` yazı tiplerini şablonun kendi `assets/` klasöründe taşı.
 - **Gerçek müzik dosyası:** Yerleşik müzik üretici yerine `$POSTWEFT_HOME/music/` klasörüne `.mp3`/`.wav` koyup `timeline.mjs` içinde `export const MUSIC_TRACK = "sakin.mp3"` (veya tam dosya yolu, ya da `config.json` → `video.musicTrack`) ile `MUSIC_OFFSET` (başlangıç saniyesi) belirtebilirsin. FFmpeg parçayı `DURATION` süresine göre döngüleyip keser, yumuşak giriş/çıkış ve ses seviyesi dengelemesi uygular; konuşma altındaki varsayılan müzik düzeyi `MUSIC_LEVEL = 0.26`'dır.
 - **Görsel anlatım ve harita (`/_lib/story.js`, `video/templates/explainer`):** Belgesel tarzı yakınlaştırma (`cameraAt`), el çizimi daire/alt çizgi (`sketchEllipse`, `sketchUnderline`), CC0 Natural Earth harita ve rota çizimi (`renderMap`, `routeArc`) için `/_lib/story.js` kullanılabilir.

@@ -1,18 +1,19 @@
-// Word-by-word captions from the voice-over (optional; needs Python with faster-whisper: pip install faster-whisper).
+// Word-by-word captions from the voice-over. Uses Edge TTS subtitles when faster-whisper is unavailable
+// or when timeline.mjs exports CAPTION_SOURCE = "tts".
 //   node video/captions.mjs <video-dir> [language]     -> <video-dir>/captions.json (capture.mjs draws it)
 // Every LINES[i] in timeline.mjs with a "text" and a voice/<i>.wav file is aligned. Only the known script is shown on
 // screen: speech recognition is used for timing only, so it can never put invented words in the captions.
 // Skipped by default: line 0 (set CAPTION_HOOK = true to include), lines with "file" or "sfx", lines at/after END
 // (set CAPTION_CLOSING = true to include), and everything if <video-dir>/no-captions exists.
 // Set CAPTION_SPLIT_SENTENCES = true to prevent two sentences from sharing a caption strip.
-// Caption position: "top" in captions.json (default 1700 px, kept if edited).
+// Caption position: "top" in captions.json (defaults to a position based on frame height, kept if edited).
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 import { join, resolve, dirname } from "node:path";
 import { homedir } from "node:os";
 import { createHash } from "node:crypto";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { pathToFileURL, fileURLToPath } from "node:url";
-import { resolveCaptionLang, resolveCaptionStyle } from "../lib/video.mjs";
+import { resolveCaptionLang, resolveCaptionStyle, resolveCaptionTop, resolveVideoDimensions } from "../lib/video.mjs";
 
 const V = resolve(process.argv[2] || ".");
 const out = join(V, "captions.json");
@@ -20,21 +21,43 @@ if (existsSync(join(V, "no-captions"))) process.exit(0);
 const PY = process.env.PYTHON || "python3", SCRIPT = join(dirname(fileURLToPath(import.meta.url)), "word_times.py");
 const legacyCache = join(homedir(), ".cache/social-autopilot-captions");
 const CACHE = existsSync(legacyCache) ? legacyCache : join(homedir(), ".cache/postweft-captions");
-mkdirSync(CACHE, { recursive: true });
 const M = await import(pathToFileURL(join(V, "timeline.mjs")).href + "?" + Date.now());
+const { height } = resolveVideoDimensions(M);
 const LANG = resolveCaptionLang(M, process.argv[3], process.env.CAPTION_LANG);
 const old = existsSync(out) ? JSON.parse(readFileSync(out, "utf8")) : {};
 const norm = (x) => x.toLocaleLowerCase().normalize("NFC").replace(/[^\p{L}\p{N}]/gu, "");
 const words = [];
+let useWhisper;
+
+function readTtsTimings(file, text) {
+  try {
+    const meta = JSON.parse(readFileSync(file, "utf8"));
+    if (meta?.text !== text || !Array.isArray(meta.timings)) return [];
+    return meta.timings.filter((word) => typeof word?.w === "string" && word.w.trim()
+      && Number.isFinite(word.a) && Number.isFinite(word.b) && word.a >= 0 && word.b >= word.a);
+  } catch (error) {
+    if (error.code !== "ENOENT" && !(error instanceof SyntaxError)) throw error;
+    return [];
+  }
+}
 
 for (const [i, l] of (M.LINES || []).entries()) {
   if ((i === 0 && !M.CAPTION_HOOK) || !l.text || l.file || l.sfx) continue;
   if (!M.CAPTION_CLOSING && M.END != null && l.at >= M.END) continue;
   const wav = join(V, "voice", i + ".wav");
   if (!existsSync(wav)) continue;
-  const key = createHash("md5").update(readFileSync(wav)).update(LANG).digest("hex"), cf = join(CACHE, key + ".json");
-  if (!existsSync(cf)) writeFileSync(cf, execFileSync(PY, [SCRIPT, wav, l.text, LANG], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }));
-  const heard = JSON.parse(readFileSync(cf, "utf8"));
+  useWhisper ??= M.CAPTION_SOURCE !== "tts"
+    && spawnSync(PY, ["-c", "import faster_whisper"], { stdio: "ignore" }).status === 0;
+  let heard;
+  if (useWhisper) {
+    mkdirSync(CACHE, { recursive: true });
+    const key = createHash("md5").update(readFileSync(wav)).update(LANG).digest("hex"), cf = join(CACHE, key + ".json");
+    if (!existsSync(cf)) writeFileSync(cf, execFileSync(PY, [SCRIPT, wav, l.text, LANG], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }));
+    heard = JSON.parse(readFileSync(cf, "utf8"));
+  } else {
+    heard = readTtsTimings(join(V, "voice", i + ".json"), l.text);
+    if (!heard.length) continue;
+  }
   const known = l.text.split(/\s+/).filter(Boolean), z = known.map(() => null);
   let k = 0;
   for (let n = 0; n < known.length; n++)
@@ -65,7 +88,7 @@ for (const [i, l] of (M.LINES || []).entries()) {
   });
 }
 writeFileSync(out, JSON.stringify({
-  top: old.top ?? M.CAPTION_TOP ?? 1700,
+  top: resolveCaptionTop(M, old, height),
   style: old.style ?? resolveCaptionStyle(M),
   end: M.CAPTION_CLOSING ? null : (M.END ?? null),
   words,

@@ -1,19 +1,22 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from "node:fs";
 import { execFileSync, spawnSync } from "node:child_process";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import {
   normalizeLang,
   resolveCaptionLang,
   resolveCaptionStyle,
+  resolveCaptionTop,
+  resolveVideoDimensions,
   buildCaptionCss,
   resolveVoiceSettings,
   resolveMusicTrack,
   musicFfmpegArgs,
   cleanStderr,
   edgeTtsPcm,
+  parseEdgeSubtitles,
 } from "../lib/video.mjs";
 
 function makeWav(seconds, rate = 44100, channels = 2) {
@@ -47,6 +50,35 @@ test("caption style defaults to single-strip and supports legacy pills mode", ()
   assert.match(pillsCss, /top:1700px/);
   assert.match(pillsCss, /#sa-cap \.k\{display:inline-block;/);
   assert.match(pillsCss, /border-radius:16px/);
+});
+
+test("aspect presets resolve frame dimensions and height-based caption placement", () => {
+  for (const [ASPECT, width, height, top] of [
+    ["9:16", 1080, 1920, 1700],
+    ["16:9", 1920, 1080, 918],
+    ["1:1", 1080, 1080, 918],
+    ["4:5", 1080, 1350, 1148],
+  ]) {
+    assert.deepEqual(resolveVideoDimensions({ ASPECT }), { width, height });
+    assert.equal(resolveCaptionTop({ ASPECT }), top);
+  }
+  assert.deepEqual(resolveVideoDimensions(), { width: 1080, height: 1920 });
+  assert.deepEqual(resolveVideoDimensions({ ASPECT: "unknown" }), { width: 1080, height: 1920 });
+  assert.deepEqual(resolveVideoDimensions({ ASPECT: "16:9", WIDTH: 1280 }), { width: 1280, height: 1080 });
+  assert.deepEqual(resolveVideoDimensions({ ASPECT: "4:5", HEIGHT: 720 }), { width: 1080, height: 720 });
+  assert.deepEqual(resolveVideoDimensions({ WIDTH: 720, HEIGHT: 1280 }), { width: 720, height: 1280 });
+  assert.equal(resolveCaptionTop({ ASPECT: "4:5", HEIGHT: 720 }), 612);
+  assert.equal(resolveCaptionTop({ CAPTION_TOP: 0 }, {}, 720), 0);
+  assert.equal(resolveCaptionTop({ CAPTION_TOP: 500 }, { top: 420 }, 720), 420);
+  assert.equal(resolveCaptionTop({}, { top: 0 }, 720), 0);
+});
+
+test("caption CSS scales width while preserving the 1080px layout", () => {
+  assert.match(buildCaptionCss(), /max-width:900px/);
+  assert.equal(buildCaptionCss(1700, "strip", { width: 1080 }), buildCaptionCss());
+  assert.match(buildCaptionCss(612, "strip", { width: 720 }), /max-width:600px/);
+  assert.match(buildCaptionCss(918, "strip", { width: 1920 }), /max-width:1600px/);
+  assert.match(buildCaptionCss(918, "pills", { width: 1920 }), /left:89px;right:89px/);
 });
 
 test("multilingual voice.voices and caption LANG resolution", () => {
@@ -119,6 +151,35 @@ test("resolveMusicTrack and musicFfmpegArgs", () => {
   assert.throws(() => musicFfmpegArgs(homeTrack, "/tmp/out.wav", { duration: 10, offset: -1 }), /invalid MUSIC_OFFSET/);
 });
 
+test("parseEdgeSubtitles handles WebVTT and SRT, splitting multi-word cues by length", () => {
+  const vtt = [
+    "\ufeffWEBVTT", "",
+    "NOTE Ignore this block", "00:00.000 --> 00:00.500", "ignored", "",
+    "cue-1", "00:01.000 --> 00:02.000 line:80%", "<c>Hello</c>", "",
+    "00:02.000 --> 00:04.000", "A\u00a0cat", "runs", "",
+  ].join("\r\n");
+  assert.deepEqual(parseEdgeSubtitles(vtt), [
+    { w: "Hello", a: 1, b: 2 },
+    { w: "A", a: 2, b: 2.25 },
+    { w: "cat", a: 2.25, b: 3 },
+    { w: "runs", a: 3, b: 4 },
+  ]);
+  const srt = [
+    "1", "01:02:03,500 --> 01:02:04,500", "A &amp; B", "",
+    "2", "00:00:03,000 --> 00:00:02,000", "backward", "",
+    "3", "00:00:05,000 --> 00:00:06,000", "",
+    "4", "not a time", "invalid",
+  ].join("\n");
+  const timings = parseEdgeSubtitles(srt);
+  assert.deepEqual(timings.map(({ w }) => w), ["A", "&", "B"]);
+  assert.equal(timings[0].a, 3723.5);
+  assert.equal(timings[0].b, timings[1].a);
+  assert.equal(timings[1].b, timings[2].a);
+  assert.equal(timings[2].b, 3724.5);
+  assert.deepEqual(parseEdgeSubtitles(" \n "), []);
+  assert.deepEqual(parseEdgeSubtitles(), []);
+});
+
 test("edgeTtsPcm retries transient NoAudioReceived, cleans stderr, and fails fast on ENOENT", async () => {
   assert.equal(
     cleanStderr("  0%|          | 0/10\r100%|####| 10/10\nNoAudioReceived: No audio was received.\n"),
@@ -134,6 +195,7 @@ test("edgeTtsPcm retries transient NoAudioReceived, cleans stderr, and fails fas
     run(cmd, args, opts) {
       assert.deepEqual(opts.stdio, ["pipe", "pipe", "pipe"]);
       if (cmd === "edge-tts") {
+        assert.ok(!args.includes("--write-subtitles"));
         edgeCalls++;
         if (edgeCalls < 3) {
           const err = new Error("Command failed");
@@ -149,6 +211,7 @@ test("edgeTtsPcm retries transient NoAudioReceived, cleans stderr, and fails fas
   assert.deepEqual(slept, [1500, 3000]);
   assert.equal(res.rateHz, 24000);
   assert.equal(res.pcm.length, 4800);
+  assert.deepEqual(res.timings, []);
 
   // Exhausts all retries and reports cleaned stderr
   let attempts = 0;
@@ -185,6 +248,172 @@ test("edgeTtsPcm retries transient NoAudioReceived, cleans stderr, and fails fas
   assert.equal(enoentCalls, 1);
 
   await assert.rejects(() => edgeTtsPcm({ speed: 0 }, "Hi"), /voice\.speed/);
+});
+
+test("edgeTtsPcm collects subtitles and cleans up after success, retries and failure", async () => {
+  const srt = "1\n00:00:00,000 --> 00:00:00,500\nHi\n";
+  let subtitlePath, calls = 0;
+  const request = (onEdge, delays = []) => edgeTtsPcm({}, "Hi", {
+    withTimings: true,
+    delays,
+    sleep: async () => {},
+    run(cmd, args) {
+      if (cmd !== "edge-tts") return Buffer.alloc(4800);
+      const index = args.indexOf("--write-subtitles");
+      assert.ok(index >= 0);
+      subtitlePath = args[index + 1];
+      onEdge(subtitlePath);
+      return Buffer.from("fake-mp3");
+    },
+  });
+
+  const complete = await request((file) => writeFileSync(file, srt));
+  assert.deepEqual(complete.timings, [{ w: "Hi", a: 0, b: 0.5 }]);
+  assert.ok(!existsSync(dirname(subtitlePath)));
+
+  const missing = await request((file) => {
+    if (calls++ === 0) {
+      writeFileSync(file, srt);
+      throw new Error("transient");
+    }
+    assert.ok(!existsSync(file));
+  }, [1]);
+  assert.equal(calls, 2);
+  assert.deepEqual(missing.timings, []);
+  assert.ok(!existsSync(dirname(subtitlePath)));
+
+  assert.deepEqual((await request((file) => writeFileSync(file, ""))).timings, []);
+  assert.ok(!existsSync(dirname(subtitlePath)));
+
+  await assert.rejects(request((file) => {
+    writeFileSync(file, srt);
+    throw new Error("failed");
+  }), /Edge TTS failed after 1 attempts: failed/);
+  assert.ok(!existsSync(dirname(subtitlePath)));
+});
+
+test("captions fall back to Edge timings and use only the current script", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "pw-captions-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  mkdirSync(join(dir, "voice"));
+  const timeline = join(dir, "timeline.mjs");
+  const python = join(dir, "python");
+  const log = join(dir, "python.log");
+  writeFileSync(python, [
+    "#!/bin/sh",
+    'printf "%s\\n" "$1" >> "$PYTHON_LOG"',
+    'if [ "$1" = "-c" ]; then exit "${WHISPER_STATUS}"; fi',
+    `printf '%s\\n' '[{"w":"Keep","a":0,"b":0.25},{"w":"this.","a":0.25,"b":0.5},{"w":"Done!","a":0.5,"b":0.75}]'`,
+  ].join("\n"), { mode: 0o755 });
+  const base = [
+    'export const ASPECT = "4:5", END = 8, CAPTION_SPLIT_SENTENCES = true;',
+    'export const LINES = [{ at: 0, text: "Hook" }, { at: 2, text: "Keep this. Done!" },',
+    '  { at: 4, text: "Old" }, { at: 6, text: "Missing" }, { at: 8, text: "Closing" }];',
+  ].join("\n");
+  const env = { ...process.env, HOME: dir, PYTHON: python, PYTHON_LOG: log };
+  const run = (status) => {
+    execFileSync(process.execPath, ["video/captions.mjs", dir], {
+      env: { ...env, WHISPER_STATUS: status }, stdio: ["ignore", "pipe", "pipe"],
+    });
+    return JSON.parse(readFileSync(join(dir, "captions.json"), "utf8"));
+  };
+  for (const [i, text, timings] of [
+    [0, "Hook", [{ w: "Hook", a: 0, b: 1 }]],
+    [1, "Keep this. Done!", [
+      { w: "keep", a: 0.5, b: 1 },
+      { w: "invented", a: 1, b: 1.1 },
+      { w: "this", a: 1.1, b: 1.5 },
+      { w: "done", a: 1.5, b: 2 },
+    ]],
+    [2, "Stale text", [{ w: "Stale", a: 0, b: 1 }]],
+    [3, "Missing", []],
+    [4, "Closing", [{ w: "Closing", a: 0, b: 1 }]],
+  ]) {
+    writeFileSync(join(dir, "voice", i + ".wav"), makeWav(1, 24000, 1));
+    writeFileSync(join(dir, "voice", i + ".json"), JSON.stringify({ text, timings }));
+  }
+  writeFileSync(timeline, base);
+  const fallback = run(1);
+  assert.deepEqual(fallback, { top: 1148, style: "strip", end: 8, words: [
+    { w: "Keep", a: 2, b: 2.5, s: "1.0" },
+    { w: "this.", a: 2.6, b: 3, s: "1.0" },
+    { w: "Done!", a: 3, b: 3.5, s: "1.1" },
+  ] });
+  assert.equal(readFileSync(log, "utf8"), "-c\n");
+  assert.ok(!existsSync(join(dir, ".cache")));
+
+  writeFileSync(timeline, base + '\nexport const CAPTION_SOURCE = "tts";\n');
+  const captionPath = join(dir, "captions.json");
+  writeFileSync(captionPath, JSON.stringify({ ...fallback, top: 1050 }));
+  assert.deepEqual(run(0), { ...fallback, top: 1050 });
+  assert.equal(readFileSync(log, "utf8"), "-c\n");
+
+  writeFileSync(timeline, base);
+  const whisper = run(0);
+  assert.deepEqual(whisper.words.slice(0, 3).map(({ w, a }) => [w, a]), [
+    ["Keep", 2], ["this.", 2.25], ["Done!", 2.5],
+  ]);
+  assert.match(readFileSync(log, "utf8"), /word_times\.py/);
+});
+
+test("video/build.sh generates and reuses Edge TTS timings without Whisper", (t) => {
+  const ff = process.env.FFMPEG || "ffmpeg";
+  if (spawnSync(ff, ["-version"], { stdio: "ignore" }).status !== 0) {
+    t.skip("ffmpeg not available on PATH (set FFMPEG to run)");
+    return;
+  }
+  const dir = mkdtempSync(join(tmpdir(), "pw-edge-build-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const video = join(dir, "clip"), edge = join(dir, "edge-tts"), audio = join(dir, "tts.wav");
+  const calls = join(dir, "edge.log");
+  const meta = join(video, "voice", "0.json");
+  mkdirSync(join(video, "frames"), { recursive: true });
+  writeFileSync(join(video, "video.html"), "<title>Caption test</title>");
+  writeFileSync(join(video, "timeline.mjs"), [
+    'export const FPS = 1, POSTER = 1, DURATION = 2, BEAT = 0.5, CAPTION_HOOK = true;',
+    'export const LINES = [{ at: 0.2, text: "Test words" }];',
+  ].join("\n"));
+  writeFileSync(join(dir, "config.json"), JSON.stringify({ voice: { provider: "edge-tts", edgeTtsBin: edge } }));
+  writeFileSync(audio, makeWav(0.5, 24000, 1));
+  writeFileSync(edge, [
+    "#!/bin/sh",
+    'while [ "$1" != "--write-subtitles" ]; do [ "$#" -gt 0 ] || exit 1; shift; done',
+    `printf '%s\\n' 1 '00:00:00,100 --> 00:00:00,550' 'Test words' > "$2"`,
+    'printf "generated\\n" >> "$TEST_TTS_LOG"',
+    'cat "$TEST_TTS_AUDIO"',
+  ].join("\n"), { mode: 0o755 });
+  execFileSync(ff, ["-loglevel", "error", "-f", "lavfi", "-i", "color=size=64x64", "-frames:v", "1",
+    "-threads", "1", join(video, "frames", "0001.jpg")], { stdio: "ignore" });
+  const env = {
+    ...process.env, POSTWEFT_HOME: dir, PYTHON: join(dir, "missing-python"), TEST_TTS_AUDIO: audio, TEST_TTS_LOG: calls,
+  };
+  execFileSync("bash", ["video/build.sh", video, "--skip-frames"], { env, stdio: ["ignore", "pipe", "pipe"] });
+  const { key, text, timings } = JSON.parse(readFileSync(meta, "utf8"));
+  assert.equal(text, "Test words");
+  assert.equal(timings.length, 2);
+  assert.deepEqual(JSON.parse(readFileSync(join(video, "captions.json"), "utf8")).words, [
+    { w: "Test", a: 0.2, b: 0.4, s: 0 },
+    { w: "words", a: 0.4, b: 0.65, s: 0 },
+  ]);
+  assert.ok(existsSync(video + ".mp4"));
+  assert.equal(readFileSync(calls, "utf8"), "generated\n");
+
+  const voice = () => execFileSync(process.execPath, ["video/voice.mjs", video], {
+    env, stdio: ["ignore", "pipe", "pipe"],
+  });
+  writeFileSync(meta, JSON.stringify({ key, text }));
+  voice();
+  assert.deepEqual(JSON.parse(readFileSync(meta, "utf8")), { key, text, timings });
+  voice();
+  assert.equal(readFileSync(calls, "utf8"), "generated\ngenerated\n");
+
+  // A build that cannot connect to Edge TTS can still use previously generated audio.
+  const cachedWav = readFileSync(join(video, "voice", "0.wav"));
+  writeFileSync(meta, JSON.stringify({ key, text }));
+  rmSync(edge);
+  voice();
+  assert.deepEqual(readFileSync(join(video, "voice", "0.wav")), cachedWav);
+  assert.deepEqual(JSON.parse(readFileSync(meta, "utf8")), { key, text });
 });
 
 test("video/music.mjs real track + video/mix.mjs balanced default MUSIC_LEVEL", (t) => {

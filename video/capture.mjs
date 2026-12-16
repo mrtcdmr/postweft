@@ -1,4 +1,4 @@
-// Renders a video template to JPEG frames with headless Chromium.
+// Renders a video template with headless Chromium (transparent PNG frames when BACKGROUND_VIDEO is set).
 // A template folder holds video.html + timeline.mjs. The page must define window.render(t) (draws the frame at t seconds,
 // a pure function of t) and window.ready (a promise that resolves when images/fonts are loaded).
 //   node video/capture.mjs <video-dir> all                 -> <video-dir>/frames/0000.jpg ... (30 fps, length = DURATION)
@@ -12,14 +12,17 @@ import { readFileSync, readdirSync, mkdirSync, existsSync, rmSync, statSync } fr
 import { extname, join, resolve, dirname, sep } from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import { chromium } from "playwright";
-import { resolveCaptionStyle, buildCaptionCss } from "../lib/video.mjs";
+import { resolveBackgroundVideo, resolveCaptionStyle, resolveCaptionTop, resolveVideoDimensions, buildCaptionCss } from "../lib/video.mjs";
 
 const LIB = join(dirname(fileURLToPath(import.meta.url)), "lib");
 const [dirArg, mode = "all", ...times] = process.argv.slice(2);
 if (!dirArg) { console.error("usage: node video/capture.mjs <dir> all|range <startSec> [endSec]|stills [t ...]|slides"); process.exit(1); }
 const VDIR = resolve(dirArg);
 const TL = await import(pathToFileURL(join(VDIR, "timeline.mjs")).href);
-const W = TL.WIDTH || 1080, H = TL.HEIGHT || 1920, FPS = TL.FPS || 30;
+const { width: W, height: H } = resolveVideoDimensions(TL);
+const FPS = TL.FPS || 30;
+const transparent = (mode === "all" || mode === "range") && Boolean(resolveBackgroundVideo(TL, VDIR));
+const extension = transparent ? "png" : "jpg";
 const TYPES = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".mjs": "text/javascript", ".woff2": "font/woff2", ".ttf": "font/ttf", ".svg": "image/svg+xml", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".json": "application/json" };
 
 const server = createServer((req, res) => {
@@ -39,12 +42,18 @@ await page.goto(`http://127.0.0.1:${server.address().port}/video.html`);
 await page.evaluate(() => window.ready);
 await page.evaluate(() => document.fonts.ready);
 if (errors.length) { console.error("PAGE ERROR:", errors.join(" | ")); process.exit(1); }
+if (transparent) {
+  await page.addStyleTag({ content: `
+    html, body, #stage { background: transparent !important; }
+    .scene.dots, .scene.paper { background-color: transparent !important; }
+  ` });
+}
 
 // Word-by-word captions: if captions.json exists (written by captions.mjs) the spoken word is highlighted on every frame.
 const CAP = join(VDIR, "captions.json");
 if (existsSync(CAP)) {
   const capData = JSON.parse(readFileSync(CAP, "utf8"));
-  const capCss = buildCaptionCss(capData.top ?? TL.CAPTION_TOP ?? 1700, resolveCaptionStyle(TL, capData));
+  const capCss = buildCaptionCss(resolveCaptionTop(TL, capData, H), resolveCaptionStyle(TL, capData), { width: W });
   await page.evaluate(({ A, css }) => {
     const st = document.createElement("style");
     st.textContent = css;
@@ -70,8 +79,9 @@ if (existsSync(CAP)) {
 const shot = async (t, path) => {
   await page.evaluate((t) => window.render(t), t);
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-  await page.screenshot({ path, type: "jpeg", quality: 94 });
+  await page.screenshot(transparent ? { path, type: "png", omitBackground: true } : { path, type: "jpeg", quality: 94 });
 };
+const framePath = (i) => join(VDIR, "frames", `${String(i).padStart(4, "0")}.${extension}`);
 if (mode === "slides") {
   if (!TL.SLIDES) { console.error("timeline.mjs must export SLIDES (number of slides)"); process.exit(1); }
   const out = VDIR + "-slides";
@@ -86,17 +96,17 @@ if (mode === "slides") {
   mkdirSync(join(VDIR, "frames"), { recursive: true });
   const n = Math.round(TL.DURATION * FPS);
   for (const f of readdirSync(join(VDIR, "frames"))) {
-    const m = f.match(/^(\d+)\.jpg$/);
-    if (m && Number(m[1]) >= n) rmSync(join(VDIR, "frames", f), { force: true });
+    const m = f.match(/^(\d+)\.(jpg|png)$/);
+    if (m && m[2] === extension && Number(m[1]) >= n) rmSync(join(VDIR, "frames", f), { force: true });
   }
-  const hasFrame0 = existsSync(join(VDIR, "frames", "0000.jpg"));
+  const hasFrame0 = existsSync(framePath(0));
   const rawStart = Number(times[0]);
   let a = Number.isFinite(rawStart) ? Math.max(0, Math.floor(rawStart * FPS)) : 0;
   if (a > 0 && !hasFrame0) a = 0;
   const rawEnd = times[1] != null ? Number(times[1]) : null;
   const b = rawEnd != null && Number.isFinite(rawEnd) ? Math.min(n - 1, Math.ceil(rawEnd * FPS)) : n - 1;
   for (let i = a; i <= b; i++) {
-    await shot(i / FPS, join(VDIR, "frames", `${String(i).padStart(4, "0")}.jpg`));
+    await shot(i / FPS, framePath(i));
     if (process.stdout.isTTY && (i - a) % 30 === 0) process.stdout.write(`\rframe ${i}/${n}`);
   }
   if (process.stdout.isTTY) process.stdout.write("\n");
@@ -105,7 +115,7 @@ if (mode === "slides") {
   mkdirSync(join(VDIR, "frames"), { recursive: true });
   const n = Math.round(TL.DURATION * FPS);
   for (let i = 0; i < n; i++) {
-    await shot(i / FPS, join(VDIR, "frames", `${String(i).padStart(4, "0")}.jpg`));
+    await shot(i / FPS, framePath(i));
     if (process.stdout.isTTY && i % 30 === 0) process.stdout.write(`\rframe ${i}/${n}`);
   }
   if (process.stdout.isTTY) process.stdout.write("\n");

@@ -12,8 +12,8 @@
 //   { "provider": "command", "command": "my-tts --output {out}" }  (text on stdin)
 //   { "provider": "none" }  -> no voice (or simply no "voice" setting); you can still drop your own recordings in voice/
 // Keys go in the .env file of the data directory (or the environment): ELEVENLABS_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY.
-// A line is generated again only when its text or the voice settings change (voice/<i>.json remembers them), and
-// recordings you put there yourself (a .wav without .json) are never overwritten.
+// voice/<i>.json tracks changes to the text and voice settings, plus subtitle timings for Edge TTS.
+// Existing Edge TTS audio can be refreshed to add timings. A .wav without .json is a manual recording.
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { execSync } from "node:child_process";
@@ -58,7 +58,7 @@ const PROVIDERS = {
         ...(S.speed || S.stability != null ? { voice_settings: { ...(S.speed ? { speed: S.speed } : {}), ...(S.stability != null ? { stability: S.stability } : {}) } } : {}) }),
     });
     if (!r.ok) throw new Error(`ElevenLabs ${r.status}: ${(await r.text()).slice(0, 200)}`);
-    return wav(Buffer.from(await r.arrayBuffer()), 24000);
+    return { buf: wav(Buffer.from(await r.arrayBuffer()), 24000) };
   },
   async openai(text) {
     const r = await fetch("https://api.openai.com/v1/audio/speech", {
@@ -68,7 +68,7 @@ const PROVIDERS = {
         ...(S.instructions ? { instructions: S.instructions } : {}), ...(S.speed ? { speed: S.speed } : {}) }),
     });
     if (!r.ok) throw new Error(`OpenAI ${r.status}: ${(await r.text()).slice(0, 200)}`);
-    return Buffer.from(await r.arrayBuffer());
+    return { buf: Buffer.from(await r.arrayBuffer()) };
   },
   async gemini(text) {
     const model = S.model || "gemini-2.5-flash-preview-tts";
@@ -82,19 +82,19 @@ const PROVIDERS = {
     if (j.error) throw new Error("Gemini: " + j.error.message);
     const data = j.candidates?.[0]?.content?.parts?.find((p) => p.inlineData)?.inlineData?.data;
     if (!data) throw new Error("Gemini returned no audio");
-    return wav(Buffer.from(data, "base64"), 24000);
+    return { buf: wav(Buffer.from(data, "base64"), 24000) };
   },
   piper(text) {
-    return piperVoice(S, text);
+    return { buf: piperVoice(S, text) };
   },
   async "edge-tts"(text) {
-    const { pcm, rateHz } = await edgeTtsPcm(S, text);
-    return wav(pcm, rateHz);
+    const { pcm, rateHz, timings } = await edgeTtsPcm(S, text, { withTimings: true });
+    return { buf: wav(pcm, rateHz), timings };
   },
   async command(text, out) {
     if (!S.command) throw new Error('voice.command is empty');
     execSync(S.command.replaceAll("{out}", `'${out.replace(/'/g, `'\\''`)}'`), { input: text, stdio: ["pipe", "ignore", "inherit"] });
-    return null; // the command wrote the file itself
+    return {}; // the command wrote the file itself
   },
 };
 const make = PROVIDERS[S.provider];
@@ -107,15 +107,26 @@ for (const [i, l] of (M.LINES || []).entries()) {
   if (!l.text || l.file || l.sfx) continue;
   const out = join(V, "voice", i + ".wav"), meta = join(V, "voice", i + ".json");
   const key = createHash("md5").update(l.text + "\n" + settings).digest("hex");
-  if (existsSync(out) && !existsSync(meta) && !force) continue;            // your own recording: keep it
-  if (existsSync(out) && readJson(meta).key === key && !force) continue;   // unchanged
-  let buf;
-  try { buf = await make(l.text, out); } catch (e) {
+  let refreshTimings = false;
+  if (existsSync(out) && !force) {
+    if (!existsSync(meta)) continue; // manual recording
+    const cached = readJson(meta);
+    if (cached.key === key) {
+      refreshTimings = S.provider === "edge-tts" && !Array.isArray(cached.timings);
+      if (!refreshTimings) continue;
+    }
+  }
+  let result;
+  try { result = await make(l.text, out); } catch (e) {
+    if (refreshTimings) {
+      console.warn(`voice: kept existing audio for line ${i} because Edge TTS could not refresh its timings`);
+      continue;
+    }
     console.error(`voice: line ${i} could not be made with ${S.provider}: ${e.message}`);
     process.exit(1);
   }
-  if (buf) writeFileSync(out, buf);
-  writeFileSync(meta, JSON.stringify({ key, text: l.text }));
+  if (result.buf) writeFileSync(out, result.buf);
+  writeFileSync(meta, JSON.stringify({ key, text: l.text, timings: result.timings }));
   made++;
   // Check trimmed active speech length (excluding leading/trailing TTS silence padding) against until - at.
   const len = trimmedWavSeconds(readFileSync(out)) || seconds(readFileSync(out));
