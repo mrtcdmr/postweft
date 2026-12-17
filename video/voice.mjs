@@ -7,7 +7,7 @@
 // in timeline.mjs, and per video by `export const VOICE = {...}` in timeline.mjs.
 //   { "provider": "elevenlabs", "voiceId": "...", "model": "eleven_multilingual_v2", "speed": 1.0 }
 //   { "provider": "openai", "voice": "alloy", "model": "gpt-4o-mini-tts", "instructions": "warm, upbeat", "speed": 1.0 }
-//   { "provider": "gemini", "voice": "Kore", "model": "gemini-2.5-flash-preview-tts", "instructions": "Say cheerfully:" }
+//   { "provider": "gemini", "voice": "Kore", "model": "gemini-3.8-flash-tts", "instructions": "warm, upbeat" }  (voice may be a designed voice_... ID)
 //   { "provider": "piper", "model": "en_US-lessac-medium", "speed": 1.0 }
 //   { "provider": "edge-tts", "voice": "en-US-AndrewNeural", "voices": { "en": "en-US-AndrewNeural", "tr": "tr-TR-AhmetNeural" }, "speed": 1.0 }
 //   { "provider": "command", "command": "my-tts --output {out}" }  (text on stdin)
@@ -23,6 +23,7 @@ import { pathToFileURL } from "node:url";
 import { paidDigest, paidDirectory, readPaidFile, runPaid, withPaidLock, writePaidFile } from "../lib/paid.mjs";
 import { HOME } from "../lib/data-home.mjs";
 import { piperVoice } from "../lib/piper.mjs";
+import { INTERACTIONS_URL, isWav, outputMedia, postGemini } from "../lib/interactions.mjs";
 import { resolveVoiceSettings, edgeTtsPcm, trimmedWavSeconds } from "../lib/video.mjs";
 
 const args = process.argv.slice(2);
@@ -132,25 +133,20 @@ const PROVIDERS = {
     return { buf: Buffer.from(await r.arrayBuffer()) };
   },
   async gemini(text) {
-    const model = S.model || "gemini-2.5-flash-preview-tts";
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-      method: "POST", redirect: "error",
-      headers: { "x-goog-api-key": need("GEMINI_API_KEY"), "content-type": "application/json" },
-      body: JSON.stringify({ contents: [{ parts: [{ text: S.instructions ? `${S.instructions} ${text}` : text }] }],
-        generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: S.voice || "Kore" } } } } }),
-    });
-    if (!r.ok) throw new Error("Gemini returned no PCM audio");
-    const j = await r.json();
-    const audio = j.candidates?.[0]?.content?.parts?.find((p) => p.inlineData)?.inlineData;
-    if (!audio || !/^audio\/(?:L16|pcm)(?:;|$)/i.test(audio.mimeType) ||
-        !/^[A-Za-z0-9+/]+={0,2}$/.test(audio.data)) throw new Error("Gemini returned no PCM audio");
-    const pcm = Buffer.from(audio.data, "base64");
-    if (pcm.toString("base64").replace(/=+$/, "") !== audio.data.replace(/=+$/, "")) {
-      throw new Error("Invalid Gemini audio encoding");
-    }
-    const rate = audio.mimeType.match(/;\s*rate=(\d+)/i)?.[1];
-    if (rate && rate !== "24000") throw new Error("Unexpected Gemini PCM rate");
-    return { buf: pcmWav(pcm) };
+    // Gemini 3.8 TTS on the Interactions API. "voice" is a prebuilt voice name (Kore, Puck...) or a designed voice ID
+    // (voice_...). "instructions" becomes the delivery style; the text itself is read verbatim.
+    const interaction = await postGemini(INTERACTIONS_URL, {
+      model: S.model || "gemini-3.8-flash-tts",
+      input: [{ type: "user_input", content: [{ type: "text", text,
+        ...(S.instructions ? { annotations: [{ type: "speech_metadata", style: S.instructions }] } : {}) }] }],
+      generation_config: { speech_config: [{ voice: S.voice || "Kore" }] },
+      response_format: { type: "audio", mime_type: "audio/wav" },
+      store: false,
+    }, { apiKey: need("GEMINI_API_KEY"), timeout: 180000 }).catch(() => { throw new Error("Gemini returned no WAV audio"); });
+    let audio;
+    try { audio = outputMedia(interaction, "audio").bytes; } catch { throw new Error("Gemini returned no WAV audio"); }
+    if (!isWav(audio)) throw new Error("Gemini returned no WAV audio");
+    return { buf: audio };
   },
   piper(text) {
     return { buf: piperVoice(S, text) };

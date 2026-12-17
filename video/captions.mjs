@@ -1,5 +1,7 @@
 // Word-by-word captions from the voice-over. Uses Edge TTS subtitles when faster-whisper is unavailable
-// or when timeline.mjs exports CAPTION_SOURCE = "tts".
+// or when timeline.mjs exports CAPTION_SOURCE = "tts". CAPTION_SOURCE = "gemini" uses Gemini Transcribe 1 instead
+// (GEMINI_API_KEY; names, brands and numbers in the script plus CAPTION_VOCAB = ["..."] are sent as custom
+// vocabulary). It is a paid API call (about $0.003 per minute of audio); results are cached per WAV.
 //   node video/captions.mjs <video-dir> [language]     -> <video-dir>/captions.json (capture.mjs draws it)
 // Every LINES[i] in timeline.mjs with a "text" and a voice/<i>.wav file is aligned. Only the known script is shown on
 // screen: speech recognition is used for timing only, so it can never put invented words in the captions.
@@ -14,6 +16,8 @@ import { createHash } from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import { resolveCaptionLang, resolveCaptionStyle, resolveCaptionTop, resolveVideoDimensions } from "../lib/video.mjs";
+import { transcribeWords, vocabularyFor, transcribeModel } from "../lib/transcribe.mjs";
+import { env } from "../lib/envfile.mjs";
 
 const V = resolve(process.argv[2] || ".");
 const out = join(V, "captions.json");
@@ -46,10 +50,23 @@ for (const [i, l] of (M.LINES || []).entries()) {
   if (!M.CAPTION_CLOSING && M.END != null && l.at >= M.END) continue;
   const wav = join(V, "voice", i + ".wav");
   if (!existsSync(wav)) continue;
-  useWhisper ??= M.CAPTION_SOURCE !== "tts"
+  useWhisper ??= M.CAPTION_SOURCE !== "tts" && M.CAPTION_SOURCE !== "gemini"
     && spawnSync(PY, ["-c", "import faster_whisper"], { stdio: "ignore" }).status === 0;
   let heard;
-  if (useWhisper) {
+  if (M.CAPTION_SOURCE === "gemini") {
+    mkdirSync(CACHE, { recursive: true });
+    const audio = readFileSync(wav), vocabulary = vocabularyFor([l.text], M.CAPTION_VOCAB);
+    const key = createHash("md5").update(transcribeModel).update(audio).update(LANG || "").update(JSON.stringify(vocabulary)).digest("hex");
+    const cf = join(CACHE, "gemini-" + key + ".json");
+    if (!existsSync(cf)) {
+      try {
+        writeFileSync(cf, JSON.stringify(await transcribeWords(audio, { apiKey: env.GEMINI_API_KEY, language: LANG, vocabulary })));
+      } catch (error) {
+        console.error(`captions: line ${i}: ${error.message}; timing spread by word length`);
+      }
+    }
+    heard = existsSync(cf) ? JSON.parse(readFileSync(cf, "utf8")) : [];
+  } else if (useWhisper) {
     mkdirSync(CACHE, { recursive: true });
     const key = createHash("md5").update(readFileSync(wav)).update(LANG).digest("hex"), cf = join(CACHE, key + ".json");
     if (!existsSync(cf)) writeFileSync(cf, execFileSync(PY, [SCRIPT, wav, l.text, LANG], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }));

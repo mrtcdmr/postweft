@@ -10,10 +10,13 @@ node bin/generate-media.mjs --dir work/demo --type music --prompt "Quiet piano l
 
 | Type | Model | Estimated standard USD cost |
 | --- | --- | --- |
-| image | gemini-2.5-flash-image | $0.039 per PNG plus input |
-| music | lyria-3-clip-preview | $0.04 per 30-second instrumental MP3 |
+| image | gemini-nano-banana-3 | 2K vertical PNG, paid tier only, billed as output image tokens |
+| cutout | gemini-nano-banana-3 | Same, with a transparent background for layering over video |
+| music | lyria-4 | $0.10 per instrumental 48 kHz stereo MP3 (about 45-60 seconds) |
+| clip | lyria-3-clip-preview | $0.04 per 30-second instrumental MP3 loop |
 | video | gemini-omni-1.2-flash | $0.42 for 6 seconds of vertical 720p MP4 plus input |
 
+Voice-over, caption timings, reply checks and video scoring are in [gemini.md](gemini.md).
 Check [Google pricing](https://ai.google.dev/gemini-api/docs/pricing) before approval.
 Estimates are not spending caps. Approved prompts go to Google. Keep secrets out of prompts.
 

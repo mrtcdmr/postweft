@@ -44,8 +44,11 @@ approving it for the queue. For [Codex and other MCP clients](docs/studio.md), `
 Use [the Node build command](docs/build.md) on Linux, macOS or Windows.
 
 [Paid speech](docs/paid.md) requires a quote and approval before generation.
-[Optional Gemini media](docs/media.md) adds images, instrumental music and
+[Optional Gemini media](docs/media.md) adds images (including transparent cutouts), instrumental music and
 video clips with `GEMINI_API_KEY`. Built-in music and stock assets remain available.
+[Optional Gemini features](docs/gemini.md) add Gemini 3.8 voice-over and designed voices, brand-aware caption timings,
+a second-opinion check before automatic replies, a pre-publish video score, and the Google agent skills
+(including `gemini-frontend-design` for Antigravity users).
 
 ## Try a narrated video and review it on your phone
 
@@ -138,6 +141,8 @@ existing `~/.config/social-autopilot` directory. Use `POSTWEFT_HOME` to select a
    # Codex / .agents
    mkdir -p ~/.agents/skills && cp -r skill/postweft ~/.agents/skills/
    ```
+   Optional Google skills for any of these agents (Gemini API, Omni video, Gemini frontend design): see
+   [docs/gemini.md](docs/gemini.md#the-gemini-api-cli-and-agent-skills).
    `node bin/setup-check.mjs` warns if a global skill copy falls behind the repo, and `node bin/setup-check.mjs --online`
    also checks GitHub for new updates. Ask your agent *"update PostWeft"* to pull updates and refresh skill copies.
    Then ask things like *"plan next week"*, *"make a reel about our new blend"*, *"what's scheduled tomorrow?"*.

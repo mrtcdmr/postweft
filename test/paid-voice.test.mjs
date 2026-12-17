@@ -33,12 +33,17 @@ globalThis.fetch = async (url, init) => {
   if (init.redirect !== "error") throw new Error("Unexpected redirect policy");
   const pcm = Buffer.alloc(2400, 1);
   if (url.includes("elevenlabs.io")) return new Response(pcm, { headers: { "content-type": "audio/pcm" } });
-  if (url.includes("googleapis.com")) return Response.json({
-    candidates: [{ content: { parts: [{ inlineData: { mimeType: "audio/L16;rate=24000", data: pcm.toString("base64") } }] } }],
-  });
+  const header = Buffer.from("524946468409000057415645666d74201000000001000100c05d000080bb0000020010006461746160090000", "hex");
+  if (url.includes("googleapis.com")) {
+    const body = JSON.parse(init.body);
+    if (body.model !== "gemini-3.8-flash-tts" || body.generation_config.speech_config[0].voice !== "Kore"
+      || body.input[0].content[0].annotations[0].style !== "Read the text") throw new Error("Unexpected Gemini request");
+    return Response.json({ steps: [{ type: "model_output", content: [
+      { type: "audio", mime_type: "audio/wav", data: Buffer.concat([header, pcm]).toString("base64") },
+    ] }] });
+  }
   if (!url.includes("api.openai.com")) throw new Error("Unexpected provider");
   if (process.env.TEST_BAD_WAV === "1") return new Response("MOCK_PRIVATE_RESPONSE");
-  const header = Buffer.from("524946468409000057415645666d74201000000001000100c05d000080bb0000020010006461746160090000", "hex");
   return new Response(Buffer.concat([header, pcm]));
 };
 `);

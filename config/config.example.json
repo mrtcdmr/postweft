@@ -79,6 +79,7 @@
   "ai": {
     "provider": "claude",
     "model": "",
-    "command": ""
+    "command": "",
+    "triage": false
   }
 }

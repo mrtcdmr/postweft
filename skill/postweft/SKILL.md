@@ -34,7 +34,7 @@ Give the variable names, where to get them, and the full path to `.env` so the u
    For X, confirm the publish fee before queueing or publishing. For paid TTS (including ElevenLabs, OpenAI,
    or Gemini when billable), confirm the cost before running `voice.mjs`, `build.sh`, or a retry that would add a charge.
    A configured API key does not authorize spending.
-   Run `node video/voice.mjs DIR --quote` or `node bin/generate-media.mjs --dir DIR --type image|music|video --prompt TEXT`.
+   Run `node video/voice.mjs DIR --quote` or `node bin/generate-media.mjs --dir DIR --type image|cutout|music|clip|video --prompt TEXT`.
    Show the estimate, get approval, then run the same command without `--quote` and with `--approve ID`.
    Keep `--force` consistent across both speech commands. For uncertain outcomes follow `docs/paid.md`.
    Never remove an uncertain journal or simulate a Studio button click to bypass approval.
@@ -116,6 +116,10 @@ A user click on **Approve and queue** schedules the shown post. Check the queue 
    or extra caption setup. For other voice-overs, install faster-whisper for automatic captions (uses the `CAPTION_LANG`
    env var, `timeline.mjs` `LANG`, or `en`). If you only change the
    music or mix (without changing visual frames or caption timings), run `bash video/build.sh work/<dir> --skip-frames`.
+   With `export const CAPTION_SOURCE = "gemini"` (and optional `CAPTION_VOCAB`), caption timings come from Gemini
+   Transcribe 1, which knows brand names better; it is a small paid call, so ask first (`docs/gemini.md`).
+   Optional second opinion before showing the final video: `node bin/score-video.mjs work/<dir>.mp4` explains the
+   paid call; after a yes, add `--yes` and mention any warnings (weak hook, cut-off text, typos) to the user.
    If you only edit late scenes or the CTA, re-render just that slice with `bash video/build.sh work/<dir> --from <sec>`.
 6. No emoji inside `video.html` (headless Chromium draws boxes); use the SVG icons in `video/lib/common.js`.
 
@@ -192,9 +196,14 @@ use `node bin/queue.mjs cancel ID` for that entry. Read back the result. Only pe
   It follows `prompts/comment-reply.md` and `prompts/dm-reply.md`, plus `brand.md`. When the user disagrees with an
   answer, fix the rule or the brand facts there, then run the dry run again.
 - Items the AI is unsure about are sent to the user's phone (ntfy). Complaints, legal and privacy topics are never
-  answered automatically.
+  answered automatically. With `"ai": { "triage": true }`, Gemini Decision 2 double-checks every planned reply and
+  sends likely complaints, business offers and safety topics to the phone instead (`docs/gemini.md`).
 
 ## Checking how things went & learning loop
+
+- **Trend notes from public videos (optional):** with Google's `gemini-api` CLI installed, `gemini-api analyze -i URL
+  "List the hook, scenes with lengths, on-screen text and call to action"` describes a public YouTube video's
+  structure. Use it to inform the weekly plan; never copy footage, scripts or music (`docs/gemini.md`).
 
 - **72-hour performance review:** `node bin/analyze-posts.mjs [--dry] [--all]` checks mature posts (72h–14d) on Instagram, Threads and YouTube against each platform's rolling median. Hits (`>= 2x`) generate 3 follow-up hooks; misses (`<= 0.5x`) propose a single `pending` lesson in `$POSTWEFT_HOME/state/memory.json` and notify the user's phone.
 - **Shared learning memory:** `node bin/memory.mjs` shows hooks, topics, and lessons. Lessons stay `pending` until the user approves (`node bin/memory.mjs approve <id>`) or rejects (`node bin/memory.mjs reject <id>`) them. Never approve a lesson without asking the user.

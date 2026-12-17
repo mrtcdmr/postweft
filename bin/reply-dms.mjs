@@ -13,6 +13,7 @@ import { api, IG_USER, IG_DM_TOKEN } from "../lib/meta.mjs";
 import { askJson, brandFacts } from "../lib/ai.mjs";
 import { mask, safeReply } from "../lib/text.mjs";
 import { notify } from "../lib/notify.mjs";
+import { guardSettings, replyGuard } from "../lib/decide.mjs";
 import { today } from "../lib/time.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -60,11 +61,17 @@ try { decisions = await askJson(prompt); } catch (e) {
   process.exit(1);
 }
 
+const guard = guardSettings(config);
 for (const p of pending.slice(0, 10)) {
   const d = decisions.find((x) => x.id === p.key) || { decision: "notify", reason: "no decision" };
   const text = String(d.reply || "").trim();
   if (d.decision === "reply" && (!safeReply(text, { allowed: config.brand?.allowedLinks || [] }) || state.count >= (opt.dailyLimit ?? 40) || (state.perConv[p.key] || 0) >= (opt.perConversation ?? 6)))
     Object.assign(d, { decision: "notify", reason: (d.reason || "") + " (reply failed the checks or a limit)" });
+  if (d.decision === "reply" && guard) {
+    // Second opinion: complaints, business offers and safety topics always go to a person.
+    const why = await replyGuard(p.history.map((m) => `${m.who}: ${m.text}`).join("\n"), guard).catch(() => "triage unavailable");
+    if (why) Object.assign(d, { decision: "notify", reason: (d.reason || "") + ` (${why})` });
+  }
   const lastText = p.history.at(-1).text;
   log(p.key.slice(-6), d.decision, JSON.stringify(lastText.slice(0, 80)), "->", JSON.stringify(text), d.reason || "");
   if (dry) { console.log(`${d.decision} | ${lastText.slice(0, 100)} -> ${text} | ${d.reason || ""}`); continue; }

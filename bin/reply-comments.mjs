@@ -13,6 +13,7 @@ import { askJson, brandFacts } from "../lib/ai.mjs";
 import { yt, recentVideos } from "../lib/youtube.mjs";
 import { mask, safeReply } from "../lib/text.mjs";
 import { notify } from "../lib/notify.mjs";
+import { guardSettings, replyGuard } from "../lib/decide.mjs";
 import { today } from "../lib/time.mjs";
 import {
   isOnCooldown,
@@ -170,11 +171,17 @@ try { decisions = await askJson(prompt); } catch (e) {
   process.exit(1);
 }
 
+const guard = guardSettings(config);
 for (const [i, c] of fresh.slice(0, 15).entries()) {
   const d = decisions.find((x) => String(x.id) === String(i)) || { decision: "notify", reason: "no decision" };
   const text = String(d.reply || "").trim();
   if (d.decision === "reply" && (!safeReply(text, { max: 300, allowed: config.brand?.allowedLinks || [] }) || state.count >= (opt.dailyLimit ?? 40)))
     Object.assign(d, { decision: "notify", reason: (d.reason || "") + " (reply failed the checks or the daily limit)" });
+  if (d.decision === "reply" && guard) {
+    // Second opinion: complaints, business offers and safety topics always go to a person.
+    const why = await replyGuard(mask(c.text), guard).catch(() => "triage unavailable");
+    if (why) Object.assign(d, { decision: "notify", reason: (d.reason || "") + ` (${why})` });
+  }
   log(c.platform, d.decision, JSON.stringify(mask(c.text).slice(0, 80)), "->", JSON.stringify(text), d.reason || "");
   if (dry) { console.log(`[${c.platform}] ${d.decision} | ${mask(c.text).slice(0, 100)} -> ${text} | ${d.reason || ""}`); continue; }
   if (d.decision === "reply") {

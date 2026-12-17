@@ -17,17 +17,17 @@ const execute = async ({ jobs: [job], approve }) => {
 const run = (type, fetchImpl, runPaid = execute) => generateMedia(
   { ...args, type, approve: "approved" }, { apiKey: mockKey, fetchImpl, runPaid },
 );
-const inline = (mimeType, bytes) => Response.json({
-  candidates: [{ content: { parts: [{ text: "description" },
-    { inlineData: { mimeType, data: bytes.toString("base64") } }] } }],
-});
+const inline = (mimeType, bytes) => Response.json({ steps: [{ type: "model_output", content: [
+  { type: "text", text: "description" },
+  { type: mimeType.split("/")[0] === "image" ? "image" : "audio", mime_type: mimeType, data: bytes.toString("base64") },
+] }] });
 
 test("quotes are stable, prompt- and model-specific, and need no credentials", async () => {
   const get = changes => generateMedia({ ...args, ...changes }, { runPaid: quote, apiKey: "" });
   const result = await get();
   assert.deepEqual(result, await get());
   assert.match(result.id, /^[a-f0-9]{64}$/);
-  assert.match(result.summary, /\$0\.039/);
+  assert.match(result.summary, /Nano Banana 3/);
   assert.equal("path" in result, false);
   assert.notEqual(result.id, (await get({ prompt: "sun" })).id);
   assert.notEqual(result.id, (await get({ type: "music" })).id);
@@ -46,21 +46,31 @@ test("cache hit returns only the public fields and relative path", async () => {
 });
 
 for (const [type, model, mime, bytes] of [
-  ["image", "gemini-2.5-flash-image", "image/png", png],
-  ["music", "lyria-3-clip-preview", "audio/mpeg", mp3],
+  ["image", "gemini-nano-banana-3", "image/png", png],
+  ["cutout", "gemini-nano-banana-3", "image/png", png],
+  ["music", "lyria-4", "audio/mpeg", mp3],
+  ["clip", "lyria-3-clip-preview", "audio/mpeg", mp3],
 ]) {
   test(`${type} uses one authenticated inline request`, async () => {
     let calls = 0;
     const result = await run(type, async (url, options) => {
       calls++;
-      assert.equal(url, `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`);
+      assert.equal(url, "https://generativelanguage.googleapis.com/v1beta/interactions");
       assert.equal(options.headers["x-goog-api-key"], mockKey);
       assert.equal(options.redirect, "error");
       assert.equal(options.method, "POST");
       const body = JSON.parse(options.body);
-      assert.match(body.contents[0].parts[0].text, /rain/);
-      if (type === "music") assert.match(body.contents[0].parts[0].text, /instrumental only/i);
-      else assert.deepEqual(body.generationConfig.responseModalities, ["IMAGE"]);
+      assert.equal(body.model, model);
+      assert.equal(body.store, false);
+      assert.match(body.input, /rain/);
+      if (mime.startsWith("audio")) {
+        assert.match(body.input, /instrumental only/i);
+        assert.deepEqual(body.response_format, { type: "audio" });
+      } else {
+        assert.equal(body.response_format.type, "image");
+        assert.equal(body.response_format.aspect_ratio, "9:16");
+        assert.equal(body.response_format.background, type === "cutout" ? "transparent" : undefined);
+      }
       return inline(mime, bytes);
     }, async context => {
       const result = await execute(context);
@@ -68,7 +78,7 @@ for (const [type, model, mime, bytes] of [
       return result;
     });
     assert.equal(calls, 1);
-    assert.ok(result.path.endsWith(type === "music" ? ".mp3" : ".png"));
+    assert.ok(result.path.endsWith(mime.startsWith("audio") ? ".mp3" : ".png"));
     assert.ok(!JSON.stringify(result).includes(mockKey));
   });
 }
@@ -98,7 +108,7 @@ test("no redirects, remote file downloads, error leaks or automatic retries", as
   for (const response of [
     () => { throw new Error(mockKey); },
     () => new Response(mockKey, { status: 503 }),
-    () => Response.json({ candidates: [{ content: { parts: [{ fileData: { fileUri: "https://example.org/" } }] } }] }),
+    () => Response.json({ steps: [{ type: "model_output", content: [{ type: "image", uri: "https://example.org/" }] }] }),
     () => inline("image/png", mp3),
     () => inline("audio/mpeg", png),
   ]) {

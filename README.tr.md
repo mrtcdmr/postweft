@@ -42,6 +42,9 @@ Metin, süre ve müziği düzenle. Son çıktıyı, açıklamayı ve saati kontr
 
 [Ücretli seslendirme](docs/paid.md) öncesinde tahmini kullanımı görüp onay vermen gerekir.
 `GEMINI_API_KEY` ile [görsel, enstrümantal müzik ve kısa video](docs/media.md) üretebilirsin.
+[İsteğe bağlı Gemini özellikleri](docs/gemini.md): Gemini 3.8 seslendirme ve tasarlanmış ses, marka adlarını tanıyan altyazı
+zamanlaması, otomatik cevaptan önce ikinci kontrol, paylaşım öncesi video puanı ve Google'ın ajan becerileri
+(Antigravity kullananlar için `gemini-frontend-design` dahil).
 Yerleşik müzik ve stok medya seçenekleri de kullanılabilir.
 
 ## İlk videoyu üretip telefonda dene
