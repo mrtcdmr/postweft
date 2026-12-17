@@ -5,6 +5,7 @@
 Run a small brand's Instagram, Threads, YouTube Shorts, TikTok and X with an AI coding agent as your social media assistant:
 **Claude Code, OpenAI Codex or Google Antigravity / Gemini CLI**, or switch between them. Free and open source (MIT).
 
+- **[Adaptive Learning](docs/adaptive.md).** Track six checkpoints, test posting times and openings, and review changes with live sources at 48 hours and seven days. Choose manual, guided or autonomous mode.
 - **Video and carousels from HTML.** Vertical 1080x1920 videos and 1080x1350 carousel or image posts from simple
   HTML templates (`starter`, `explainer`, `carousel`). Includes visual storytelling helpers (`/_lib/story.js` for camera
   zooms, hand-drawn SVG sketch markers, CC0 Natural Earth maps and route arcs), built-in license-free music and SFX generators (`stamp`, `telex`, `marker`, `whoosh`, `pop`, `shutter`, `cut`),

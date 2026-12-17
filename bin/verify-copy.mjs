@@ -5,6 +5,7 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { activeTest } from "../lib/adaptive-policy.mjs";
 import { config } from "../lib/config.mjs";
 import { askJsonObject, brandFacts } from "../lib/ai.mjs";
 import { approvedLessons, readMemory } from "../lib/memory.mjs";
@@ -58,6 +59,12 @@ if (useAi) {
   catch { facts = `Brand: ${config.brand?.name || "Unknown"}`; }
 }
 const lessons = useAi ? approvedLessons(readMemory(), 15).map((d) => d.lesson) : [];
+if (useAi && platform) {
+  for (const [day, label] of [[1, "weekday"], [0, "weekend"]]) {
+    const experiment = activeTest(platform, kind, day);
+    if (experiment?.hook) lessons.push(label + " opening test #" + experiment.id + " (style only): " + experiment.hook);
+  }
+}
 const guardrails = {
   ...(config.brand?.guardrails || {}),
   ...(adSafe ? { checkAdSafety: true } : {}),

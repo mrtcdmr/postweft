@@ -91,7 +91,7 @@ if (service === "youtube") {
   redirect = config.tiktok?.redirectUri;
   if (!redirect) fail('Set tiktok.redirectUri in config.json to the redirect address registered in your TikTok app (for example "https://example.com/tiktok-callback").');
   link = "https://www.tiktok.com/v2/auth/authorize/?" + new URLSearchParams({
-    client_key: env.TIKTOK_CLIENT_KEY, scope: "user.info.basic,video.upload", response_type: "code", redirect_uri: redirect, state,
+    client_key: env.TIKTOK_CLIENT_KEY, scope: config.adaptive?.tiktok ? "user.info.basic,video.upload,video.list" : "user.info.basic,video.upload", response_type: "code", redirect_uri: redirect, state,
   });
 } else {
   redirect = config.x?.redirectUri;
