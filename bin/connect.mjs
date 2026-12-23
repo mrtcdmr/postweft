@@ -81,10 +81,13 @@ const state = b64url(randomBytes(18));
 let redirect, link, verifier;
 if (service === "youtube") {
   verifier = b64url(randomBytes(48));
+  const readScopes = ["https://www.googleapis.com/auth/youtube.readonly", "https://www.googleapis.com/auth/yt-analytics.readonly"];
+  const scopes = config.youtube?.analyticsOnly === true ? readScopes
+    : config.adaptive?.retention ? [...YT_SCOPES, ...readScopes] : YT_SCOPES;
   const port = Number(config.youtube?.redirectPort || 8765);
   redirect = `http://127.0.0.1:${port}`;
   link = "https://accounts.google.com/o/oauth2/v2/auth?" + new URLSearchParams({
-    client_id: env.YOUTUBE_CLIENT_ID, redirect_uri: redirect, response_type: "code", scope: YT_SCOPES.join(" "),
+    client_id: env.YOUTUBE_CLIENT_ID, redirect_uri: redirect, response_type: "code", scope: scopes.join(" "),
     access_type: "offline", prompt: "consent", state, code_challenge: b64url(createHash("sha256").update(verifier).digest()), code_challenge_method: "S256",
   });
 } else if (service === "tiktok") {

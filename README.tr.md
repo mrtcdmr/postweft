@@ -7,6 +7,7 @@ Küçük bir markanın Instagram, Threads, YouTube Shorts, TikTok ve X hesaplar�
 geçiş de yapabilirsin.
 
 - **[Uyarlanabilir öğrenme](docs/adaptive.md).** Altı ölçümle yayın saatlerini ve açılışları karşılaştır. 48 saat ve 7 gün sonra güncel kaynaklarla sonuçları değerlendir. Manuel, onaylı veya otonom modu seçebilirsin.
+- **[Sahne analizi](docs/scene-review.md).** İzleyici tutma eğrisini sahnelerle eşleştir, başlığı ve eski bölümlere yönlendirme önerilerini incele.
 - **HTML'den video ve kaydırmalı gönderi.** Basit HTML şablonlarından (`starter`, `explainer`, `carousel`) dikey 1080x1920 video ve 1080x1350 kaydırmalı
   (carousel) ya da tek görselli gönderi üretilir. El çizimi SVG vurgular, kamera yakınlaştırma ve harita rotaları (`/_lib/story.js` + `/_lib/world-110m.json`),
   telifsiz müzik ve ses efekti üreticisi (`stamp`, `telex`, `marker`, `whoosh`, `pop`, `shutter`, `cut`),
