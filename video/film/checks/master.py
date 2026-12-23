@@ -1,4 +1,5 @@
-# checks the finished file: size, loudness, planned silences, picture and sound on the marks named in "sync"
+# checks the finished file: size, loudness, planned silences, picture and sound on the marks named in "sync", and
+# whether the notes named in "tunes" can be heard through everything else
 import json
 import subprocess
 import sys
@@ -70,3 +71,27 @@ for name in FILM.get("sync", []):
         else ""
     )
     print(f"sync         {name} at {t:.3f}: sound {1000 * (s - t):+.0f} ms, picture {1000 * (q - t):+.0f} ms{note}")
+
+
+def pitch(n):  # "Bb4" -> 70
+    k = dict(C=0, D=2, E=4, F=5, G=7, A=9, B=11)[n[0]] + n.count("#") - n[1:].count("b")
+    return k + 12 * (int(n.lstrip("ABCDEFGb#")) + 1)
+
+
+def loud(t, f, d):  # level of one frequency from t on
+    s = a[:, int(t * SR) : int((t + d) * SR)].mean(0)
+    return abs((s * np.hanning(len(s)) * np.exp(-2j * np.pi * f * np.arange(len(s)) / SR)).sum()) / len(s)
+
+
+# ["turn", "F5 A5 - C6", 0.25]: from that mark on, a note every 0.25 s
+for start, notes, step in FILM.get("tunes", []):
+    tune, lost, d = [n if n == "-" else pitch(n) for n in notes.split()], [], min(0.4, max(0.1, step * 0.92))
+    for i, m in enumerate(tune):
+        if m == "-":
+            continue
+        t, hz = at(start) + i * step + 0.005, lambda k: 440 * 2 ** ((k - 69) / 12)
+        near = [k for k in range(m - 7, m + 8) if k not in tune and abs(hz(k) - hz(m)) > 2.2 / d]
+        louder = sum(loud(t, hz(k), d) > loud(t, hz(m), d) for k in near)
+        if louder > 1:  # one louder neighbour is harmony, two hide the note
+            lost.append(f"{notes.split()[i]} at {t:.2f}")
+    print(f"tune         {start}: " + (f"<< hard to hear: {', '.join(lost)}" if lost else "every note can be heard"))

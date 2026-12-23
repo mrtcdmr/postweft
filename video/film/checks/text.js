@@ -5,7 +5,10 @@ const { W, H, TALL } = F,
   STEP = 0.25, // seconds between the frames it looks at
   PHONE = 390 / W, // the film in the feed of a phone held upright
   SMALL = TALL ? 11 : 9, // smaller than this is hard to read there: 31 px in a tall film, 44 px in a wide one
-  UI = { top: 0.1, bottom: 0.8, right: 0.88 }; // what lies outside is partly covered in Reels, Shorts and TikTok
+  // what lies outside is partly covered in Reels, Shorts and TikTok. A paid ad has a caption and a button on top of
+  // that: "ad": true in film.json checks the free space that Meta recommends (14% above, 35% below, 6% at the sides)
+  AD = F.film.ad,
+  UI = AD ? { top: 0.14, bottom: 0.65 } : { top: 0.1, bottom: 0.8 };
 const seen = {};
 let t = 0;
 F.Y.listen((x, s, px, py, col) => {
@@ -42,8 +45,12 @@ function look(x, s, left, py, w, size, col) {
       ? "cut by the edge"
       : k < SMALL
         ? `only ${k.toFixed(0)} px high on a phone`
-        : TALL && (y0 < H * UI.top || y1 > H * UI.bottom || (y1 > H * 0.45 && x1 > W * UI.right && w < W * 0.8))
-          ? "may lie under the buttons of social apps"
+        : TALL &&
+            (y0 < H * UI.top ||
+              y1 > H * UI.bottom ||
+              (AD && (x0 < W * 0.06 || x1 > W * 0.94)) ||
+              (y1 > H * 0.45 && x1 > W * 0.88 && w < W * 0.8))
+          ? `may lie under the ${AD ? "caption and button of the ad" : "buttons of social apps"}`
           : "";
   if (!wrong) return;
   const q = (seen[wrong + s] ||= { wrong, s, from: t, to: t });

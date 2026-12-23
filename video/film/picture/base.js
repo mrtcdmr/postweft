@@ -88,6 +88,17 @@ function logo(x, f, cx, cy, h, o = {}) {
   }
   x.restore();
 }
+// badges of the app stores, untouched, equally high, side by side. They may not be animated, so show them with a cut:
+// if (t >= F.at("close+1")) F.badges(x, ["app-store.svg", "google-play.svg"], { y: 880, h: 84 });
+function badges(x, files, { y, h, cx = W / 2, gap = h / 2 }) {
+  for (const f of files) if (!img[f]) throw new Error(`assets/${f} is missing`);
+  const w = files.map((f) => (h * img[f].width) / img[f].height);
+  let X = cx - (w.reduce((a, b) => a + b, 0) + gap * (files.length - 1)) / 2;
+  files.forEach((f, i) => {
+    x.drawImage(img[f], X, y, w[i], h);
+    X += w[i] + gap;
+  });
+}
 // layer("name") → [canvas, context]: an empty sheet of the picture's size, reused from frame to frame
 const pool = {};
 function layer(name) {
@@ -140,6 +151,7 @@ module.exports = {
   load,
   svg,
   logo,
+  badges,
   layer,
   blit,
   masked,

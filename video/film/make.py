@@ -4,6 +4,7 @@
   python3 make.py setup                 install the packages and the fonts named in film.json
   python3 make.py still 3.2             one full-size frame; several times give one sheet of small frames
   python3 make.py sound                 narration, score, effects, mix, and a picture of the sound
+  python3 make.py music [loop …]        the music alone, as WAV and MP3: the score, a loop, a signature (after sound)
   python3 make.py picture [3 4 …]       all 5-second chunks, or only the ones whose picture changed
   python3 make.py master                join chunks and sound into out/<name>-<language>-<shape>.mp4
   python3 make.py check                 odd frames, loudness, sync, small text, and a sheet with one frame per second
@@ -113,18 +114,27 @@ class Version:
             sys.exit("nothing to join yet: run sound and picture first")
         OUT.mkdir(exist_ok=True)
         (s.chunks / "list.txt").write_text("".join(f"file '{f.name}'\n" for f in parts))
-        src = ["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", s.chunks / "list.txt"]
-        x = f"-c:v libx264 -preset medium -pix_fmt yuv420p -aq-mode 3 -g {FPS * 2}".split()
-        x += "-colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv".split()
+        # the picture is encoded once and kept: a new mix alone is joined in a second or two
+        pic, sound = s.chunks / "joined.mp4", 320
+        if not pic.exists() or pic.stat().st_mtime < max(f.stat().st_mtime for f in parts):
+            src = ["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", s.chunks / "list.txt", "-an"]
+            x = f"-c:v libx264 -preset medium -pix_fmt yuv420p -aq-mode 3 -g {FPS * 2}".split()
+            x += "-colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv".split()
+            new = s.chunks / "joining.mp4"
+            run(*src, *x, "-crf", "19", "-maxrate", "24M", "-bufsize", "48M", new)
+            limit = FILM.get("max_mb", 95) * 1e6 - sound * 125 * SEC
+            if new.stat().st_size > limit:  # too large: two passes that fit
+                rate = int(limit * 8 / 1000 / SEC * 0.97)
+                x += f"-b:v {rate}k -maxrate {rate * 3}k -bufsize {rate * 4}k -passlogfile".split() + [
+                    s.chunks / "x264"
+                ]
+                run(*src, *x, "-pass", "1", "-f", "null", os.devnull)
+                run(*src, *x, "-pass", "2", new)
+            new.replace(pic)
         title = FILM.get("title", {}).get(s.lang, FILM["name"])
-        tail = "-map 0:v -map 1:a -c:a aac -b:a 256k -ar 48000 -movflags +faststart".split()
+        tail = f"-map 0:v -map 1:a -c:v copy -c:a aac -b:a {sound}k -ar 48000 -movflags +faststart".split()
         tail += ["-t", SEC, "-metadata", f"title={title}", "-metadata:s:a:0", f"language={CODE.get(s.lang, 'und')}"]
-        run(*src, "-i", mix, *x, "-crf", "19", "-maxrate", "24M", "-bufsize", "48M", *tail, s.file)
-        if s.file.stat().st_size > (limit := FILM.get("max_mb", 95) * 1e6):  # too large: two passes that fit
-            rate = int(limit * 8 / 1000 / SEC * 0.97 - 256)
-            x += f"-b:v {rate}k -maxrate {rate * 3}k -bufsize {rate * 4}k -passlogfile".split() + [s.chunks / "x264"]
-            run(*src, "-an", *x, "-pass", "1", "-f", "null", os.devnull)
-            run(*src, "-i", mix, *x, "-pass", "2", *tail, s.file)
+        run("ffmpeg", "-v", "error", "-y", "-i", pic, "-i", mix, *tail, s.file)
         print(s.file)
 
     def check(s):
@@ -178,8 +188,8 @@ def pack():
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("step", choices="setup still sound picture master check cover build pack".split())
-    p.add_argument("what", nargs="*", help="times for still, chunk numbers for picture")
+    p.add_argument("step", choices="setup still sound music picture master check cover build pack".split())
+    p.add_argument("what", nargs="*", help="times for still, chunk numbers for picture, names for music")
     p.add_argument("--lang", default=FILM["languages"][0])
     p.add_argument("--shape", default=next(iter(FILM["shapes"])))
     p.add_argument("-o")
@@ -199,6 +209,8 @@ def main():
             v = Version(lang, shape)
             if a.step in ("sound", "build") and i == 0:  # one sound for all shapes of a language
                 v.sound(score=lang == langs[0])  # the languages share the score
+            if a.step == "music" and lang == langs[0] and i == 0:
+                v.py(ROOT / "sound/brand.py", *a.what)
             if a.step == "still":
                 v.still(a.what + ([f"--crop={a.crop}"] if a.crop else []), a.o)
             if a.step in ("picture", "build"):

@@ -5,6 +5,7 @@ import sys
 import numpy as np
 from pathlib import Path
 from scipy import signal
+from scipy.ndimage import minimum_filter1d
 
 SR = 48000
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -240,3 +241,42 @@ def wav(f, x):
     from scipy.io import wavfile
 
     wavfile.write(f, SR, np.clip(x, -1, 1).T.astype(np.float32))
+
+
+def db(g):
+    return 10 ** (np.asarray(g) / 20)
+
+
+def peaks(x):  # true peak, four times oversampled
+    return np.abs(signal.resample_poly(x, 4, 1)).reshape(-1, 4).max(1)
+
+
+def limiter(x, p, ceil=-1.6, look=0.004, rel=0.09):  # AAC and MP3 add up to half a dB, so the ceiling leaves room
+    n, D = int(look * SR), 24
+    g = minimum_filter1d(np.minimum(1, db(ceil) / np.maximum(p, 1e-9)), 2 * n + 1)
+    r, y, o = np.exp(-D / (rel * SR)), 1.0, []
+    for v in g[: len(g) // D * D].reshape(-1, D).min(1):
+        y = min(v, 1 - (1 - y) * r)
+        o.append(y)
+    s = np.repeat(o, D)
+    s = np.minimum(np.concatenate([s, np.full(len(g) - len(s), s[-1])]), g)
+    w = np.hanning(2 * n + 1)
+    s = signal.fftconvolve(np.pad(s, n, mode="edge"), w / w.sum(), "valid")
+    return x * np.minimum(s, 1), s
+
+
+def finish(x, want=-14.5):  # one loudness (LUFS) for a whole piece -> the sound, its gain in dB, what the limiter did
+    x = hp(x, 27, 2)
+    e = 20 * np.log10(env_follow(np.abs(hp(x, 90, 1)).max(0), 0.018, 0.22) + 1e-7)
+    x = shelf(x * db(-np.maximum(0, e + 13) * (1 - 1 / 1.6)), 9500, 1.2, True, 0.8)
+    if lufs(x) < -70:
+        raise SystemExit("the mix is silent")
+    p, g = np.maximum(peaks(x[0]), peaks(x[1])), want - lufs(x)
+    for _ in range(4):
+        y, s = limiter(x * db(g), p * db(g))
+        g += (want - lufs(y)) * 0.95
+    return y, g, s
+
+
+def true_peak(x):  # dBTP
+    return 20 * np.log10(max(peaks(c).max() for c in x) + 1e-9)

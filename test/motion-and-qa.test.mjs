@@ -93,5 +93,9 @@ test("video/film starter engine is complete and brand-neutral", () => {
   const makePy = readFileSync(join(process.cwd(), "video/film/make.py"), "utf8");
   assert.match(makePy, /python3 make\.py setup/);
   const textCheck = readFileSync(join(process.cwd(), "video/film/checks/text.js"), "utf8");
-  assert.match(textCheck, /may lie under the buttons/);
+  assert.match(textCheck, /may lie under the/);
+  const brandPy = readFileSync(join(process.cwd(), "video/film/sound/brand.py"), "utf8");
+  assert.match(brandPy, /from export import/);
+  const markSvg = readFileSync(join(process.cwd(), "docs/brand/postweft-mark.svg"), "utf8");
+  assert.match(markSvg, /<svg/);
 });

@@ -44,7 +44,11 @@ for i, v in enumerate(step < 0.02):
         still.append((i + 1 - run) / FPS)
 say = lambda v: " ".join(f"{q:.2f}" for q in v[:20]) or "none"
 print(f"frames       {len(A)}" + ("" if len(A) == want else f"  << film.json asks for {want}; render all chunks"))
-print("odd frames  ", say([i / FPS for i in odd]), "(look at these; fast counters and shakes can be harmless)" if odd else "")
+print(
+    "odd frames  ",
+    say([i / FPS for i in odd]),
+    "(look at these; fast counters and shakes can be harmless)" if odd else "",
+)
 print(
     "black        " + (f"{len(black)} frames, {black[0] / FPS:.2f}–{black[-1] / FPS:.2f} s" if len(black) else "none")
 )

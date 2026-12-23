@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="PostWeft mark">
+  <title>PostWeft</title>
+  <!-- Vertical warp guides (subtle) -->
+  <g stroke="#C9963B" stroke-opacity="0.32" stroke-width="5" stroke-linecap="round">
+    <line x1="72" y1="36" x2="72" y2="204"/>
+    <line x1="120" y1="36" x2="120" y2="204"/>
+    <line x1="168" y1="36" x2="168" y2="204"/>
+  </g>
+  <!-- Three interlaced horizontal weft strands -->
+  <path d="M32 76 C68 44, 100 108, 136 76 C164 52, 186 68, 208 60" fill="none" stroke="#EFE6D5" stroke-width="15" stroke-linecap="round"/>
+  <path d="M32 120 C68 88, 100 152, 136 120 C164 96, 186 112, 208 104" fill="none" stroke="#C9963B" stroke-width="16" stroke-linecap="round"/>
+  <path d="M32 164 C68 132, 100 196, 136 164 C164 140, 186 156, 208 148" fill="none" stroke="#B83A2D" stroke-width="15" stroke-linecap="round"/>
+  <!-- Pointed brass shuttle tip accent -->
+  <circle cx="208" cy="104" r="9" fill="#F0CA74"/>
+</svg>

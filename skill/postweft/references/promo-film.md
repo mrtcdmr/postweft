@@ -17,12 +17,13 @@ python3 make.py still 1    # renders a test frame
 
 Requires Node 20+, Python 3.11+, FFmpeg (`libx264`), and visual inspection of generated frames.
 
-## 2. Research & `notes.md` (Claim → Source)
+## 2. Research, Brand Kit & `notes.md` (Claim → Source)
 
-Read the product's docs, UI, repo, and name/logo story. Keep `notes.md` in the film folder with:
+Read the product's docs, UI, repo, and name/logo story. **Collect the product's own brand materials first** (SVG logo, official colors, fonts, visual style, real screenshots with sample data, and any sound motifs) — build the film from those rather than inventing an unrelated costume. Keep `notes.md` in the film folder with:
 1. **One-sentence promise:** `[Who]`, `[at what moment]`, now `[what no longer happens / what becomes possible]`.
 2. **Claim → Source table:** Every claim in the film and captions must map to a verified source. Cut any line without a source, no matter how good it sounds.
-3. **Ask missing blockers once:** Ask only what you cannot deduce and what changes the output (destination URL, anything off-limits, paid voice-over cost confirmation). Decide the rest yourself and state your choices.
+3. **Feature triage:** List the product's notable features and mark each **in film** or **left out** (and why). If an important feature is left out, tell the user upfront or at delivery.
+4. **Ask missing blockers once:** Ask only what you cannot deduce and what changes the output (destination URL, anything off-limits, paid voice-over cost confirmation). Decide the rest yourself and state your choices.
 
 ## 3. Idea & Script (Make the Promise Happen to the Film)
 
@@ -45,14 +46,17 @@ Derive the film's material, light, palette (3–5 colors, saving one accent colo
 - **Avoid generic AI looks:** purple-blue gradients, floating neon dots/grids, glassmorphism cards, or copying another film's exact palette/motif. Every film should look only like its own product.
 - **Pure function of time:** Every scene `(x, t, u)` must depend *only* on `t` (use `F.rng(seed)` / `F.fbm1/2`, never `Math.random()` or mutable state across frames), because `make.py picture` renders 5-second chunks in parallel.
 - **Single stills first:** Render key moments side-by-side (`python3 make.py still 0.5 3 8.7 13 --shape tall`), inspect visually, critique ruthlessly, and iterate at least twice *before* rendering all chunks.
-- **Vertical is redesigned, not cropped:** Use `F.pick(wide, tall)` and `F.tx(...)` so vertical (`9:16`) re-lays out scenes cleanly inside the safe zone (10%–80% vertical, 12% right margin clear of Reels/Shorts/TikTok UI).
+- **Vertical is redesigned, not cropped:** Use `F.pick(wide, tall)` and `F.tx(...)` so vertical (`9:16`) re-lays out scenes cleanly inside the safe zone (10%–80% vertical, 12% right margin clear of Reels/Shorts/TikTok UI). If the vertical cut will also run as a **paid social ad**, keep text inside `14%–65%` vertically so ad captions and CTA buttons never cover it.
+- **Pre-bake real physics:** Never hand-animate falling, stacking, or colliding objects. Pre-compute positions/angles once with a 2D physics library (e.g. `planck`) into a JSON file and read by frame `t`, logging contact timestamps for SFX.
+- **Store badges:** Use `F.badges(x, ["app-store.svg", "google-play.svg"], { y, h })` to render unmodified store badges side-by-side at matching height.
 
-## 5. Procedural Sound (`sound/music.py`, `sound/sfx.py`, `sound/mix.py`)
+## 5. Procedural Sound & Brand Music (`sound/music.py`, `sound/sfx.py`, `sound/brand.py`)
 
 - Build music from the product's world using `sound/instruments.py` (`pizz`, `marimba`, `bell`, `ens`, `whoosh`, `click`, `tick`, `paper`, `metal`, etc.) on a tempo grid aligned to `marks`.
 - Use real silence (`film.json` → `silences`) before the turning point for contrast.
 - Sync every visual hit in `sound/sfx.py` to the exact same `marks` or word timestamps, varying seed/pitch slightly on repeated hits.
 - `make.py sound` auto-ducks music under speech, masters to `-14.5` LUFS, and writes `out/<name>-<lang>-sound.png` (levels + spectrogram + red mark lines) so you can inspect pacing and balance visually even without speakers.
+- **Standalone brand music (`python3 make.py music`):** `sound/brand.py` + `sound/export.py` export the film's score, a seamless background loop (for Stories/Reels), and a short sonic logo/signature from the exact same instruments.
 
 ## 6. Checks & Delivery (`python3 make.py check`)
 

@@ -1,10 +1,9 @@
 # narration first: score and effects step back while someone speaks; then one loudness for the whole film
 from concurrent.futures import ThreadPoolExecutor
-from scipy.ndimage import maximum_filter1d, minimum_filter1d
+from scipy.ndimage import maximum_filter1d
 from dsp import *
 
 t = np.arange(N) / SR
-db = lambda g: 10 ** (np.asarray(g) / 20)
 par = lambda f, xs: list(ThreadPoolExecutor(4).map(lambda a: f(*a), xs))
 
 
@@ -34,41 +33,13 @@ if FILM.get("air") is not None:  # quiet room tone in dB, so that a planned sile
     a = lp(hp(a, 70, 1), 900, 1) + 0.10 * bp(a, 1500, 6000, 1)
     bed.append(a / np.sqrt((a**2).mean()) * db(FILM["air"]))
 
-
-def peaks(x):  # true peak, four times oversampled
-    return np.abs(signal.resample_poly(x, 4, 1)).reshape(-1, 4).max(1)
-
-
-def limiter(x, p, ceil=-1.1, look=0.004, rel=0.09):
-    n, D = int(look * SR), 24
-    g = minimum_filter1d(np.minimum(1, db(ceil) / np.maximum(p, 1e-9)), 2 * n + 1)
-    r, y, o = np.exp(-D / (rel * SR)), 1.0, []
-    for v in g[: len(g) // D * D].reshape(-1, D).min(1):
-        y = min(v, 1 - (1 - y) * r)
-        o.append(y)
-    s = np.repeat(o, D)
-    s = np.minimum(np.concatenate([s, np.full(len(g) - len(s), s[-1])]), g)
-    w = np.hanning(2 * n + 1)
-    s = signal.fftconvolve(np.pad(s, n, mode="edge"), w / w.sum(), "valid")
-    return x * np.minimum(s, 1), s
-
-
-X = hp(V + sum(bed), 27, 2)
-e = 20 * np.log10(env_follow(np.abs(hp(X, 90, 1)).max(0), 0.018, 0.22) + 1e-7)
-X = shelf(X * db(-np.maximum(0, e + 13) * (1 - 1 / 1.6)), 9500, 1.2, True, 0.8)
-if lufs(X) < -70:
-    raise SystemExit("the mix is silent")
-want = FILM.get("loudness", -14.5)
-P, g, B = np.maximum(*par(peaks, [(X[0],), (X[1],)])), want - lufs(X), X
-for _ in range(4):
-    X, s = limiter(B * db(g), P * db(g))
-    g += (want - lufs(X)) * 0.95
+X, g, s = finish(V + sum(bed), FILM.get("loudness", -14.5))
 X = silence(X)
 n = int(0.12 * SR)
 X[:, -n:] *= np.cos(np.linspace(0, np.pi / 2, n))
 wav(BUILD / "mix.wav", X)
-tp = 20 * np.log10(np.maximum(*par(peaks, [(X[0],), (X[1],)])).max())
-print(f"mix: {lufs(X):.1f} LUFS, true peak {tp:.1f} dBTP, limiter works {np.mean(s < 0.89) * 100:.0f}% of the time")
+work = np.mean(s < 0.89) * 100
+print(f"mix: {lufs(X):.1f} LUFS, true peak {true_peak(X):.1f} dBTP, limiter works {work:.0f}% of the time")
 if spoken:
     bg, vv = kw(sum(bed) * db(g)), kw(V * db(g))
     for l in spoken:
