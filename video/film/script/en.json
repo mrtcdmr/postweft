@@ -1,0 +1,4 @@
+[
+  { "id": "a", "at": "open", "until": "turn", "text": "This is a test card." },
+  { "id": "b", "at": "turn+0.2", "until": 5.6, "text": "Replace it with your own scenes." }
+]

@@ -49,6 +49,26 @@ for (const [i, l] of (M.LINES || []).entries()) {
   if ((i === 0 && !M.CAPTION_HOOK) || !l.text || l.file || l.sfx) continue;
   if (!M.CAPTION_CLOSING && M.END != null && l.at >= M.END) continue;
   const wav = join(V, "voice", i + ".wav");
+  const hlSet = new Set((l.hl || []).map(norm));
+  const useScriptTiming = M.CAPTION_SOURCE === "script" || (!existsSync(wav) && Number.isFinite(l.until) && l.until > l.at);
+  if (useScriptTiming) {
+    const known = l.text.split(/\s+/).filter(Boolean);
+    if (!known.length) continue;
+    const dur = Math.max(0.4, (Number.isFinite(l.until) && l.until > l.at ? l.until - l.at : known.length * 0.34));
+    const total = known.reduce((acc, x) => acc + x.length + 1.5, 0);
+    let t = l.at;
+    let sub = 0;
+    known.forEach((x) => {
+      const d = dur * (x.length + 1.5) / total;
+      const segId = M.CAPTION_SPLIT_SENTENCES ? `${i}.${sub}` : i;
+      const entry = { w: x, a: +t.toFixed(2), b: +(t + d).toFixed(2), s: segId };
+      if (hlSet.has(norm(x))) entry.hl = true;
+      words.push(entry);
+      t += d;
+      if (M.CAPTION_SPLIT_SENTENCES && /[.?!;…]+$/.test(x.trim())) sub++;
+    });
+    continue;
+  }
   if (!existsSync(wav)) continue;
   useWhisper ??= M.CAPTION_SOURCE !== "tts" && M.CAPTION_SOURCE !== "gemini"
     && spawnSync(PY, ["-c", "import faster_whisper"], { stdio: "ignore" }).status === 0;
@@ -100,7 +120,9 @@ for (const [i, l] of (M.LINES || []).entries()) {
   let sub = 0;
   known.forEach((x, n) => {
     const segId = M.CAPTION_SPLIT_SENTENCES ? `${i}.${sub}` : i;
-    words.push({ w: x, a: +(l.at + z[n][0] - s).toFixed(2), b: +(l.at + z[n][1] - s).toFixed(2), s: segId });
+    const entry = { w: x, a: +(l.at + z[n][0] - s).toFixed(2), b: +(l.at + z[n][1] - s).toFixed(2), s: segId };
+    if (hlSet.has(norm(x))) entry.hl = true;
+    words.push(entry);
     if (M.CAPTION_SPLIT_SENTENCES && /[.?!;…]+$/.test(x.trim())) sub++;
   });
 }

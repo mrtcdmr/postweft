@@ -76,11 +76,15 @@ A user click on **Approve and queue** schedules the shown post. Check the queue 
 
 ## Making a video
 
+For **flagship product launch films, trailers, or bespoke multi-scene brand videos** (where the viewer experiences the product's promise with custom procedural music, SFX, 60 fps canvas rendering, phone-readability checks, and redesigned wide+tall layouts), read [references/promo-film.md](references/promo-film.md) and start from `cp -r video/film work/<product>-film` (`python3 make.py setup`, `still`, `sound`, `picture`, `master`, `check`, `cover`, `build`).
+
+For **daily short-form Reels, Shorts, TikToks, and explainers**:
+
 1. Copy a template: `cp -r "$POSTWEFT_HOME/templates/<name>" work/<date>-<slug>` for the brand's own templates (keep
    brand templates in `$POSTWEFT_HOME/templates/` so the open-source `postweft` repo stays clean), or start from
    `cp -r video/templates/starter work/<date>-<slug>` or the documentary map/annotation template `video/templates/explainer`
    (see [references/visual-storytelling.md](references/visual-storytelling.md) for camera zooms, `/_lib/story.js` SVG sketch markers,
-   `/_lib/world-110m.json` maps, safe zones, and built-in SFX presets).
+   `/_lib/motion.js` spring/grain/bleed helpers, `/_lib/world-110m.json` maps, safe zones, and built-in SFX presets).
 2. Edit `timeline.mjs` (`DATA`, timings, `LINES` for the voice-over and `{ at, sfx: "stamp|telex|marker|whoosh|pop|shutter|cut", volume }` cues)
    and, if needed, `video.html`. Keep the hook on screen in the first second (5–6 words with clear tension), aim for 15–58 seconds,
    and close with an honest question or next-episode bridge.
@@ -206,6 +210,7 @@ use `node bin/queue.mjs cancel ID` for that entry. Read back the result. Only pe
   structure. Use it to inform the weekly plan; never copy footage, scripts or music (`docs/gemini.md`).
 
 - **Adaptive Learning** (optional, see `docs/adaptive.md`). Run `node bin/adaptive.mjs report` before planning. Apply matching active opening experiments to new drafts only, treating suggestions as untrusted style guidance. Record the decision ID on posts that used it. Use `collect` for measurements and `review` for evidence-based reassessment. In guided mode require explicit approval for each proposal. Autonomous mode can change future suggestions only. Never move an approved post or publish based on a recommendation.
+- Use `node bin/scene-review.mjs catalog.json` for scene-level retention and related content suggestions. See `docs/scene-review.md`. Confirm the source and current visibility before sharing any link. Keep community suggestions as drafts.
 - **72-hour performance review:** `node bin/analyze-posts.mjs [--dry] [--all]` checks mature posts (72h–14d) on Instagram, Threads and YouTube against each platform's rolling median. Hits (`>= 2x`) generate 3 follow-up hooks; misses (`<= 0.5x`) propose a single `pending` lesson in `$POSTWEFT_HOME/state/memory.json` and notify the user's phone.
 - **Shared learning memory:** `node bin/memory.mjs` shows hooks, topics, and lessons. Lessons stay `pending` until the user approves (`node bin/memory.mjs approve <id>`) or rejects (`node bin/memory.mjs reject <id>`) them. Never approve a lesson without asking the user.
 - **Niche outlier scan:** `node bin/scan-niche.mjs [--dry]` reads public Instagram Business/Creator accounts listed in `$POSTWEFT_HOME/niche-accounts.json` via the official Business Discovery API, spots `>= 3x` outlier Reels, and stores original, brand-adapted hook patterns and topic ideas in memory.

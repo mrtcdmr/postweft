@@ -1,0 +1,56 @@
+# script/<language>.json + the marks of film.json -> build/<language>/cues.json, which picture and sound both read
+import json
+from config import FILM, LANG, MARKS, ROOT, at
+
+PACE = 0.16  # seconds between two words of a line that nobody speaks
+
+
+def words(l):  # [[word, from, to], ...] or "word from to|word from to"; times within the take
+    w = l["words"]
+    rows = [r.rsplit(None, 2) for r in w.split("|")] if isinstance(w, str) else w
+    return [(r[0].strip(), float(r[1]), float(r[2])) for r in rows]
+
+
+def line(l):
+    t = at(l["at"])
+    if "take" not in l:  # on screen only
+        w, p = l["text"].split(), l.get("pace", PACE)
+        o = [dict(w=q, a=round(t + i * p, 3), b=round(t + (i + 1) * p, 3)) for i, q in enumerate(w)]
+        end = at(l["until"]) if "until" in l else o[-1]["b"]
+        return dict(id=l["id"], t=t, end=round(end, 4), words=o, **({"until": end} if "until" in l else {}))
+    w, rate, head = words(l), l.get("rate", 1.0), min(l.get("head", 0.06), words(l)[0][1])
+    f = lambda s: t + (s - w[0][1]) / rate
+    r = dict(id=l["id"], voice=str(l["voice"]), take=l["take"], t=round(t, 4), end=round(f(w[-1][2]), 4))
+    r.update(cut=[round(w[0][1] - head, 4), round(w[-1][2] + l.get("tail", 0.35), 4)], head=round(head, 4))
+    r["words"] = [dict(w=q[0], a=round(f(q[1]), 3), b=round(f(q[2]), 3)) for q in w]
+    if "until" in l:
+        r["until"] = at(l["until"])
+    # rate: spoken faster; lift: dB above the other lines; hard: ends without a tail, for a word that is cut off
+    return r | {k: l[k] for k in ("rate", "lift", "pan", "hard") if k in l}
+
+
+def main():
+    lines = [line(l) for l in json.loads((ROOT / "script" / f"{LANG}.json").read_text(encoding="utf-8"))]
+    lines.sort(key=lambda l: l["t"])
+    out = ROOT / "build" / LANG
+    out.mkdir(parents=True, exist_ok=True)
+    cues = dict(lang=LANG, marks=MARKS, lines=lines)
+    (out / "cues.json").write_text(json.dumps(cues, ensure_ascii=False, indent=1), encoding="utf-8")
+    last = {}
+    for l in lines:
+        who = f"voice {l['voice']}" if "voice" in l else "screen"
+        note = ""
+        if "voice" in l:
+            if l["t"] < last.get(l["voice"], -1):
+                note += "  << overlaps the line before it"
+            last[l["voice"]] = l["end"]
+            if not (ROOT / "narration" / LANG / l["take"]).exists():
+                note += f"  << narration/{LANG}/{l['take']} is missing"
+        if l["end"] > FILM["seconds"]:
+            note += "  << runs past the end of the film"
+        print(f"{l['t']:7.2f} → {l['end']:7.2f}  {who:8s} {l['id']:8s} {' '.join(w['w'] for w in l['words'])}{note}")
+    print("marks:", "  ".join(f"{k} {v:g}" for k, v in MARKS.items()))
+
+
+if __name__ == "__main__":
+    main()

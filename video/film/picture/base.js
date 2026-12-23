@@ -1,0 +1,150 @@
+// everything a scene needs in one object: const F = require("../base")
+const fs = require("fs"),
+  path = require("path");
+const { createCanvas, loadImage, Path2D } = require("@napi-rs/canvas");
+const frame = require("./lib/frame"),
+  M = require("./lib/m"),
+  T = require("./lib/tex"),
+  Y = require("./lib/type"),
+  K = require("./lib/say");
+const { film, LANG, W, H } = frame;
+const ROOT = path.join(__dirname, "..");
+const read = (f) => JSON.parse(fs.readFileSync(path.join(ROOT, "build", LANG, f), "utf8"));
+if (!fs.existsSync(path.join(ROOT, "build", LANG, "cues.json")))
+  throw new Error("no timing yet; go through make.py, for example: python3 make.py still 0");
+// an eased radius can pass below zero for a moment; draw nothing instead of stopping
+{
+  const P = Object.getPrototypeOf(createCanvas(1, 1).getContext("2d")),
+    { arc, ellipse } = P;
+  P.arc = function (x, y, r, ...q) {
+    return arc.call(this, x, y, Math.max(0, r), ...q);
+  };
+  P.ellipse = function (x, y, r, s, ...q) {
+    return ellipse.call(this, x, y, Math.max(0, r), Math.max(0, s), ...q);
+  };
+}
+const cues = read("cues.json"),
+  mk = cues.marks; // story marks in seconds: mk.turn
+// lines of the script by id: L.a = { t, end, until, voice, words: [{ w, a, b }] }
+const L = Object.fromEntries(cues.lines.map((l) => [l.id, l]));
+for (const l of cues.lines) for (const w of l.words) w.w = w.w.replace(/'/g, "’");
+// seconds, or a mark with an offset: at("turn+0.5")
+const at = (v) => {
+  const m = typeof v === "string" && /^\s*([A-Za-z_]\w*)\s*(?:([+-])\s*([\d.]+))?\s*$/.exec(v);
+  if (!m) return +v;
+  if (!(m[1] in mk)) throw new Error(`film.json has no mark "${m[1]}"`);
+  return mk[m[1]] + (m[2] ? +(m[2] + m[3]) : 0);
+};
+// how loud a narrator is at time t, 0…1 (voice as in film.json "voices"); 0 before the sound is built
+let loud = {};
+try {
+  loud = read("env.json");
+} catch {}
+const env = (voice, t) => {
+  const a = loud["v" + voice];
+  if (!a) return 0;
+  const i = t * loud.rate,
+    k = Math.floor(i);
+  return k < 0 || k + 1 >= a.length ? 0 : M.lerp(a[k], a[k + 1], i - k);
+};
+// pictures from assets/, by file name: F.img["ekran.png"] (loaded before the first frame)
+const img = {};
+async function load() {
+  const dir = path.join(ROOT, "assets");
+  for (const f of fs.existsSync(dir) ? fs.readdirSync(dir) : [])
+    if (/\.(png|jpe?g|webp|svg)$/i.test(f) && !img[f]) {
+      img[f] = await loadImage(path.join(dir, f));
+      if (/svg$/i.test(f)) {
+        const k = 2400 / Math.max(img[f].width, img[f].height); // sharp at any size on screen
+        [img[f].width, img[f].height] = [img[f].width * k, img[f].height * k];
+      }
+    }
+}
+// a vector logo from assets/: its paths, to colour, fill in part or move one by one
+const svgs = {};
+function svg(f) {
+  if (svgs[f]) return svgs[f];
+  const s = fs.readFileSync(path.join(ROOT, "assets", f), "utf8"),
+    num = (k) => parseFloat((new RegExp(`<svg[^>]*\\s${k}="([^"]+)"`).exec(s) || [])[1]);
+  const box = (/viewBox="([^"]+)"/.exec(s)?.[1].split(/[\s,]+/) || [0, 0, num("width"), num("height")]).map(Number);
+  const paths = [...s.matchAll(/<path\b[^>]*>/g)].map(([tag]) => {
+    const get = (k) => new RegExp(`\\s${k}="([^"]+)"`).exec(tag)?.[1];
+    return { d: get("d"), p: new Path2D(get("d")), fill: get("fill"), rule: get("fill-rule") || "nonzero" };
+  });
+  return (svgs[f] = { box, paths });
+}
+// draws that logo with its middle at (cx, cy) and the given height; o.col overrides its own colours
+function logo(x, f, cx, cy, h, o = {}) {
+  const { box, paths } = svg(f),
+    k = h / box[3];
+  x.save();
+  x.globalAlpha *= o.a ?? 1;
+  x.translate(cx - (box[2] / 2) * k, cy - h / 2);
+  x.scale(k, k);
+  x.translate(-box[0], -box[1]);
+  for (const q of paths) {
+    x.fillStyle = o.col || (q.fill && q.fill !== "none" ? q.fill : film.colors.ink);
+    x.fill(q.p, q.rule);
+  }
+  x.restore();
+}
+// layer("name") → [canvas, context]: an empty sheet of the picture's size, reused from frame to frame
+const pool = {};
+function layer(name) {
+  const c = (pool[name] ||= createCanvas(W, H)),
+    x = c.getContext("2d");
+  reset(x);
+  x.clearRect(0, 0, W, H);
+  return [c, x];
+}
+function reset(x) {
+  x.setTransform(1, 0, 0, 1, 0, 0);
+  x.globalAlpha = 1;
+  x.globalCompositeOperation = "source-over";
+  x.filter = "none";
+  x.lineCap = "butt";
+  x.lineJoin = "miter";
+  x.setLineDash([]);
+}
+// lays a layer over the picture; op is a canvas blend mode
+function blit(x, c, a = 1, op) {
+  x.save();
+  x.setTransform(1, 0, 0, 1, 0, 0);
+  x.globalAlpha = a;
+  if (op) x.globalCompositeOperation = op;
+  x.drawImage(c, 0, 0);
+  x.restore();
+}
+// keeps only the part of a layer that a mask shows (T.bleed, T.mask or any canvas)
+function masked(x, mask) {
+  x.save();
+  x.setTransform(1, 0, 0, 1, 0, 0);
+  x.globalCompositeOperation = "destination-in";
+  x.imageSmoothingQuality = "high";
+  x.drawImage(mask, 0, 0, W, H);
+  x.restore();
+}
+module.exports = {
+  ...frame,
+  ...M,
+  C: film.colors,
+  M,
+  T,
+  Y,
+  K,
+  L,
+  mk,
+  at,
+  env,
+  img,
+  load,
+  svg,
+  logo,
+  layer,
+  blit,
+  masked,
+  reset,
+  createCanvas,
+  Path2D,
+  ROOT,
+};

@@ -1,0 +1,16 @@
+{
+  "name": "urun",
+  "title": { "tr": "Ürün: tek cümlelik vaat", "en": "Product: the promise in one sentence" },
+  "seconds": 6,
+  "fps": 60,
+  "languages": ["tr", "en"],
+  "shapes": { "wide": [1920, 1080], "tall": [1080, 1920] },
+  "colors": { "paper": "#DCDCDA", "ink": "#242426", "accent": "#77777B" },
+  "fonts": { "head": "archivo", "text": "archivo" },
+  "marks": { "open": 0.5, "turn": 2.5, "close": "turn+2" },
+  "sync": ["turn", "close"],
+  "silences": [],
+  "voices": {},
+  "loudness": -14.5,
+  "max_mb": 95
+}

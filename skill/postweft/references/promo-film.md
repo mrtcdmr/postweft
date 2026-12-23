@@ -1,0 +1,64 @@
+# Promo Film Studio Guide (`video/film/`)
+
+Use this workflow when the user asks for a flagship product launch film, trailer, teaser, or bespoke brand video (not just a quick Reel/carousel from `video/templates/`).
+
+The goal is **not** a slideshow that *lists* features, but a short film where the viewer *experiences* the product's promise. Order of work: **idea → words → sound → picture**. Good drawing cannot rescue a weak idea.
+
+## 1. Setup & Workspace
+
+Never build the film inside the product's own source repository. Copy `video/film/` into a working folder (e.g. `work/<product>-film/`):
+
+```bash
+cp -r video/film work/<product>-film
+cd work/<product>-film
+python3 make.py setup      # installs Node/Python packages and Google Fonts from film.json
+python3 make.py still 1    # renders a test frame
+```
+
+Requires Node 20+, Python 3.11+, FFmpeg (`libx264`), and visual inspection of generated frames.
+
+## 2. Research & `notes.md` (Claim → Source)
+
+Read the product's docs, UI, repo, and name/logo story. Keep `notes.md` in the film folder with:
+1. **One-sentence promise:** `[Who]`, `[at what moment]`, now `[what no longer happens / what becomes possible]`.
+2. **Claim → Source table:** Every claim in the film and captions must map to a verified source. Cut any line without a source, no matter how good it sounds.
+3. **Ask missing blockers once:** Ask only what you cannot deduce and what changes the output (destination URL, anything off-limits, paid voice-over cost confirmation). Decide the rest yourself and state your choices.
+
+## 3. Idea & Script (Make the Promise Happen to the Film)
+
+The strongest film lets the product's problem happen **to the film itself**, then resolves it the way the product does:
+- **Write 10 ideas, throw away the first 3** (the first ideas are the ones everyone thinks of).
+- Filter with five tests:
+  1. When stated in one sentence, does someone ask *"wait, how?"*?
+  2. If you swap in a competitor's name, does the film still work? If yes, reject it.
+  3. Is there **one unforgettable turning-point moment** someone would describe to a friend?
+  4. Does it still work with **sound off**?
+  5. Is every beat 100% truthful to what the product actually does?
+- Avoid: *"Tired of X? Meet Y!"*, opening with a logo, bulleted feature lists, *"game-changer"*, *"not just a tool, a companion"*, or cramming two ideas into one film.
+- Structure (15s / 30s / 60s): **Hook** (something unexpected in the first 2s, no product name) → **World** (viewer feels the problem) → **Turn** (the promise happens inside the film, preceded by a beat of silence/pause) → **Proof** (at most 3 concrete beats, shown not listed) → **Name** (brand, 1 sentence, where to find it, held ≥ 3s).
+- Name key moments in `film.json` under `marks` (`"turn": 8.7`) so picture, sound, and sync checks all reference the same timeline.
+- If there is no paid/high-quality voice-over, make a **silent kinetic-text film** — never use robotic TTS for a flagship film.
+
+## 4. Visual World (Unique to the Product)
+
+Derive the film's material, light, palette (3–5 colors, saving one accent color exclusively for the turning point), and Google Fonts pairing from the product itself.
+- **Avoid generic AI looks:** purple-blue gradients, floating neon dots/grids, glassmorphism cards, or copying another film's exact palette/motif. Every film should look only like its own product.
+- **Pure function of time:** Every scene `(x, t, u)` must depend *only* on `t` (use `F.rng(seed)` / `F.fbm1/2`, never `Math.random()` or mutable state across frames), because `make.py picture` renders 5-second chunks in parallel.
+- **Single stills first:** Render key moments side-by-side (`python3 make.py still 0.5 3 8.7 13 --shape tall`), inspect visually, critique ruthlessly, and iterate at least twice *before* rendering all chunks.
+- **Vertical is redesigned, not cropped:** Use `F.pick(wide, tall)` and `F.tx(...)` so vertical (`9:16`) re-lays out scenes cleanly inside the safe zone (10%–80% vertical, 12% right margin clear of Reels/Shorts/TikTok UI).
+
+## 5. Procedural Sound (`sound/music.py`, `sound/sfx.py`, `sound/mix.py`)
+
+- Build music from the product's world using `sound/instruments.py` (`pizz`, `marimba`, `bell`, `ens`, `whoosh`, `click`, `tick`, `paper`, `metal`, etc.) on a tempo grid aligned to `marks`.
+- Use real silence (`film.json` → `silences`) before the turning point for contrast.
+- Sync every visual hit in `sound/sfx.py` to the exact same `marks` or word timestamps, varying seed/pitch slightly on repeated hits.
+- `make.py sound` auto-ducks music under speech, masters to `-14.5` LUFS, and writes `out/<name>-<lang>-sound.png` (levels + spectrogram + red mark lines) so you can inspect pacing and balance visually even without speakers.
+
+## 6. Checks & Delivery (`python3 make.py check`)
+
+Run `python3 make.py check` (or `make.py build`) to verify:
+- `frames` (exact frame count), `odd frames` (single-frame glitches), `black` / `frozen` stretches, `hard cuts`
+- `loudness` (~`-14.5` LUFS, peak `< -0.5` dBTP), `silence` floor, `sync` (< 50 ms audio/visual offset on `sync` marks)
+- `text` (`checks/text.js` — flags any text too small on a 390px phone screen, clipped by an edge, or hidden under Reels/Shorts/TikTok buttons!)
+- `out/<name>-<lang>-<shape>-sheet.png` (1 frame per second overview) — inspect visually to confirm the story reads at a glance and does not resemble any other film.
+- Always tell the user honestly what was verified and what was not (e.g., audio verified by measurement/spectrogram, ask them to listen once with headphones).

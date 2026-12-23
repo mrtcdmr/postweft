@@ -1,0 +1,97 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, writeFileSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { execFileSync } from "node:child_process";
+import { resolveCaptionStyle, buildCaptionCss } from "../lib/video.mjs";
+import { parseLoudness, analyzeFrames } from "../video/check.mjs";
+import "../video/lib/motion.js";
+
+const M = globalThis.PostWeftMotion;
+
+test("video/lib/motion.js provides deterministic easing, springs, noise, colors, and layout helpers", () => {
+  assert.equal(M.tw(0.5, 0, 1, M.E.lin), 0.5);
+  assert.ok(M.E.outB(0.7) > 1, "outB overshoots smoothly before settling at 1");
+  assert.equal(M.spring(0, 1), 0);
+  assert.ok(Math.abs(M.spring(5, 0) - 1) < 0.01);
+  assert.equal(M.win(0.5, 0, 1, 0.2, 0.2), 1);
+  assert.equal(M.win(-0.1, 0, 1, 0.2, 0.2), 0);
+  assert.equal(M.fbm1(1.25, 7), M.fbm1(1.25, 7));
+  assert.deepEqual(M.hex("#063849"), [6, 56, 73]);
+  assert.equal(M.tx("tr-TR", { tr: "Merhaba", en: "Hello" }), "Merhaba");
+  assert.equal(M.tx("en", "Türkçe", "English"), "English");
+  assert.equal(M.pick(1920, 1080, "wide", "tall"), "wide");
+  assert.equal(M.pick(1080, 1920, "wide", "tall"), "tall");
+  assert.equal(M.pick(1080, 1080, "wide", "tall", "square"), "square");
+
+  const curve = M.smooth([[0, 0], [50, 100], [100, 0]], 4);
+  assert.equal(curve.length, 9);
+  const p = M.poly([[0, 0], [30, 40], [30, 140]]);
+  assert.equal(Math.round(p.T), 150);
+  const mid = p.at(50);
+  assert.equal(Math.round(mid[0]), 30);
+  assert.equal(Math.round(mid[1]), 40);
+});
+
+test("kinetic caption style resolves cleanly and emits animation-ready CSS", () => {
+  assert.equal(resolveCaptionStyle({ CAPTION_STYLE: "kinetic" }), "kinetic");
+  const css = buildCaptionCss(1620, "kinetic", { width: 1080 });
+  assert.match(css, /top:1620px/);
+  assert.match(css, /#sa-cap \.k\{display:inline-block/);
+  assert.match(css, /#sa-cap \.k\.on,#sa-cap \.k\.hl/);
+});
+
+test("captions.mjs generates word-by-word script-timed captions without voiceover", () => {
+  const dir = mkdtempSync(join(tmpdir(), "postweft-silent-cap-"));
+  try {
+    writeFileSync(join(dir, "timeline.mjs"), `
+      export const LANG = "tr";
+      export const DURATION = 6;
+      export const CAPTION_HOOK = true;
+      export const CAPTION_STYLE = "kinetic";
+      export const CAPTION_SOURCE = "script";
+      export const LINES = [
+        { at: 0.4, until: 2.2, text: "Tek kodla sosyal medya.", hl: ["kodla"] },
+        { at: 2.5, until: 4.5, text: "Seslendirme olmadan da akıcı." },
+      ];
+    `);
+    execFileSync(process.execPath, [join(process.cwd(), "video/captions.mjs"), dir], { stdio: "pipe" });
+    const data = JSON.parse(readFileSync(join(dir, "captions.json"), "utf8"));
+    assert.equal(data.style, "kinetic");
+    assert.equal(data.words.length, 8);
+    assert.equal(data.words[0].w, "Tek");
+    assert.equal(data.words[1].hl, true);
+    assert.ok(data.words[3].b <= 2.21);
+    assert.ok(data.words[4].a >= 2.5);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("video/check.mjs parses loudness and detects single-frame glitches and freezes", () => {
+  const loud = parseLoudness("  Summary:\n    Integrated loudness:\n      I:         -14.2 LUFS\n    True peak:\n      Peak:       -1.1 dBFS\n");
+  assert.equal(loud.lufs, -14.2);
+  assert.equal(loud.truePeakDbtp, -1.1);
+
+  const w = 20, h = 20, frameSize = w * h * 3, count = 25;
+  const raw = Buffer.alloc(frameSize * count, 120);
+  // Inject a bright single-frame flash glitch at frame 5
+  raw.fill(240, 5 * frameSize, 6 * frameSize);
+  const report = analyzeFrames(raw, w, h, 30);
+  assert.equal(report.frameCount, count);
+  assert.equal(report.glitches.length, 1);
+  assert.equal(report.glitches[0].frame, 5);
+  assert.ok(report.frozenFrom.length >= 1, "detects static stretch after glitch");
+});
+
+test("video/film starter engine is complete and brand-neutral", () => {
+  const filmJson = JSON.parse(readFileSync(join(process.cwd(), "video/film/film.json"), "utf8"));
+  assert.equal(typeof filmJson.fps, "number");
+  assert.ok(Array.isArray(filmJson.languages) && filmJson.languages.length > 0);
+  assert.ok(filmJson.shapes && Object.keys(filmJson.shapes).length > 0);
+  const makePy = readFileSync(join(process.cwd(), "video/film/make.py"), "utf8");
+  assert.match(makePy, /python3 make\.py setup/);
+  const textCheck = readFileSync(join(process.cwd(), "video/film/checks/text.js"), "utf8");
+  assert.match(textCheck, /may lie under the buttons/);
+});

@@ -47,3 +47,12 @@ Short-form viewers scan a frame in under two seconds; they do not pause to read 
   node bin/verify-copy.mjs --ad-safe --timeline work/<dir>
   ```
   If sensitive words trigger ad-suitability warnings, switch narration to neutral documentary phrasing and apply editorial masking on screen cards.
+
+## 6. Cinema-Grade Multi-World Motion Craft (`/_lib/motion.js`)
+
+For flagship brand films or silent kinetic-caption videos, go beyond stacked UI cards:
+
+- **Build a visual metaphor, not a feature list:** Give each act a distinct physical world (e.g., Night/Myth → Warm Fibrous Paper → Architectural Blueprint) connected by a living motif (a drawn line, shuttle, compass, or character) and unite all worlds in a split-screen finale.
+- **Integrate typography directly into each world (no floating dark box):** Pair real embedded `.ttf`/`.woff2` fonts in `assets/fonts/` — an editorial serif (e.g. Cormorant Garamond) for atmospheric openings, a bold grotesque (e.g. Bricolage Grotesque) for kinetic paper scenes, and a clean mono (e.g. IBM Plex Mono) with a blinking cursor for technical/audit scenes. Place words directly onto the canvas via `PostWeftMotion.drawKineticLine` or `drawTypeCursor` instead of putting a dark rectangle at the bottom.
+- **Use physical motion & organic transitions:** Load `<script src="/_lib/motion.js"></script>` for damped springs (`spring`), overshoot easing (`E.outB`), procedural film grain (`applyGrain`), paper fiber (`paperCanvas`), ink-bleed wipes (`bleedMask`), smooth splines (`smooth` + `poly`), and multi-language/aspect helpers (`tx`, `pick`).
+- **Inspect before full render & QA after:** Run `node video/capture.mjs work/<dir> sheet` to review 12 keyframes on one contact sheet before rendering all frames at 60 fps, then verify the final MP4 with `node video/check.mjs work/<dir>.mp4` (BT.709 color tags, LUFS/peak, zero single-frame glitches or freezes).

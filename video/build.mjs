@@ -61,12 +61,16 @@ export async function build(argv, env = process.env, spawn = spawnSync) {
   run(process.execPath, [join(here, "voice.mjs"), dir], mediaEnv);
 
   const voice = join(dir, "voice");
-  if (statSync(voice, { throwIfNoEntry: false })?.isDirectory()) {
+  const hasSilentScriptLines = (config.LINES || []).some((l, i) => !(i === 0 && !config.CAPTION_HOOK) && l.text && !l.file && !l.sfx && Number.isFinite(l.until) && l.until > l.at);
+  const shouldRunCaptions = !isFile(join(dir, "no-captions")) && (
+    config.CAPTION_SOURCE === "script"
+    || hasSilentScriptLines
+    || (statSync(voice, { throwIfNoEntry: false })?.isDirectory()
+      && (hasTimings(voice) || spawn(env.PYTHON || "python3", ["-c", "import faster_whisper"], { env, stdio: "ignore" }).status === 0))
+  );
+  if (shouldRunCaptions) {
     try {
-      if (hasTimings(voice) || spawn(env.PYTHON || "python3", ["-c", "import faster_whisper"],
-        { env, stdio: "ignore" }).status === 0) {
-        run(process.execPath, [join(here, "captions.mjs"), dir, env.CAPTION_LANG || ""]);
-      }
+      run(process.execPath, [join(here, "captions.mjs"), dir, env.CAPTION_LANG || ""]);
     } catch {
       console.warn("captions failed, continuing without");
     }
@@ -93,8 +97,12 @@ export async function build(argv, env = process.env, spawn = spawnSync) {
   if (background) run(process.execPath, [join(here, "composite.mjs"), dir, ff]);
   else run(ff, [
     "-hide_banner", "-loglevel", "error", "-y", "-framerate", String(fps), "-i", frame("%04d.jpg"),
-    "-i", join(dir, "audio.wav"), "-c:v", "libx264", "-preset", "slow", "-crf", "18",
-    "-pix_fmt", "yuv420p", "-profile:v", "high", "-c:a", "aac", "-b:a", "192k",
+    "-i", join(dir, "audio.wav"),
+    "-vf", "scale=in_range=full:out_range=tv:out_color_matrix=bt709:flags=accurate_rnd,format=yuv420p",
+    "-c:v", "libx264", "-preset", "slow", "-crf", "18",
+    "-pix_fmt", "yuv420p", "-profile:v", "high",
+    "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv",
+    "-c:a", "aac", "-b:a", "192k",
     "-movflags", "+faststart", "-shortest", output,
   ]);
   // Duration and size are informational. A missing probe must not fail the build.

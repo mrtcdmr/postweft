@@ -1,0 +1,72 @@
+# checks the finished file: size, loudness, planned silences, picture and sound on the marks named in "sync"
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "sound"))
+from dsp import *
+
+f, FPS = sys.argv[1], FILM["fps"]
+run = lambda *c: subprocess.run(c, capture_output=True, check=True).stdout
+p = json.loads(run("ffprobe", "-v", "error", "-show_streams", "-show_format", "-of", "json", f))
+v = next(s for s in p["streams"] if s["codec_type"] == "video")
+size = int(p["format"]["size"]) / 1e6
+print(
+    f"file         {size:.1f} MB, {float(p['format']['duration']):.2f} s, {v['width']}x{v['height']}, {v['avg_frame_rate']} fps"
+    + ("  << larger than max_mb" if size > FILM.get("max_mb", 1e9) else "")
+)
+a = np.frombuffer(
+    run("ffmpeg", "-v", "error", "-i", f, "-vn", "-f", "f32le", "-ac", "2", "-ar", str(SR), "-"), np.float32
+)
+a = a.reshape(-1, 2).T.astype(float)
+peak = 20 * np.log10(max(np.abs(signal.resample_poly(c, 4, 1)).max() for c in a))
+print(f"loudness     {lufs(a):.1f} LUFS, true peak {peak:.1f} dBTP" + ("  << above -0.5" if peak > -0.5 else ""))
+for x, y in FILM.get("silences", []):
+    x, y = at(x), at(y)
+    q = a[:, int((x + 0.05) * SR) : int((y - 0.05) * SR)]
+    r = 20 * np.log10(np.sqrt((q**2).mean()) + 1e-10)
+    print(f"silence      {x:.2f}–{y:.2f} s: " + ("true silence" if r < -90 else f"<< not silent, {r:.0f} dBFS"))
+w, h = (320, 180) if v["width"] > v["height"] else (180, 320)
+
+
+def onset(t, r=0.12):  # the strongest rise of sound near t
+    seg = np.abs(a[:, max(0, int((t - r) * SR) - 480) : int((t + r) * SR)]).max(0)
+    e = np.array([seg[k : k + 96].max() for k in range(0, len(seg) - 96, 48)])
+    q = np.array([e[k + 3] / (e[max(0, k - 9) : k + 1].max() + 0.004) for k in range(10, len(e) - 3)])
+    return t - r - 0.01 + (q.argmax() + 12) * 48 / SR, q.max()
+
+
+def jump(t, r=0.12):  # the strongest change of picture near t
+    n = max(0, round((t - r) * FPS))
+    c = [
+        "ffmpeg",
+        "-v",
+        "error",
+        "-ss",
+        f"{max(0, n / FPS - 0.004):.4f}",
+        "-i",
+        f,
+        "-an",
+        "-frames:v",
+        str(int(2 * r * FPS) + 1),
+    ]
+    A = np.frombuffer(
+        run(*c, "-vf", f"scale={w}:{h}:flags=area", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"), np.uint8
+    )
+    d = np.abs(np.diff(A.reshape(-1, h, w, 3).astype(float), axis=0)).mean((1, 2, 3))
+    return (n + 1 + int(d.argmax())) / FPS, d.max() / (np.median(d) + 0.05)
+
+
+for name in FILM.get("sync", []):
+    t = at(name)
+    (s, sk), (q, qk) = onset(t), jump(t)
+    weak = [n for n, k in (("sound", sk), ("picture", qk)) if k < 1.6]
+    note = (
+        f"  << no clear hit in the {' and '.join(weak)}"
+        if weak
+        else "  << more than 50 ms apart"
+        if abs(s - q) > 0.05
+        else ""
+    )
+    print(f"sync         {name} at {t:.3f}: sound {1000 * (s - t):+.0f} ms, picture {1000 * (q - t):+.0f} ms{note}")

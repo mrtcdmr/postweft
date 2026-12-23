@@ -1,0 +1,4 @@
+[
+  { "id": "a", "at": "open", "until": "turn", "text": "Bu bir deneme karesi." },
+  { "id": "b", "at": "turn+0.2", "until": 5.6, "text": "Yerine kendi sahnelerini yaz." }
+]
