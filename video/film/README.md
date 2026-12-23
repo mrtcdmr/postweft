@@ -4,13 +4,14 @@ Her karesi ve her sesi kodla üretilen bir film. Gerekenler: Node 20+, Python 3.
 
 ```
 python3 make.py setup                     # bir kez: paketler ve yazı tipleri
-python3 make.py still 1 2.5 4             # birkaç kare yan yana
+python3 make.py still 1 2.5 4             # birkaç kare yan yana (4..8: yarım saniyede bir)
+python3 make.py draft                     # bütün film küçük ve seyrek: temposu, tam üretimden önce
 python3 make.py build                     # ses, görüntü, birleştirme, denetim, kapak
 python3 make.py build --lang all --shape all
 python3 make.py music                     # müzik tek başına (sound'dan sonra), out/music/ içine
 ```
 
-Bitenler `out/` içine, ara dosyalar `build/` içine yazılır.
+Bitenler `out/` içine, ara dosyalar `build/` içine yazılır. Baştaki deneme karesi tempo ölçümünde `<<` alır; o bir film değil, yerine kendi sahnelerin gelecek.
 
 | Dosya | İçinde ne var |
 |---|---|

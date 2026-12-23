@@ -135,6 +135,24 @@ function masked(x, mask) {
   x.drawImage(mask, 0, 0, W, H);
   x.restore();
 }
+// one world, many shots: [{ at: 0, x: 960, y: 540, z: 2, r: 0, to: { z: 2.4 } }, …]. (x, y) is the spot of the world in
+// the middle of the picture, z its size, r its tilt; `at` is seconds or a mark. A shot drifts to `to` until the next cuts in.
+function shot(t, list, end = film.seconds) {
+  let n = list.length - 1;
+  while (n > 0 && t < at(list[n].at)) n--;
+  const s = { x: W / 2, y: H / 2, z: 1, r: 0, ...list[n] },
+    e = { ...s, ...s.to },
+    u = M.inv(at(s.at), n + 1 < list.length ? at(list[n + 1].at) : at(end), t),
+    v = s.ease ? s.ease(u) : u;
+  return { n, u, x: M.lerp(s.x, e.x, v), y: M.lerp(s.y, e.y, v), z: s.z * (e.z / s.z) ** v, r: M.lerp(s.r, e.r, v) };
+}
+// looks at the world through that shot; draw the world after it
+function view(x, c) {
+  x.translate(W / 2, H / 2);
+  x.rotate(c.r);
+  x.scale(c.z, c.z);
+  x.translate(-c.x, -c.y);
+}
 module.exports = {
   ...frame,
   ...M,
@@ -152,6 +170,8 @@ module.exports = {
   svg,
   logo,
   badges,
+  shot,
+  view,
   layer,
   blit,
   masked,

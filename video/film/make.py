@@ -3,11 +3,13 @@
 
   python3 make.py setup                 install the packages and the fonts named in film.json
   python3 make.py still 3.2             one full-size frame; several times give one sheet of small frames
+  python3 make.py still 4..8            the same sheet, with every half second from 4 to 8
+  python3 make.py draft                 the whole film small and at ten frames a second: its pace, before the full render
   python3 make.py sound                 narration, score, effects, mix, and a picture of the sound
   python3 make.py music [loop …]        the music alone, as WAV and MP3: the score, a loop, a signature (after sound)
   python3 make.py picture [3 4 …]       all 5-second chunks, or only the ones whose picture changed
   python3 make.py master                join chunks and sound into out/<name>-<language>-<shape>.mp4
-  python3 make.py check                 odd frames, loudness, sync, small text, and a sheet with one frame per second
+  python3 make.py check                 odd frames, loudness, sync, small text, pace, and a sheet with one frame per second
   python3 make.py cover                 the cover image (PNG and JPG)
   python3 make.py build                 sound, picture, master, check and cover in one go
   python3 make.py pack                  the source of the film as a ZIP, without packages and finished files
@@ -58,6 +60,14 @@ def run(*c, env=None, cwd=ROOT, quiet=False):
     return r.stdout or ""
 
 
+def spread(times):  # "4..8" stands for every half second from 4 to 8
+    o = []
+    for v in times:
+        a, dots, b = v.partition("..")
+        o += [f"{float(a) + i / 2:g}" for i in range(int((float(b) - float(a)) * 2) + 1)] if dots else [v]
+    return o
+
+
 class Version:
     def __init__(s, lang, shape):
         s.lang, s.shape, s.name = lang, shape, f"{lang}-{shape}"
@@ -89,24 +99,38 @@ class Version:
         s.py(ROOT / "checks/sound.py", o := OUT / f"{FILM['name']}-{s.lang}-sound.png")
         print("look at", o)
 
-    def picture(s, only=()):
+    def picture(s, only=(), draft=False):
         s.timing()
-        s.chunks.mkdir(parents=True, exist_ok=True)
+        box, env = (s.chunks.with_name("draft"), {**s.env, "FILM_DRAFT": "1"}) if draft else (s.chunks, s.env)
+        box.mkdir(parents=True, exist_ok=True)
         total, size = round(SEC * FPS), CHUNK * FPS
         count = -(-total // size)
         if not only:
-            for f in s.chunks.glob("*.mp4"):  # a shorter film must not keep old chunks
+            for f in box.glob("*.mp4"):  # a shorter film must not keep old chunks
                 f.unlink()
 
         def one(n):
-            f = s.chunks / f"{n:03d}.mp4"
+            f = box / f"{n:03d}.mp4"
             t = f.with_suffix(".tmp.mp4")
-            r = run("node", PIC / "render.js", n * size, min(total, (n + 1) * size), t, env=s.env, quiet=True)
+            r = run("node", PIC / "render.js", n * size, min(total, (n + 1) * size), t, env=env, quiet=True)
             t.replace(f)
             print(r, end="", flush=True)
 
         with ThreadPoolExecutor(int(os.environ.get("FILM_JOBS") or min(8, os.cpu_count() or 4))) as p:
             list(p.map(one, [int(n) for n in only] or range(count)))
+
+    def draft(s):  # is it full, does it move? Known in seconds, and before the sound is ready
+        s.picture(draft=True)
+        box, o = s.chunks.with_name("draft"), s.file.with_name(s.file.stem + "-draft.mp4")
+        parts, mix = sorted(box.glob("[0-9][0-9][0-9].mp4")), ROOT / "build" / s.lang / "mix.wav"
+        (box / "list.txt").write_text("".join(f"file '{f.name}'\n" for f in parts))
+        OUT.mkdir(exist_ok=True)
+        sound = ["-i", mix, "-c:a", "aac"] if mix.exists() else []
+        src = ["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", box / "list.txt"]
+        run(*src, *sound, "-c:v", "copy", "-t", SEC, o)
+        s.py(ROOT / "checks/sheet.py", o, sheet := o.with_suffix(".png"), max(0.5, SEC / 60))
+        s.py(ROOT / "checks/pace.py", o)
+        print("look at", sheet)
 
     def master(s):
         parts, mix = sorted(s.chunks.glob("[0-9][0-9][0-9].mp4")), ROOT / "build" / s.lang / "mix.wav"
@@ -143,6 +167,7 @@ class Version:
             sheet = s.file.with_name(s.file.stem + "-sheet.png")
             py = lambda f, *a: s.py(ROOT / "checks" / f, *a, quiet=True)
             jobs = [(py, "frames.py"), (py, "master.py", s.file), (py, "sheet.py", s.file, sheet)]
+            jobs.append((py, "pace.py", s.file))
             jobs.append((lambda f: run("node", ROOT / "checks" / f, env=s.env, quiet=True), "text.js"))
             print(s.name + "\n" + "".join(p.map(lambda j: j[0](*j[1:]), jobs)), end="")
             print("look at     ", sheet)
@@ -188,7 +213,7 @@ def pack():
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("step", choices="setup still sound music picture master check cover build pack".split())
+    p.add_argument("step", choices="setup still draft sound music picture master check cover build pack".split())
     p.add_argument("what", nargs="*", help="times for still, chunk numbers for picture, names for music")
     p.add_argument("--lang", default=FILM["languages"][0])
     p.add_argument("--shape", default=next(iter(FILM["shapes"])))
@@ -212,7 +237,9 @@ def main():
             if a.step == "music" and lang == langs[0] and i == 0:
                 v.py(ROOT / "sound/brand.py", *a.what)
             if a.step == "still":
-                v.still(a.what + ([f"--crop={a.crop}"] if a.crop else []), a.o)
+                v.still(spread(a.what) + ([f"--crop={a.crop}"] if a.crop else []), a.o)
+            if a.step == "draft":
+                v.draft()
             if a.step in ("picture", "build"):
                 v.picture(a.what)
             for k in ("master", "check", "cover"):

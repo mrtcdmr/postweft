@@ -50,6 +50,17 @@ Derive the film's material, light, palette (3–5 colors, saving one accent colo
 - **Pre-bake real physics:** Never hand-animate falling, stacking, or colliding objects. Pre-compute positions/angles once with a 2D physics library (e.g. `planck`) into a JSON file and read by frame `t`, logging contact timestamps for SFX.
 - **Store badges:** Use `F.badges(x, ["app-store.svg", "google-play.svg"], { y, h })` to render unmodified store badges side-by-side at matching height.
 
+## 4b. A Full Frame That Moves
+
+This page is a summary. If the `tanitim-videosu` skill is installed next to this one, read all of its references and look at its example sheets before you start.
+
+- **Shot list before drawing.** One line per shot: seconds, how close, camera move, what happens to the hero, words, sound. A new picture at least every 3 seconds. Change the distance from shot to shot, and let the hero fill more than half of the frame in a third of them.
+- **One world, many cameras.** Draw the world once and read the camera from the list: `F.view(x, F.shot(t, SHOTS))`. A new shot is then one line.
+- **Features happen to the hero.** Keep one hero from the first second to the last. A sentence that lists what the product does is a sign that the picture is not doing its job.
+- **Safe zones are for text only.** The picture goes all the way to every edge. The "one focus, generous whitespace" and `.safe-cap` rules in visual-storytelling.md are for daily clips and do not apply here.
+- **Look rounds.** Put stills of all shots side by side, write down the five weakest things, fix them, look again. At least three rounds before the full render. Passing the technical checks does not mean the film is good.
+- **Draft.** `python3 make.py draft` renders the whole film small, in seconds, and measures its pace. Fix every `<<` there with more and closer shots, never with shaking or random motion. `make.py check` measures the finished film the same way.
+
 ## 5. Procedural Sound & Brand Music (`sound/music.py`, `sound/sfx.py`, `sound/brand.py`)
 
 - Build music from the product's world using `sound/instruments.py` (`pizz`, `marimba`, `bell`, `ens`, `whoosh`, `click`, `tick`, `paper`, `metal`, etc.) on a tempo grid aligned to `marks`.

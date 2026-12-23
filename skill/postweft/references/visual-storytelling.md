@@ -1,5 +1,7 @@
 # Visual Storytelling Guide for Video Templates
 
+> Sections 3 and 4 are for daily clips. For a promo film, follow promo-film.md, section 4b.
+
 Use this pattern when turning a topic into a documentary-style vertical video (`video/templates/explainer` is the built-in starter).
 
 ## 1. Hook & Pacing Structure

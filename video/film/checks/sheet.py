@@ -9,8 +9,8 @@ q = ["ffprobe", "-v", "error", "-select_streams", "v", "-show_entries", "stream=
 W, H = map(int, subprocess.run(q, capture_output=True, text=True, check=True).stdout.strip().split(",")[:2])
 w, cols = (270, 6) if W > H else (150, 10)
 h = w * H // W
-pick = f"select='isnan(prev_selected_t)+gte(t-prev_selected_t,{step}-0.004)',scale={w}:{h},setpts=N/25/TB"
-c = ["ffmpeg", "-v", "error", "-i", f, "-vf", pick, "-r", "25", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]
+pick = f"select='isnan(prev_selected_t)+gte(t-prev_selected_t,{step}-0.004)',scale={w}:{h},setpts=N/25/TB,fps=25"
+c = ["ffmpeg", "-v", "error", "-i", f, "-vf", pick, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]
 r = subprocess.run(c, capture_output=True, check=True).stdout
 a = np.frombuffer(r, np.uint8).reshape(-1, h, w, 3)
 o = Image.new("RGB", (min(cols, len(a)) * w, -(-len(a) // cols) * h))
