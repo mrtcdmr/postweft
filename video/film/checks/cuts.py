@@ -35,7 +35,7 @@ for w in (240, 210, 180, 160, 140, 120, 100, 80):  # as large as fits into one s
     h, cols = w * H // W, 1800 // (2 * w + 14)
     if -(-len(cuts) // cols) * (h + 10) <= 1800:
         break
-pick = "select='" + "+".join(f"eq(n,{i - 1})+eq(n,{i})" for i in cuts) + "',setpts=N/FRAME_RATE/TB,"
+pick = "select='" + "+".join(f"eq(n,{i - 1})+eq(n,{i})" for i in cuts) + "',setpts=N/25/TB,fps=25,"  # an even rate, or ffmpeg drops some of them
 im = read(w, h, pick, "rgb24", (3,))
 order = sorted({n for i in cuts for n in (i - 1, i)})  # two cuts in a row share a picture
 cols = min(cols, len(cuts))

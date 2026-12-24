@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { resolveCaptionStyle, buildCaptionCss } from "../lib/video.mjs";
 import { parseLoudness, analyzeFrames } from "../video/check.mjs";
 import "../video/lib/motion.js";
@@ -98,4 +98,25 @@ test("video/film starter engine is complete and brand-neutral", () => {
   assert.match(brandPy, /from export import/);
   const markSvg = readFileSync(join(process.cwd(), "docs/brand/postweft-mark.svg"), "utf8");
   assert.match(markSvg, /<svg/);
+});
+
+test("video/film cut check shows both sides of every cut at 60 fps", (t) => {
+  const python = process.env.PYTHON || "python3";
+  const ready = spawnSync(python, ["-c", "import numpy, PIL"], { stdio: "ignore" }).status === 0
+    && ["ffmpeg", "ffprobe"].every((c) => spawnSync(c, ["-version"], { stdio: "ignore" }).status === 0);
+  if (!ready) return t.skip("needs ffmpeg and ffprobe on PATH, and Python with numpy and pillow (set PYTHON)");
+  const dir = mkdtempSync(join(tmpdir(), "postweft-cuts-"));
+  try {
+    const film = join(dir, "film.mp4"), sheet = join(dir, "cuts.png");
+    // five flat grounds, far apart in brightness: four hard cuts
+    const grounds = ["black", "white", "0x303030", "0xd0d0d0", "0x101010"];
+    const inputs = grounds.flatMap((c) => ["-f", "lavfi", "-i", `color=c=${c}:s=180x320:r=60:d=0.7`]);
+    execFileSync("ffmpeg", ["-v", "error", ...inputs, "-filter_complex", `concat=n=${grounds.length}`, "-pix_fmt", "yuv420p", film]);
+    const run = spawnSync(python, ["-B", "video/film/checks/cuts.py", film, sheet], { encoding: "utf8" });
+    assert.equal(run.status, 0, run.stderr);
+    assert.match(run.stdout, /cuts\s+4:/);
+    assert.ok(readFileSync(sheet).length > 0);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
