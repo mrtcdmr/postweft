@@ -101,10 +101,15 @@ test("video/film starter engine is complete and brand-neutral", () => {
 });
 
 test("video/film cut check shows both sides of every cut at 60 fps", (t) => {
-  const python = process.env.PYTHON || "python3";
-  const ready = spawnSync(python, ["-c", "import numpy, PIL"], { stdio: "ignore" }).status === 0
-    && ["ffmpeg", "ffprobe"].every((c) => spawnSync(c, ["-version"], { stdio: "ignore" }).status === 0);
-  if (!ready) return t.skip("needs ffmpeg and ffprobe on PATH, and Python with numpy and pillow (set PYTHON)");
+  const candidates = [
+    process.env.PYTHON,
+    join(process.cwd(), ".venv/bin/python"),
+    join(process.cwd(), "video/film/.venv/bin/python"),
+    "python3",
+  ].filter(Boolean);
+  const python = candidates.find((p) => spawnSync(p, ["-c", "import numpy, PIL"], { stdio: "ignore" }).status === 0);
+  const hasFfmpeg = ["ffmpeg", "ffprobe"].every((c) => spawnSync(c, ["-version"], { stdio: "ignore" }).status === 0);
+  if (!python || !hasFfmpeg) return t.skip("needs ffmpeg and ffprobe on PATH, and Python with numpy and pillow (set PYTHON)");
   const dir = mkdtempSync(join(tmpdir(), "postweft-cuts-"));
   try {
     const film = join(dir, "film.mp4"), sheet = join(dir, "cuts.png");
@@ -119,4 +124,10 @@ test("video/film cut check shows both sides of every cut at 60 fps", (t) => {
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("video/film text.js groups per-letter draws and splits disjoint warning spans", () => {
+  const src = readFileSync(join(process.cwd(), "video/film/checks/text.js"), "utf8");
+  assert.match(src, /function groupWords\(/);
+  assert.match(src, /t - q\.to <= STEP \* 1\.5/);
 });

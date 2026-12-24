@@ -95,6 +95,8 @@ def pitch(n):  # "Bb4" -> 70
 
 def loud(t, f, d):  # level of one frequency from t on
     s = a[:, int(t * SR) : int((t + d) * SR)].mean(0)
+    if not len(s):
+        return 0.0
     return abs((s * np.hanning(len(s)) * np.exp(-2j * np.pi * f * np.arange(len(s)) / SR)).sum()) / len(s)
 
 

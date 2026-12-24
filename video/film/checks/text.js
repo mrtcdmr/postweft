@@ -14,10 +14,12 @@ const { W, H, TALL } = F,
 let t = 0,
   words = [], // the words of this frame
   grounds = []; // large pictures and rectangles that almost fill it
-const seen = {};
+const seen = [];
 const note = (row, s, wrong, least = STEP) => {
-  const q = (seen[row + wrong + s] ||= { row, wrong, s, from: t, to: t, least });
-  q.to = t;
+  // Split disjoint occurrences into separate intervals instead of merging 5s and 35s into 5–35s!
+  const q = seen.findLast((item) => item.row === row && item.wrong === wrong && item.s === s);
+  if (q && t - q.to <= STEP * 1.5 + 1e-6) q.to = t;
+  else seen.push({ row, wrong, s, from: t, to: t, least });
 };
 // Letters are heard but not drawn, so that the picture shows what lies behind them. Outlines are drawn: a halo helps.
 {
@@ -70,24 +72,68 @@ function look(x, s, left, py, w, size, col, line) {
   if (x1 < 0 || x0 > W || y1 < 0 || y0 > H) return;
   const px = size * Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)),
     k = px * PHONE;
-  const wrong =
-    x0 < -2 || x1 > W + 2 || y0 < -2 || y1 > H + 2
-      ? "cut by the edge"
-      : k < SMALL
-        ? `only ${k.toFixed(0)} px high on a phone`
-        : TALL &&
-            (y0 < H * UI.top ||
-              y1 > H * UI.bottom ||
-              (AD && (x0 < W * 0.06 || x1 > W * 0.94)) ||
-              (y1 > H * 0.45 && x1 > W * 0.88 && w < W * 0.8))
-          ? `may lie under the ${AD ? "caption and button of the ad" : "buttons of social apps"}`
-          : "";
-  if (wrong) note("text", `"${s}"`, wrong); // words that only fly past are not read, so one look is not enough
-  if (line) return;
-  const p = { s, x: x0, y: y1, w: x1 - x0, px, k, col, spot: (u, v) => at(left + w * u, py - size * (0.04 + 0.62 * v)) };
+  const p = {
+    s,
+    x: x0,
+    x1,
+    y0,
+    y: y1,
+    w: x1 - x0,
+    px,
+    k,
+    col,
+    line: !!line,
+    spot: (u, v) => at(left + w * u, py - size * (0.04 + 0.62 * v)),
+  };
   const twin = words.findIndex((q) => q.s === s && Math.hypot(q.x - x0, q.y - y1) < px * 0.2); // a shadow, drawn first
   if (twin < 0) words.push(p);
-  else words[twin] = p;
+  else words[twin] = { ...p, line: words[twin].line && p.line };
+}
+// Merge per-letter draws on the same baseline into readable words/lines before checking bounds & contrast
+function groupWords(list) {
+  const sorted = [...list].sort((a, b) => a.y - b.y || a.x - b.x);
+  const out = [];
+  for (const p of sorted) {
+    const prev = out[out.length - 1];
+    const sameRow =
+      prev &&
+      Math.abs(p.y - prev.y) < Math.min(p.px, prev.px) * 0.35 &&
+      Math.abs(p.px - prev.px) / Math.max(p.px, prev.px) < 0.2;
+    const gap = prev ? p.x - prev.x1 : Infinity;
+    const canJoin = sameRow && gap > -p.px * 0.4 && gap < p.px * 1.4 && (prev.s.length <= 2 || p.s.length <= 2 || prev._joined);
+    if (canJoin) {
+      const sep = gap > p.px * 0.45 ? " " : "";
+      prev.s += sep + p.s;
+      prev.x1 = Math.max(prev.x1, p.x1);
+      prev.y0 = Math.min(prev.y0, p.y0);
+      prev.y = Math.max(prev.y, p.y);
+      prev.w = prev.x1 - prev.x;
+      prev.px = Math.min(prev.px, p.px);
+      prev.k = Math.min(prev.k, p.k);
+      prev.line = prev.line && p.line;
+      prev._joined = true;
+      const [bx0, by0, bw, bh] = [prev.x, prev.y0, prev.w, prev.y - prev.y0];
+      prev.spot = (u, v) => [bx0 + bw * u, by0 + bh * (1 - v)];
+    } else {
+      out.push({ ...p });
+    }
+  }
+  return out;
+}
+function checkBounds(p) {
+  const wrong =
+    p.x < -2 || p.x1 > W + 2 || p.y0 < -2 || p.y > H + 2
+      ? "cut by the edge"
+      : p.k < SMALL
+        ? `only ${p.k.toFixed(0)} px high on a phone`
+        : TALL &&
+            (p.y0 < H * UI.top ||
+              p.y > H * UI.bottom ||
+              (AD && (p.x < W * 0.06 || p.x1 > W * 0.94)) ||
+              (p.y > H * 0.45 && p.x1 > W * 0.88 && p.w < W * 0.8))
+          ? `may lie under the ${AD ? "caption and button of the ad" : "buttons of social apps"}`
+          : "";
+  if (wrong) note("text", `"${p.s}"`, wrong);
 }
 // do the words lie on one calm surface that is lighter or darker than they are?
 function behind(p, d) {
@@ -174,14 +220,18 @@ function title() {
     film.render(x, t);
     F.reset(x);
     if (words.length || grounds.length) {
+      words = groupWords(words);
       const d = x.getImageData(0, 0, W, H).data;
-      for (const p of words) behind(p, d);
+      for (const p of words) {
+        checkBounds(p);
+        if (!p.line) behind(p, d);
+      }
       for (const g of grounds) edges(g, d);
       title();
     }
   }
   const sec = (a, b) => `${a.toFixed(2)}–${Math.min(b + STEP, F.film.seconds).toFixed(2)} s`;
-  const list = Object.values(seen).filter((q) => q.to - q.from >= q.least);
+  const list = seen.filter((q) => q.to - q.from >= q.least);
   const print = (row, fine) => {
     const own = list.filter((q) => q.row === row);
     if (!own.length) console.log(row.padEnd(13) + fine);
