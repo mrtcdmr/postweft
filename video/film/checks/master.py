@@ -1,4 +1,4 @@
-# checks the finished file: size, loudness, planned silences, picture and sound on the marks named in "sync", and
+# checks the finished file: size, loudness, planned silences, hiss, picture and sound on the marks named in "sync", and
 # whether the notes named in "tunes" can be heard through everything else
 import json
 import subprocess
@@ -28,6 +28,16 @@ for x, y in FILM.get("silences", []):
     q = a[:, int((x + 0.05) * SR) : int((y - 0.05) * SR)]
     r = 20 * np.log10(np.sqrt((q**2).mean()) + 1e-10)
     print(f"silence      {x:.2f}–{y:.2f} s: " + ("true silence" if r < -90 else f"<< not silent, {r:.0f} dBFS"))
+bands, noisy = np.geomspace(300, 10000, 24), []  # noise that never pauses; in good films it stays 12 dB below the whole
+for s in range(a.shape[1] // SR - 1):
+    x = a[:, s * SR : (s + 2) * SR].mean(0)
+    q, _, Z = signal.stft(x, SR, nperseg=8192, scaling="psd")
+    P = np.percentile(np.abs(Z) ** 2, 25, axis=1) / 0.288  # a steady noise lies under 0.288 of its mean a quarter of the time
+    n = sum(np.percentile(P[(q >= lo) & (q < hi)], 30) * (hi - lo) for lo, hi in zip(bands, bands[1:]))  # between the notes
+    if (x**2).mean() > 1e-5 and 10 * np.log10(n / (x**2).mean() + 1e-12) > -11:
+        noisy = noisy[:-1] + [(noisy[-1][0], s + 2)] if noisy and s < noisy[-1][1] else noisy + [(s, s + 2)]
+noisy = ", ".join(f"{x}–{y} s" for x, y in noisy if y - x > 2)
+print("hiss         " + (f"<< at {noisy}: an instrument that got wrong notes, or wind and noise too loud" if noisy else "none"))
 w, h = (320, 180) if v["width"] > v["height"] else (180, 320)
 
 
@@ -71,6 +81,11 @@ for name in FILM.get("sync", []):
         else ""
     )
     print(f"sync         {name} at {t:.3f}: sound {1000 * (s - t):+.0f} ms, picture {1000 * (q - t):+.0f} ms{note}")
+
+
+rest = [m for m in FILM.get("marks", {}) if m not in FILM.get("sync", [])]
+if rest:
+    print(f'sync         not measured: {", ".join(rest)} (whatever is pressed, cut or hits on screen belongs into "sync")')
 
 
 def pitch(n):  # "Bb4" -> 70

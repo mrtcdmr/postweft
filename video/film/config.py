@@ -12,7 +12,7 @@ CHUNK = 5  # seconds in one rendered piece of the film
 
 
 def _at(v, marks):
-    m = re.fullmatch(r"\s*([A-Za-z_]\w*)\s*(?:([+-])\s*([\d.]+))?\s*", v) if isinstance(v, str) else None
+    m = re.fullmatch(r"\s*([^\W\d]\w*)\s*(?:([+-])\s*([\d.]+))?\s*", v) if isinstance(v, str) else None
     if not m:
         return float(v)
     if m[1] not in marks:

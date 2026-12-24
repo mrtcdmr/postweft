@@ -45,7 +45,7 @@ The strongest film lets the product's problem happen **to the film itself**, the
 Derive the film's material, light, palette (3–5 colors, saving one accent color exclusively for the turning point), and Google Fonts pairing from the product itself.
 - **Avoid generic AI looks:** purple-blue gradients, floating neon dots/grids, glassmorphism cards, or copying another film's exact palette/motif. Every film should look only like its own product.
 - **Pure function of time:** Every scene `(x, t, u)` must depend *only* on `t` (use `F.rng(seed)` / `F.fbm1/2`, never `Math.random()` or mutable state across frames), because `make.py picture` renders 5-second chunks in parallel.
-- **Single stills first:** Render key moments side-by-side (`python3 make.py still 0.5 3 8.7 13 --shape tall`), inspect visually, critique ruthlessly, and iterate at least twice *before* rendering all chunks.
+- **Single stills first:** Render key moments side-by-side (`python3 make.py still 0.5 3 8.7 13 --shape tall`), inspect visually, critique ruthlessly, and iterate at least three times *before* rendering all chunks.
 - **Vertical is redesigned, not cropped:** Use `F.pick(wide, tall)` and `F.tx(...)` so vertical (`9:16`) re-lays out scenes cleanly inside the safe zone (10%–80% vertical, 12% right margin clear of Reels/Shorts/TikTok UI). If the vertical cut will also run as a **paid social ad**, keep text inside `14%–65%` vertically so ad captions and CTA buttons never cover it.
 - **Pre-bake real physics:** Never hand-animate falling, stacking, or colliding objects. Pre-compute positions/angles once with a 2D physics library (e.g. `planck`) into a JSON file and read by frame `t`, logging contact timestamps for SFX.
 - **Store badges:** Use `F.badges(x, ["app-store.svg", "google-play.svg"], { y, h })` to render unmodified store badges side-by-side at matching height.
@@ -55,25 +55,28 @@ Derive the film's material, light, palette (3–5 colors, saving one accent colo
 This page is a summary. If the `tanitim-videosu` skill is installed next to this one, read all of its references and look at its example sheets before you start.
 
 - **Shot list before drawing.** One line per shot: seconds, how close, camera move, what happens to the hero, words, sound. A new picture at least every 3 seconds. Change the distance from shot to shot, and let the hero fill more than half of the frame in a third of them.
-- **One world, many cameras.** Draw the world once and read the camera from the list: `F.view(x, F.shot(t, SHOTS))`. A new shot is then one line.
+- **One world, many cameras.** Draw the world once and read the camera from the list: `const v = F.view(x, F.shot(t, SHOTS))`. A new shot is then one line. `v` is the part of the world in view: draw grounds, horizons and lines from `v.l` to `v.r`, not from `0` to `W`, or the world ends inside the picture as soon as the camera pulls away.
+- **What happened stays happened.** One function draws the hero and asks the time, not the scene, what it already carries: `if (F.since("video", t)) ...`. State that is kept inside scenes gets lost at a cut, and single stills never show it.
 - **Features happen to the hero.** Keep one hero from the first second to the last. A sentence that lists what the product does is a sign that the picture is not doing its job.
 - **Safe zones are for text only.** The picture goes all the way to every edge. The "one focus, generous whitespace" and `.safe-cap` rules in visual-storytelling.md are for daily clips and do not apply here.
-- **Look rounds.** Put stills of all shots side by side, write down the five weakest things, fix them, look again. At least three rounds before the full render. Passing the technical checks does not mean the film is good.
-- **Draft.** `python3 make.py draft` renders the whole film small, in seconds, and measures its pace. Fix every `<<` there with more and closer shots, never with shaking or random motion. `make.py check` measures the finished film the same way.
+- **Look rounds.** Write down the five weakest things, fix them, look again; at least three rounds before the full render. Three pictures show three kinds of mistakes: stills of all shots side by side (composition), `...-cuts.png` from the draft (what the hero has on the left of a cut must still be there on the right), and half-second strips like `still 0..8` (words over the hero, a face outside the frame, a press that nobody can see). Passing the technical checks does not mean the film is good.
+- **These rounds are your own work.** Do not ask the user to approve stills. Show the draft and the finished film.
+- **Draft.** `python3 make.py draft` renders the whole film small and at ten frames a second (on purpose; tell the user) and checks its pace, words, ground and cuts. Fix every `<<` there; a slow film needs more and closer shots, never shaking or random motion. `make.py check` measures the finished film the same way.
 
 ## 5. Procedural Sound & Brand Music (`sound/music.py`, `sound/sfx.py`, `sound/brand.py`)
 
 - Build music from the product's world using `sound/instruments.py` (`pizz`, `marimba`, `bell`, `ens`, `whoosh`, `click`, `tick`, `paper`, `metal`, etc.) on a tempo grid aligned to `marks`.
 - Use real silence (`film.json` → `silences`) before the turning point for contrast.
-- Sync every visual hit in `sound/sfx.py` to the exact same `marks` or word timestamps, varying seed/pitch slightly on repeated hits.
+- Sync every visual hit in `sound/sfx.py` to the exact same `marks` or word timestamps, varying seed/pitch slightly on repeated hits. List everything that is pressed, cut or hit in `film.json` → `sync`, so that `make.py check` proves it is both seen and heard.
 - `make.py sound` auto-ducks music under speech, masters to `-14.5` LUFS, and writes `out/<name>-<lang>-sound.png` (levels + spectrogram + red mark lines) so you can inspect pacing and balance visually even without speakers.
 - **Standalone brand music (`python3 make.py music`):** `sound/brand.py` + `sound/export.py` export the film's score, a seamless background loop (for Stories/Reels), and a short sonic logo/signature from the exact same instruments.
 
 ## 6. Checks & Delivery (`python3 make.py check`)
 
 Run `python3 make.py check` (or `make.py build`) to verify:
-- `frames` (exact frame count), `odd frames` (single-frame glitches), `black` / `frozen` stretches, `hard cuts`
-- `loudness` (~`-14.5` LUFS, peak `< -0.5` dBTP), `silence` floor, `sync` (< 50 ms audio/visual offset on `sync` marks)
-- `text` (`checks/text.js` — flags any text too small on a 390px phone screen, clipped by an edge, or hidden under Reels/Shorts/TikTok buttons!)
+- `frames` (exact frame count), `odd frames` (single-frame glitches), `black` / `frozen` stretches
+- `loudness` (~`-14.5` LUFS, peak `< -0.5` dBTP), `hiss` (seconds of steady noise, mostly an instrument that got wrong notes), `silence` floor, `sync` (< 50 ms audio/visual offset on `sync` marks)
+- `text` (`checks/text.js` — flags any text too small on a 390px phone screen, clipped by an edge, hidden under Reels/Shorts/TikTok buttons, hidden by what it stands on, or always in the same spot) and `ground` (the world ends inside the picture)
+- `cuts` and `out/<name>-<lang>-<shape>-cuts.png` (both sides of every cut) — look at every pair: nothing the hero has gained may vanish
 - `out/<name>-<lang>-<shape>-sheet.png` (1 frame per second overview) — inspect visually to confirm the story reads at a glance and does not resemble any other film.
 - Always tell the user honestly what was verified and what was not (e.g., audio verified by measurement/spectrogram, ask them to listen once with headphones).

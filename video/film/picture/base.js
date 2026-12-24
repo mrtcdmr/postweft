@@ -30,7 +30,8 @@ const L = Object.fromEntries(cues.lines.map((l) => [l.id, l]));
 for (const l of cues.lines) for (const w of l.words) w.w = w.w.replace(/'/g, "’");
 // seconds, or a mark with an offset: at("turn+0.5")
 const at = (v) => {
-  const m = typeof v === "string" && /^\s*([A-Za-z_]\w*)\s*(?:([+-])\s*([\d.]+))?\s*$/.exec(v);
+  const m = typeof v === "string" && /^\s*([\p{L}_][\p{L}\p{N}_]*)\s*(?:([+-])\s*([\d.]+))?\s*$/u.exec(v);
+  if (!m && !Number.isFinite(+v)) throw new Error(`"${v}" is neither seconds nor a mark like "turn+0.5"`);
   if (!m) return +v;
   if (!(m[1] in mk)) throw new Error(`film.json has no mark "${m[1]}"`);
   return mk[m[1]] + (m[2] ? +(m[2] + m[3]) : 0);
@@ -100,7 +101,7 @@ function badges(x, files, { y, h, cx = W / 2, gap = h / 2 }) {
   });
 }
 // layer("name") → [canvas, context]: an empty sheet of the picture's size, reused from frame to frame
-const pool = {};
+let pool = {};
 function layer(name) {
   const c = (pool[name] ||= createCanvas(W, H)),
     x = c.getContext("2d");
@@ -146,13 +147,48 @@ function shot(t, list, end = film.seconds) {
     v = s.ease ? s.ease(u) : u;
   return { n, u, x: M.lerp(s.x, e.x, v), y: M.lerp(s.y, e.y, v), z: s.z * (e.z / s.z) ** v, r: M.lerp(s.r, e.r, v) };
 }
-// looks at the world through that shot; draw the world after it
+// looks at the world through that shot; draw the world after it. Returns the part of the world that the picture shows:
+// const v = F.view(x, F.shot(t, SHOTS)); x.fillRect(v.l, v.t, v.w, v.h). A ground that is drawn from 0 to W ends inside the
+// picture as soon as the camera moves away; one that is drawn from v.l to v.r never does.
 function view(x, c) {
   x.translate(W / 2, H / 2);
   x.rotate(c.r);
   x.scale(c.z, c.z);
   x.translate(-c.x, -c.y);
+  return seen(x);
 }
+// the same box for any transform that is set: { l, t, r, b, w, h }
+function seen(x) {
+  const m = x.getTransform(),
+    d = m.a * m.d - m.b * m.c,
+    X = [],
+    Y = [];
+  for (const [u, v] of [[-m.e, -m.f], [W - m.e, -m.f], [-m.e, H - m.f], [W - m.e, H - m.f]]) {
+    X.push((m.d * u - m.c * v) / d);
+    Y.push((m.a * v - m.b * u) / d);
+  }
+  const [l, t, r, b] = [Math.min(...X), Math.min(...Y), Math.max(...X), Math.max(...Y)];
+  return { l, t, r, b, w: r - l, h: b - t };
+}
+// what has happened stays happened: 0 before the mark, 1 from then on, in every shot and every scene. Whoever draws the hero
+// asks this and not the scene, so a stamp or a new part can never vanish at a cut: if (F.since("stamp", t)) …
+const since = (mark, t, d = 0.3) => {
+  const u = t - at(mark) + 1e-6; // it is there in the very frame of the mark, because that frame may be a cut
+  return u < 0 ? 0 : d > 0 ? M.E.outC(Math.min(1, u / d)) : 1;
+};
+// the film's own picture at an earlier second, drawn once and kept: for an ending that gathers what was seen
+const past = (s) =>
+  T.memo("past" + s, () => {
+    const c = createCanvas(W, H),
+      mine = pool;
+    pool = {}; // the scene that asks may be busy with its own layers
+    try {
+      require("./film").render(c.getContext("2d"), at(s));
+    } finally {
+      pool = mine;
+    }
+    return c;
+  });
 module.exports = {
   ...frame,
   ...M,
@@ -172,6 +208,9 @@ module.exports = {
   badges,
   shot,
   view,
+  seen,
+  since,
+  past,
   layer,
   blit,
   masked,

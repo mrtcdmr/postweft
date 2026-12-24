@@ -1,4 +1,6 @@
-# instruments and sounds, synthesized from scratch: no samples, so no licences. Notes are names ("D3", "Bb4"), or hz().
+# instruments and sounds, synthesized from scratch: no samples, so no licences. Every instrument takes a note as a name
+# ("D3", "Bb4") or as a frequency (hz("D3")), so the two can never be mixed up.
+from functools import wraps
 from dsp import *
 
 TAU = 2 * np.pi
@@ -11,9 +13,13 @@ def tt(d):
 NM = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
 
 
-def mid(s):
+class Hz(float):  # what hz() returns, so that whoever gets it knows that it is a frequency
+    pass
+
+
+def mid(s):  # a name, a note number (50) or a frequency (hz(), or any number above 127) -> note number
     if not isinstance(s, str):
-        return s
+        return 69 + 12 * np.log2(s / 440) if isinstance(s, Hz) or s > 127 else s
     k = NM[s[0]]
     i = 1
     while s[i] in "#b":
@@ -23,7 +29,15 @@ def mid(s):
 
 
 def hz(s):
-    return 440 * 2 ** ((mid(s) - 69) / 12)
+    return s if isinstance(s, Hz) else Hz(440 * 2 ** ((mid(s) - 69) / 12))
+
+
+def named(play):  # an instrument that thinks in Hz takes "D3" as well
+    @wraps(play)
+    def f(*a, **k):
+        return play(*(hz(q) if isinstance(q, str) and i == 0 else q for i, q in enumerate(a)), **k)
+
+    return f
 
 
 def rms_db(x, w=0.1):  # loudest 100 ms window, K-weighted
@@ -71,6 +85,7 @@ def adsr(n, a, r, s=1.0, d=0.0):  # attack, release; sustain slope
 
 
 # ---- drums
+@named
 def drum(f0=64, vel=1.0, dec=6.0, slap=0.5, seed=0, dur=1.3, jing=0.0):
     r = np.random.default_rng(seed + 100)
     n = int(dur * SR)
@@ -149,6 +164,7 @@ def clap(seed=0):
     return y
 
 
+@named
 def wood(f=980, seed=0, d=52):
     r = np.random.default_rng(seed)
     n = int(0.22 * SR)
@@ -160,6 +176,7 @@ def wood(f=980, seed=0, d=52):
     ) * (1 - np.exp(-t / 0.0004))
 
 
+@named
 def tick(f=2300, seed=0):
     r = np.random.default_rng(seed)
     n = int(0.07 * SR)
@@ -207,6 +224,7 @@ def crash(dur=2.6, seed=0, dec=2.2):
 
 
 # ---- plucked, struck
+@named
 def pluck(f, dur=1.2, t60=1.2, bright=0.5, pos=0.18, seed=0, body=1):
     r = np.random.default_rng(int(seed + f * 7) % 99991)
     D = SR / f
@@ -234,6 +252,7 @@ def pluck(f, dur=1.2, t60=1.2, bright=0.5, pos=0.18, seed=0, body=1):
     return fade(hp(y, 45), 0.0006, 0.05)
 
 
+@named
 def pizz(f, seed=0, v=1.0):
     y = pluck(f, 0.8, 0.42 if f > 200 else 0.6, 0.34 * v, 0.22, seed)
     t = tt(len(y) / SR)
@@ -241,6 +260,7 @@ def pizz(f, seed=0, v=1.0):
     return y + 0.35 * np.sin(TAU * f * t) * np.exp(-t * 9)
 
 
+@named
 def marimba(f, seed=0, v=1.0, dur=1.1):
     t = tt(dur)
     r = np.random.default_rng(seed)
@@ -253,6 +273,7 @@ def marimba(f, seed=0, v=1.0, dur=1.1):
     ) * (1 - np.exp(-t / 0.0012))
 
 
+@named
 def glock(f, dur=2.4, v=1.0):
     t = tt(dur)
     return fade(
@@ -266,6 +287,7 @@ def glock(f, dur=2.4, v=1.0):
     )
 
 
+@named
 def bell(f, dur=4, v=1.0):
     t = tt(dur)
     return fade(
@@ -289,6 +311,7 @@ def bell(f, dur=4, v=1.0):
     )
 
 
+@named
 def bass(f, dur=0.5, v=1.0, seed=0):
     n = int((dur + 0.12) * SR)
     t = np.arange(n) / SR
@@ -417,6 +440,7 @@ def brass(notes, dur, seed=0, peak=3400, att=0.03, rel=0.12):
     )
 
 
+@named
 def drone(f0, dur, seed=0, cut=[(0, 200)], tilt=1.2, det=0.0018):
     r = np.random.default_rng(seed)
     n = int(dur * SR)
@@ -499,6 +523,7 @@ def scratch(dur, rate=13, seed=0, lo=1700, hi=6500):  # pen on paper
     return fade(bp(r.standard_normal(n), lo, hi) * m + 0.3 * bp(r.standard_normal(n), 500, 1400) * m, 0.01, 0.03)
 
 
+@named
 def ping(f=1318, dur=1.6):
     t = tt(dur)
     return fade(
@@ -521,6 +546,7 @@ def zipp(d=0.12, f0=500, f1=2200, seed=0):
     return np.sin(TAU * np.cumsum(f) / SR) * np.sin(u * np.pi) ** 1.2
 
 
+@named
 def lub(f=58, d=0.20):
     t = tt(d + 0.15)
     return (
@@ -550,6 +576,7 @@ def bend(x, rate):  # play x at a varying speed (rate per output sample)
 
 
 # ---- small sounds of things
+@named
 def pop(f=520):
     n = int(0.12 * SR)
     t = np.arange(n) / SR
@@ -557,6 +584,7 @@ def pop(f=520):
     return y * np.exp(-t * 38) * (1 - np.exp(-t / 0.0012))
 
 
+@named
 def thud(f=78, seed=0, slap=0.5):
     return drum(f, 0.9, 13, slap, seed, 0.5)
 
@@ -568,6 +596,7 @@ def paper(d=0.22, seed=0, hi=5200):  # a sheet that moves
     return y * (0.5 + 0.5 * np.abs(lp(r.standard_normal(n), 60) * 14).clip(0, 1))
 
 
+@named
 def metal(f=420, d=1.1, seed=0):  # a heavy piece that lands: stamp, lock, tool
     r = np.random.default_rng(seed)
     t = tt(d)

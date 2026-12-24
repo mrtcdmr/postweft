@@ -28,6 +28,12 @@ def save(f, x):  # a stereo part of the film as build/<f>.npy
 def silence(x, soft=0.0033):  # the film's planned silences are digital zero
     for a, b in FILM.get("silences", []):
         i, j, n = int(at(a) * SR), int(at(b) * SR), int(soft * SR)
+        q = np.abs(x[:, i:j]).max(0) if j > i else np.zeros(0)  # does something start in there? Then nobody will hear it
+        e = q[: len(q) // 480 * 480].reshape(-1, 480).max(1)
+        lost = [k for k in range(6, len(e)) if e[k] > 0.003 and e[k] > 4 * e[k - 6 : k].max()]
+        if lost:
+            s = sorted({round(at(a) + k * 480 / SR, 1) for k in lost})
+            print(f"silence {at(a):g}–{at(b):g} s  << mutes what starts at {', '.join(f'{v:g}' for v in s[:6])} s: end the silence there")
         x[:, max(0, i - n) : i] *= np.linspace(1, 0, i - max(0, i - n))
         x[:, i:j] = 0
     return x

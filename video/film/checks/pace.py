@@ -36,11 +36,16 @@ def stretches(a, share):  # cuts the film into stretches that stay within `share
 
 def drawn(a):  # which of the 12x12 blocks have something drawn in them
     n, h, w = a.shape
-    g = np.zeros_like(a)
-    g[:, :-1, :] += np.abs(np.diff(a, axis=1))
-    g[:, :, :-1] += np.abs(np.diff(a, axis=2))
-    k = 12
-    return g[:, : h // k * k, : w // k * k].reshape(n, h // k, k, w // k, k).max((2, 4)) > 24
+    k, X, Y = 12, np.zeros(a.shape, np.float32), np.zeros(a.shape, np.float32)
+    X[:, :, :-1], Y[:, :-1, :] = np.diff(a, axis=2), np.diff(a, axis=1)
+    cut = lambda v: v[:, : h // k * k, : w // k * k].reshape(n, h // k, k, w // k, k)
+    b = cut(np.abs(X) + np.abs(Y)).max((2, 4)) > 24
+    # lines that all run the same way are a ground (threads, boards, rain) and not something that was drawn on it
+    xx, yy, xy = (cut(v).sum((2, 4)) for v in (X * X, Y * Y, X * Y))
+    line, turn = b & (np.hypot(xx - yy, 2 * xy) > 0.85 * (xx + yy)), np.arctan2(2 * xy, xx - yy)
+    main = np.arctan2((np.sin(turn) * line).sum((1, 2)), (np.cos(turn) * line).sum((1, 2)))[:, None, None]
+    line &= np.cos(turn - main) > np.cos(np.radians(16))  # 16 because `turn` is twice the angle of the line
+    return b & ~(line & (line.mean((1, 2)) > 0.25)[:, None, None])
 
 
 def report(f):

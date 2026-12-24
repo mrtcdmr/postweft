@@ -4,12 +4,13 @@
   python3 make.py setup                 install the packages and the fonts named in film.json
   python3 make.py still 3.2             one full-size frame; several times give one sheet of small frames
   python3 make.py still 4..8            the same sheet, with every half second from 4 to 8
-  python3 make.py draft                 the whole film small and at ten frames a second: its pace, before the full render
+  python3 make.py draft                 the whole film small and at ten frames a second, before the full render: its pace,
+                                        its words, its ground, and a sheet with both sides of every cut
   python3 make.py sound                 narration, score, effects, mix, and a picture of the sound
   python3 make.py music [loop …]        the music alone, as WAV and MP3: the score, a loop, a signature (after sound)
   python3 make.py picture [3 4 …]       all 5-second chunks, or only the ones whose picture changed
   python3 make.py master                join chunks and sound into out/<name>-<language>-<shape>.mp4
-  python3 make.py check                 odd frames, loudness, sync, small text, pace, and a sheet with one frame per second
+  python3 make.py check                 the same for the finished film, and odd frames, loudness, hiss, sync
   python3 make.py cover                 the cover image (PNG and JPG)
   python3 make.py build                 sound, picture, master, check and cover in one go
   python3 make.py pack                  the source of the film as a ZIP, without packages and finished files
@@ -128,9 +129,17 @@ class Version:
         sound = ["-i", mix, "-c:a", "aac"] if mix.exists() else []
         src = ["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", box / "list.txt"]
         run(*src, *sound, "-c:v", "copy", "-t", SEC, o)
-        s.py(ROOT / "checks/sheet.py", o, sheet := o.with_suffix(".png"), max(0.5, SEC / 60))
-        s.py(ROOT / "checks/pace.py", o)
-        print("look at", sheet)
+        s.look(o, max(0.5, SEC / 60), 0.5)
+
+    def look(s, f, every, step, *more):  # runs the checks side by side; prints what they found and which pictures to look at
+        sheet, cuts = (f.with_name(f"{f.stem}-{n}.png") for n in ("sheet", "cuts"))
+        jobs = [*more, ("sheet.py", f, sheet, every), ("cuts.py", f, cuts), ("pace.py", f)]
+        with ThreadPoolExecutor(4) as p:
+            text = p.submit(run, "node", ROOT / "checks/text.js", step, env=s.env, quiet=True)
+            found = "".join(p.map(lambda j: s.py(ROOT / "checks" / j[0], *j[1:], quiet=True), jobs))
+            print(f"{s.name}\n{found}{text.result()}look at      {sheet}")
+        if cuts.exists():
+            print(f"             {cuts}")
 
     def master(s):
         parts, mix = sorted(s.chunks.glob("[0-9][0-9][0-9].mp4")), ROOT / "build" / s.lang / "mix.wav"
@@ -163,14 +172,7 @@ class Version:
 
     def check(s):
         s.timing()
-        with ThreadPoolExecutor(4) as p:
-            sheet = s.file.with_name(s.file.stem + "-sheet.png")
-            py = lambda f, *a: s.py(ROOT / "checks" / f, *a, quiet=True)
-            jobs = [(py, "frames.py"), (py, "master.py", s.file), (py, "sheet.py", s.file, sheet)]
-            jobs.append((py, "pace.py", s.file))
-            jobs.append((lambda f: run("node", ROOT / "checks" / f, env=s.env, quiet=True), "text.js"))
-            print(s.name + "\n" + "".join(p.map(lambda j: j[0](*j[1:]), jobs)), end="")
-            print("look at     ", sheet)
+        s.look(s.file, 1, 0.25, ("frames.py",), ("master.py", s.file))
 
     def cover(s):
         from PIL import Image

@@ -1,4 +1,4 @@
-# looks at every rendered frame: single odd frames, black or frozen stretches, hard cuts
+# looks at every rendered frame: single odd frames, black or frozen stretches
 import os
 import subprocess
 import sys
@@ -53,4 +53,3 @@ print(
     "black        " + (f"{len(black)} frames, {black[0] / FPS:.2f}–{black[-1] / FPS:.2f} s" if len(black) else "none")
 )
 print("frozen from ", say(still))
-print("hard cuts   ", say([(i + 1) / FPS for i in np.where(step > 22)[0]]))

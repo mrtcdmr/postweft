@@ -1,45 +1,75 @@
-// finds words that a viewer on a phone will miss: too small, cut by the edge, or under the buttons of social apps
+// node text.js [step] — looks at the film as a viewer on a phone does, every `step` seconds, and finds
+// words that are too small, cut by the edge, under the buttons of social apps, hidden, or half over another thing;
+// titles that always stand in the same place; and a ground that ends inside the picture.
 const F = require("../picture/base"),
   film = require("../picture/film");
 const { W, H, TALL } = F,
-  STEP = 0.25, // seconds between the frames it looks at
+  STEP = +process.argv[2] || 0.25,
   PHONE = 390 / W, // the film in the feed of a phone held upright
   SMALL = TALL ? 11 : 9, // smaller than this is hard to read there: 31 px in a tall film, 44 px in a wide one
   // what lies outside is partly covered in Reels, Shorts and TikTok. A paid ad has a caption and a button on top of
   // that: "ad": true in film.json checks the free space that Meta recommends (14% above, 35% below, 6% at the sides)
   AD = F.film.ad,
   UI = AD ? { top: 0.14, bottom: 0.65 } : { top: 0.1, bottom: 0.8 };
+let t = 0,
+  words = [], // the words of this frame
+  grounds = []; // large pictures and rectangles that almost fill it
 const seen = {};
-let t = 0;
-F.Y.listen((x, s, px, py, col) => {
-  const w = x.measureText(s).width,
-    back = x.textAlign === "center" ? w / 2 : x.textAlign === "right" ? w : 0;
-  look(x, s, px - back, py, w, +/([\d.]+)px/.exec(x.font)[1], col);
-});
+const note = (row, s, wrong, least = STEP) => {
+  const q = (seen[row + wrong + s] ||= { row, wrong, s, from: t, to: t, least });
+  q.to = t;
+};
+// Letters are heard but not drawn, so that the picture shows what lies behind them. Outlines are drawn: a halo helps.
 {
-  const P = Object.getPrototypeOf(F.createCanvas(1, 1).getContext("2d")), // letters drawn as shapes
-    fill = P.fill;
+  const P = Object.getPrototypeOf(F.createCanvas(1, 1).getContext("2d")),
+    { fill, strokeText, fillRect, drawImage } = P;
+  const word = (x, s, px, py, col, line) => {
+    const w = x.measureText(s).width,
+      back = x.textAlign === "center" ? w / 2 : x.textAlign === "right" ? w : 0;
+    look(x, s, px - back, py, w, +/([\d.]+)px/.exec(x.font)[1], col, line);
+  };
+  P.fillText = function (s, px, py) {
+    word(this, String(s), px, py, this.fillStyle);
+  };
+  P.strokeText = function (s, px, py, ...q) {
+    word(this, String(s), px, py, this.strokeStyle, true);
+    return strokeText.call(this, s, px, py, ...q);
+  };
   P.fill = function (p, ...q) {
-    const g = F.Y.shapes.get(p);
-    if (g) look(this, g.s, g.x, 0, g.w, g.size, String(this.fillStyle));
+    const g = F.Y.shapes.get(p); // letters drawn as shapes
+    if (g) return look(this, g.s, g.x, 0, g.w, g.size, this.fillStyle);
     return p === undefined ? fill.call(this) : fill.call(this, p, ...q);
   };
+  P.fillRect = function (a, b, w, h) {
+    ground(this, a, b, w, h);
+    return fillRect.call(this, a, b, w, h);
+  };
+  P.drawImage = function (c, ...q) {
+    const [a, b, w = c.width, h = c.height] = q.length > 4 ? q.slice(4) : q;
+    ground(this, a, b, w, h);
+    return drawImage.call(this, c, ...q);
+  };
 }
-function look(x, s, left, py, w, size, col) {
+const rgb = (c) => {
+  const m = /^#(..)(..)(..)/.exec(c) || /^rgba?\((\d+), ?(\d+), ?(\d+)/.exec(c);
+  return m && m.slice(1).map((v) => parseInt(v, c[0] === "#" ? 16 : 10));
+};
+const light = (c) => {
+  const [r, g, b] = c.map((v) => ((v /= 255) <= 0.04 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05;
+};
+function look(x, s, left, py, w, size, col, line) {
   const m = x.getTransform(),
     a = x.globalAlpha * (/^rgba/.test(col) ? +/([\d.]+)\)$/.exec(col)[1] : 1);
   if (a < 0.6 || !s.trim()) return;
-  const at = [
-      [left, py - size * 0.7],
-      [left + w, py - size * 0.7],
-      [left, py],
-      [left + w, py],
-    ].map(([u, v]) => [m.a * u + m.c * v + m.e, m.b * u + m.d * v + m.f]),
-    X = at.map((p) => p[0]),
-    Y = at.map((p) => p[1]);
+  const at = (u, v) => [m.a * u + m.c * v + m.e, m.b * u + m.d * v + m.f],
+    box = [at(left, py - size * 0.7), at(left + w, py - size * 0.7), at(left, py), at(left + w, py)],
+    X = box.map((p) => p[0]),
+    Y = box.map((p) => p[1]);
   const [x0, x1, y0, y1] = [Math.min(...X), Math.max(...X), Math.min(...Y), Math.max(...Y)];
   if (x1 < 0 || x0 > W || y1 < 0 || y0 > H) return;
-  const k = size * Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)) * PHONE;
+  const px = size * Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)),
+    k = px * PHONE;
   const wrong =
     x0 < -2 || x1 > W + 2 || y0 < -2 || y1 > H + 2
       ? "cut by the edge"
@@ -52,16 +82,118 @@ function look(x, s, left, py, w, size, col) {
               (y1 > H * 0.45 && x1 > W * 0.88 && w < W * 0.8))
           ? `may lie under the ${AD ? "caption and button of the ad" : "buttons of social apps"}`
           : "";
-  if (!wrong) return;
-  const q = (seen[wrong + s] ||= { wrong, s, from: t, to: t });
-  q.to = t;
+  if (wrong) note("text", `"${s}"`, wrong); // words that only fly past are not read, so one look is not enough
+  if (line) return;
+  const p = { s, x: x0, y: y1, w: x1 - x0, px, k, col, spot: (u, v) => at(left + w * u, py - size * (0.04 + 0.62 * v)) };
+  const twin = words.findIndex((q) => q.s === s && Math.hypot(q.x - x0, q.y - y1) < px * 0.2); // a shadow, drawn first
+  if (twin < 0) words.push(p);
+  else words[twin] = p;
+}
+// do the words lie on one calm surface that is lighter or darker than they are?
+function behind(p, d) {
+  const c = rgb(p.col),
+    n = Math.max(8, Math.min(90, Math.round((p.w / p.px) * 6))),
+    dots = [];
+  for (let i = 0; i < n; i++)
+    for (let j = 0; j < 6; j++) {
+      const [u, v] = p.spot((i + 0.5) / n, (j + 0.5) / 6).map(Math.round);
+      if (u < 0 || v < 0 || u >= W || v >= H) continue;
+      const k = (v * W + u) * 4;
+      dots.push([d[k], d[k + 1], d[k + 2]]);
+    }
+  if (!c || !dots.length) return;
+  const L = light(c),
+    share = (f) => dots.filter(f).length / dots.length,
+    mid = [0, 1, 2].map((i) => dots.map((q) => q[i]).sort((a, b) => a - b)[dots.length >> 1]);
+  const near = (k) => share((q) => Math.max(L, light(q)) / Math.min(L, light(q)) < k),
+    other = share((q) => Math.max(...q.map((v, i) => Math.abs(v - mid[i]))) > 70);
+  if (near(1.7) > 0.12)
+    note("text", `"${p.s}"`, `is ${near(1.7) > 0.6 ? "" : "partly "}hidden: covered, or as light or dark as its ground`, 0.5);
+  else if (other > 0.2 && near(2.6) > 0.12) note("text", `"${p.s}"`, "lies half over another thing", 0.5);
+}
+// a ground that nearly fills the picture but not quite: the world ends there
+function ground(x, a, b, w, h) {
+  if (x.canvas.width !== W || x.canvas.height !== H || x.globalAlpha < 0.9) return;
+  const m = x.getTransform(),
+    d = m.a * m.d - m.b * m.c;
+  if (Math.abs(w * h * d) < W * H * 0.7) return;
+  const gap = { left: 0, right: 0, top: 0, bottom: 0 };
+  for (let i = 0; i <= 4; i++)
+    for (const [side, u, v] of [["left", 0, (H * i) / 4], ["right", W, (H * i) / 4], ["top", (W * i) / 4, 0], ["bottom", (W * i) / 4, H]]) {
+      const p = (m.d * (u - m.e) - m.c * (v - m.f)) / d,
+        q = (m.a * (v - m.f) - m.b * (u - m.e)) / d,
+        [l, r, o, n] = [Math.min(a, a + w), Math.max(a, a + w), Math.min(b, b + h), Math.max(b, b + h)];
+      const far = Math.max(l - p, p - r, o - q, q - n) * Math.sqrt(Math.abs(d)); // how far that point is outside
+      gap[side] = Math.max(gap[side], far);
+    }
+  const max = Math.max(...Object.values(gap));
+  if (max > 2 && max < Math.max(W, H) * 0.08) grounds.push(gap);
+}
+function edges(gap, d) {
+  const pixel = (u, v) => {
+    const k = (Math.min(H - 1, Math.max(0, Math.round(v))) * W + Math.min(W - 1, Math.max(0, Math.round(u)))) * 4;
+    return [d[k], d[k + 1], d[k + 2]];
+  };
+  const open = Object.keys(gap).filter((side) => {
+    if (gap[side] <= 2) return false;
+    let n = 0; // is there really a border to be seen? Something in front may hide it
+    for (let i = 1; i < 24; i++) {
+      const s = i / 24,
+        go = gap[side] + W * 0.03,
+        [o, q] = {
+          left: [pixel(1, H * s), pixel(go, H * s)],
+          right: [pixel(W - 2, H * s), pixel(W - go, H * s)],
+          top: [pixel(W * s, 1), pixel(W * s, go)],
+          bottom: [pixel(W * s, H - 2), pixel(W * s, H - go)],
+        }[side];
+      if (Math.max(...o.map((v, j) => Math.abs(v - q[j]))) > 8) n++;
+    }
+    return n > 12;
+  });
+  if (open.length) note("ground", "", `ends inside the picture (${open.join(", ")})`, 0);
+}
+// the title of a frame is its largest line; words that pop in one by one belong together
+const titles = [];
+function title() {
+  const top = words.filter((p) => p.k >= SMALL * 1.3).sort((a, b) => b.px - a.px)[0];
+  if (!top) return;
+  const row = words
+      .filter((p) => Math.abs(p.y - top.y) < top.px * 0.35 && p.px > top.px * 0.8)
+      .sort((a, b) => a.x - b.x)
+      .map((p) => p.s)
+      .join(" "),
+    q = titles[titles.length - 1];
+  if (q && (row.startsWith(q.s) || q.s.startsWith(row))) Object.assign(q, { to: t }, row.length > q.s.length && { s: row, y: top.y, px: top.px });
+  else titles.push({ s: row, y: top.y, px: top.px, from: t, to: t });
 }
 (async () => {
   await F.load();
-  const x = F.createCanvas(W, H).getContext("2d");
-  for (; t < F.film.seconds; t += STEP) film.render(x, t);
-  const list = Object.values(seen).filter((q) => q.to - q.from >= STEP); // words that only fly past are not read
-  if (!list.length) console.log("text         all of it is large enough and in view");
-  for (const q of list.slice(0, 20))
-    console.log(`text         ${q.from.toFixed(2)}–${q.to.toFixed(2)} s "${q.s}" ${q.wrong}`);
+  const x = F.createCanvas(W, H).getContext("2d", { willReadFrequently: true });
+  for (; t < F.film.seconds; t += STEP) {
+    [words, grounds] = [[], []];
+    film.render(x, t);
+    F.reset(x);
+    if (words.length || grounds.length) {
+      const d = x.getImageData(0, 0, W, H).data;
+      for (const p of words) behind(p, d);
+      for (const g of grounds) edges(g, d);
+      title();
+    }
+  }
+  const sec = (a, b) => `${a.toFixed(2)}–${Math.min(b + STEP, F.film.seconds).toFixed(2)} s`;
+  const list = Object.values(seen).filter((q) => q.to - q.from >= q.least);
+  const print = (row, fine) => {
+    const own = list.filter((q) => q.row === row);
+    if (!own.length) console.log(row.padEnd(13) + fine);
+    for (const q of own.slice(0, 20)) console.log(row.padEnd(13) + [sec(q.from, q.to), q.s].join(" ").trim() + "  << " + q.wrong);
+  };
+  print("text", "all of it is large enough, in view and on a calm ground");
+  const long = titles.filter((q) => q.to - q.from >= 0.5);
+  for (let i = 0, j; i < long.length; i = j) {
+    for (j = i + 1; j < long.length; j++)
+      if (Math.abs(long[j].y - long[i].y) > H * 0.03 || Math.abs(Math.log(long[j].px / long[i].px)) > 0.25) break;
+    if (j - i < 4) continue;
+    console.log(`text         ${sec(long[i].from, long[j - 1].to)} ${j - i} titles in a row stand at the same height and size  << let the words change with the shot`);
+  }
+  print("ground", "reaches past the frame everywhere");
 })();
