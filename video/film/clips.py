@@ -52,7 +52,7 @@ def pull(name, first, count):  # pictures [first, first + count) of a clip as fi
     t = f["a"] + first / f["fps"]
     s = max(0, t - 0.5)  # starts reading a little earlier: a picture right at the seek point can get lost
     c = ["ffmpeg", "-v", "error", "-ss", f"{s:.5f}", "-i", f["src"], "-an", "-vf", f"fps={f['fps']}:start_time={t - s:.5f},setpts=PTS-STARTPTS,{light}{size}"]
-    c += ["-frames:v", count, "-q:v", "2", "-start_number", first, box / "%05d.jpg"]
+    c += ["-fps_mode", "passthrough", "-frames:v", count, "-q:v", "2", "-start_number", first, box / "%05d.jpg"]
     r = subprocess.run([str(q) for q in c], capture_output=True, text=True)
     if r.returncode:
         sys.exit(f"clip {name}: {r.stderr.strip()[-300:]}")
