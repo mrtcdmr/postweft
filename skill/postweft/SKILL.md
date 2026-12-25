@@ -1,6 +1,6 @@
 ---
 name: postweft
-description: Run a brand's Instagram, Threads, YouTube Shorts, TikTok and X with the PostWeft toolkit - plan a week of posts, make short vertical videos and carousels from HTML templates (music, voice-over, word-by-word captions), queue posts at the best times, answer comments and DMs, and read post statistics through the official APIs. Use when the user asks to set it up, plan content, make a video/reel/carousel, schedule or check posts, write captions, review replies, or see how posts did.
+description: Run a brand's Instagram, Threads, Facebook Page, YouTube Shorts, TikTok and X with the PostWeft toolkit - plan a week of posts, make short vertical videos and carousels from HTML templates (music, voice-over, word-by-word captions), queue posts at the best times, answer comments and DMs, and read post statistics through the official APIs. Use when the user asks to set it up, plan content, make a video/reel/carousel, schedule or check posts, write captions, review replies, or see how posts did.
 ---
 
 # PostWeft
@@ -78,6 +78,8 @@ A user click on **Approve and queue** schedules the shown post. Check the queue 
 
 For **flagship product launch films, trailers, or bespoke multi-scene brand videos** (where the viewer experiences the product's promise with custom procedural music, SFX, 60 fps canvas rendering, phone-readability checks, and redesigned wide+tall layouts), read [references/promo-film.md](references/promo-film.md) and start from `cp -r video/film work/<product>-film` (`python3 make.py setup`, `still`, `sound`, `picture`, `master`, `check`, `cover`, `build`).
 
+For **a recording of somebody who speaks** (“make this video of my friend interesting”, “cut the pauses and add captions”), read [references/recorded-person.md](references/recorded-person.md). The same studio finds old cuts and pauses, edits the recording by its words, cuts the person out of the room when the idea needs it, cleans the voice and adds captions. Nothing is uploaded, and face, voice and speed stay as they are.
+
 For **daily short-form Reels, Shorts, TikToks, and explainers**:
 
 1. Copy a template: `cp -r "$POSTWEFT_HOME/templates/<name>" work/<date>-<slug>` for the brand's own templates (keep
@@ -116,7 +118,9 @@ For **daily short-form Reels, Shorts, TikToks, and explainers**:
    shorten the text (better) or raise `speed`. Own recordings in `voice/` are kept. Write numbers, abbreviations and brand names
    the way they should be pronounced.
 5. Build: `bash video/build.sh work/<dir>` produces `work/<dir>.mp4` and the cover `work/<dir>.jpg`. Check the cover and a
-   few frames before showing the user. With Edge TTS, the build generates word-by-word captions without an API key
+   few frames before showing the user. The build ends with a check of the finished file: loudness, glitches of a single
+   frame, stretches without any movement, and flashing. A line that starts with `FLASHING` has to be fixed: more than three
+   flashes a second can set off a seizure. With Edge TTS, the build generates word-by-word captions without an API key
    or extra caption setup. For other voice-overs, install faster-whisper for automatic captions (uses the `CAPTION_LANG`
    env var, `timeline.mjs` `LANG`, or `en`). If you only change the
    music or mix (without changing visual frames or caption timings), run `bash video/build.sh work/<dir> --skip-frames`.
@@ -150,7 +154,8 @@ will be posted.
 node bin/queue-add.mjs --platform instagram --video work/<dir>.mp4 --cover work/<dir>.jpg --caption-file work/<dir>.txt
 node bin/queue-add.mjs --platform instagram --video work/<dir>.mp4 --cover work/<dir>.jpg --caption-file work/<dir>.txt --trial manual
 node bin/queue-add.mjs --platform threads --caption-file work/<dir>-threads.txt
-node bin/queue-add.mjs --platform instagram --media work/<dir>-slides --caption-file work/<dir>.txt
+node bin/queue-add.mjs --platform instagram --media work/<dir>-slides --caption-file work/<dir>.txt --alt-file work/<dir>-alt.txt
+node bin/queue-add.mjs --platform facebook --video work/<dir>.mp4 --caption-file work/<dir>-fb.txt
 node bin/queue-add.mjs --platform youtube --video work/<dir>.mp4 --title "<max 100 chars>" --caption-file work/<dir>-yt.txt
 node bin/queue-add.mjs --platform tiktok --video work/<dir>.mp4 --caption-file work/<dir>-tiktok.txt
 node bin/queue-add.mjs --platform x --caption-file work/<dir>-x.txt --dry
@@ -159,12 +164,24 @@ node bin/queue-add.mjs --platform x --caption-file work/<dir>-x.txt --dry
 The same video can go to every platform; write the caption for each one. Instagram Trial Reels: pass `--trial manual`
 (non-followers only until the user shares it in the app) or `--trial auto` (Instagram shares it to followers if it
 performs well); useful for testing hooks without cluttering the profile grid (needs an eligible account, typically
-1,000+ followers). YouTube: the title is what people see,
+1,000+ followers). A Facebook Page takes Reels of 3 to 90 seconds, pictures (`--image`, `--media`) and texts; a Reel appears a
+few minutes after its time, because Facebook processes it first. YouTube: the title is what people see,
 the description can be longer. TikTok: the video arrives in the TikTok app as a draft at the planned time and the user
 gets a phone notification with the caption; they paste it and post. Tell the user this when you queue a TikTok post.
 X supports text posts with optional links. Preview the exact text, local time and estimated X API charge with
 `--dry` and ask the user to approve the post and its charge. After approval, pass the previewed time with `--at` and omit `--dry`.
 The published link appears in the daily summary.
+
+**AI label.** Instagram, Threads, Facebook, YouTube and TikTok want a label on every post with an AI voice, photo or video that people
+could take for real; a spoken AI voice-over counts. Instagram no longer recommends posts that lack it, and the label itself
+costs no reach. For videos and slides built with PostWeft's templates `queue-add` finds this out and switches the label on.
+For everything else (a film from `video/film/`, a file the user sends) you decide: `--ai-label yes` or `--ai-label no`. Ask
+the user when you do not know where a voice or picture comes from. Drawn or animated pictures, the built-in music and a
+recording of a person need no label. TikTok drafts: the user switches it on in the app; the message on the phone says so.
+
+**Alt text.** Pictures on Instagram, Threads and Facebook get a text for people who cannot see them: `--alt "..."` for one,
+`--alt-file` with one line per slide for a carousel. Say what is there and repeat the words on the picture, in the language
+of the post, without "picture of" and without hashtags.
 
 Without `--at` the post goes to the next free best-time slot from `slots.json`. Add `--dry` to see the slot first and
 tell the user. Record approved changes with platform, date and time in `HANDOFF.md`.
@@ -193,7 +210,9 @@ replacing it. Keep the review media under the data directory until the publisher
 Use `node bin/queue.mjs list [YYYY-MM-DD]` for “what goes out Friday?”. Resolve dates in the displayed
 timezone. Match the platform, time and caption before editing. If several entries match, ask which one.
 For an explicit reschedule use `node bin/queue.mjs move ID YYYY-MM-DDTHH:MM`. For “cancel just X”,
-use `node bin/queue.mjs cancel ID` for that entry. Read back the result. Only pending entries can change.
+use `node bin/queue.mjs cancel ID` for that entry. Read back the result. A post can change until it is sent, also in the
+last 45 minutes, when it already waits at the platform (`prepared`). Use these commands then instead of editing the file:
+YouTube publishes a scheduled video by itself and has to be told. A TikTok draft that has arrived in the app is deleted there.
 
 
 ### Opening tests
@@ -218,11 +237,20 @@ node bin/queue-add.mjs --platform instagram --video work/film-tall-object.mp4 --
 - `node bin/reply-comments.mjs --dry` and `node bin/reply-dms.mjs --dry` show what would be answered, without sending.
 - Questions below our own answers are answered too. After three answers in one thread (`replies.comments.perThread`) the
   user is told instead.
+- An answer the user writes in the app counts: one that begins with a name settles the question of that person, any other one
+  everything above it. The rest stays open for the next run.
+- The 100 newest posts of each platform are looked after (`replies.comments.posts`): the newest 15 in every run, an older
+  one as soon as its number of comments changes. Threads does not tell that number, so older posts there are read in turn.
+- When comments or messages cannot be read three times in a row (usually an expired sign-in), the user gets one message, and
+  one more when it works again. The daily summary repeats it as long as it lasts.
 - **Keyword-triggered Instagram Private Replies:** optional rules in `$POSTWEFT_HOME/keyword-dm-rules.json` (copy `config/keyword-dm-rules.example.json`) let `reply-comments.mjs` send an official Instagram Private Reply DM (`POST /{ig-user-id}/messages` with `comment_id`) + short public reply with a per-user cooldown (default 7 days). If a main publishing token cannot see DM threads, set an optional `INSTAGRAM_DM_TOKEN` in `.env`.
 - The AI that writes the replies is set in `config.json` → `ai.provider` (`claude`, `codex`, `gemini` or `command`).
   It follows `prompts/comment-reply.md` and `prompts/dm-reply.md`, plus `brand.md`. When the user disagrees with an
   answer, fix the rule or the brand facts there, then run the dry run again.
-- Items the AI is unsure about are sent to the user's phone (ntfy). Complaints, legal and privacy topics are never
+- Items the AI is unsure about are sent to the user's phone (ntfy), with a suggested answer where one is possible. While
+  `bin/phone-answers.mjs` runs from cron, the message has a **Send** button: one tap sends exactly the text it shows, once.
+  **Open** leads to the post, to answer by hand. The same way a missed or failed post can go out after all. The button only
+  carries a random code that works once; the texts stay on this machine. Complaints, legal and privacy topics are never
   answered automatically. With `"ai": { "triage": true }`, Gemini Decision 2 double-checks every planned reply and
   sends likely complaints, business offers and safety topics to the phone instead (`docs/gemini.md`).
 
@@ -238,6 +266,8 @@ node bin/queue-add.mjs --platform instagram --video work/film-tall-object.mp4 --
 - **Shared learning memory:** `node bin/memory.mjs` shows hooks, topics, and lessons. Lessons stay `pending` until the user approves (`node bin/memory.mjs approve <id>`) or rejects (`node bin/memory.mjs reject <id>`) them. Never approve a lesson without asking the user.
 - **Niche outlier scan:** `node bin/scan-niche.mjs [--dry]` reads public Instagram Business/Creator accounts listed in `$POSTWEFT_HOME/niche-accounts.json` via the official Business Discovery API, spots `>= 3x` outlier Reels, and stores original, brand-adapted hook patterns and topic ideas in memory.
 - **Instagram token permissions:** `node bin/refresh-tokens.mjs --permissions` audits granted/missing Meta scopes and reports readiness for Insights, Business Discovery, and Messaging/Private Replies.
+- The numbers cover Instagram, Threads and YouTube. PostWeft does not read the statistics of a Facebook Page, TikTok or X; say so
+  when the user asks how a post did there.
 - For a weekly report, run `node bin/insights.mjs --weekly`. Explain the suggested experiment in the user’s language,
   including the sample sizes and metric. If comparable posts are scarce, propose collecting examples first.
 - Run `node bin/summary.mjs --print` for the last and next 24 hours (including expiring Threads token and pending lesson reminders; long summaries split automatically for iOS APNs). Logs are in `logs/publish.log`, `logs/comments.log`
@@ -245,6 +275,9 @@ node bin/queue-add.mjs --platform instagram --video work/film-tall-object.mp4 --
   `--days 30`, `--json`). Explain it in plain words; if it suggests better times, propose the `slots.json` change and
   apply it only after the user agrees. Few posts give unreliable numbers: say so instead of drawing big conclusions.
 - `node bin/refresh-tokens.mjs --status` shows when the Threads token expires. A post marked `failed` or `missed` needs the user's decision; do not quietly put it back in the queue.
+- A post goes out once. When the answer of a platform gets lost, the publisher first asks what became of the post. While a
+  platform does not answer at all, the post waits up to three hours (`Post is waiting` on the phone) and is not `failed`.
+  So never queue a post again because it seems stuck: look at `node bin/queue.mjs list` and `logs/publish.log` first.
 
 ## Updating PostWeft
 

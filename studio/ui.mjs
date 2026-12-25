@@ -1,5 +1,5 @@
 const $ = id => document.getElementById(id);
-const names = { instagram: "Instagram", threads: "Threads", youtube: "YouTube", tiktok: "TikTok", x: "X" };
+const names = { instagram: "Instagram", threads: "Threads", facebook: "Facebook", youtube: "YouTube", tiktok: "TikTok", x: "X" };
 const el = (tag, text, props = {}) => Object.assign(document.createElement(tag), { textContent: text, ...props });
 const design = $("design");
 const viewport = $("viewport");
@@ -441,6 +441,7 @@ async function showReview(value) {
   card.append(title, time);
   if (value.title) card.append(el("p", value.title));
   if (value.topic) card.append(el("p", `Threads topic · ${value.topic}`));
+  if (value.aiLabel) card.append(el("p", "With the AI label."));
   if (value.platform === "tiktok") card.append(el("p", "Delivery to TikTok drafts."));
   if (value.charge !== null) card.append(el("p", `Estimated X API charge · USD ${value.charge}`));
   card.append(el("p", value.caption || "Empty caption", { className: "caption" }));

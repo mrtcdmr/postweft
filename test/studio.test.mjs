@@ -52,7 +52,7 @@ test("Carousel preview uses the slide renderer and refuses linked workspace path
   await writeFile(target, "outside");
   const studio = await createStudio(dir);
   const { settings, version, platforms } = await studio.dispatch("state");
-  assert.deepEqual(platforms, ["instagram", "threads", "x"]);
+  assert.deepEqual(platforms, ["instagram", "threads", "facebook", "x"]);
   settings.data.tips = [{ title: "New tip", note: "<strong>plain text</strong>" }];
   settings.closing = false;
   const { html } = await studio.dispatch("preview", { settings, channel: "preview-channel-carousel" });

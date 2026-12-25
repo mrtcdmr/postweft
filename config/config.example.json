@@ -25,6 +25,12 @@
     "replyToComments": true
   },
 
+  "facebook": {
+    "pageId": "100000000000000",
+    "apiBase": "https://graph.facebook.com/v27.0",
+    "replyToComments": true
+  },
+
   "youtube": {
     "categoryId": "22",
     "madeForKids": false,
@@ -50,7 +56,7 @@
   },
 
   "replies": {
-    "comments": { "dailyLimit": 40, "perThread": 3 },
+    "comments": { "dailyLimit": 40, "perThread": 3, "posts": 100 },
     "dms": { "dailyLimit": 40, "perConversation": 6 }
   },
 

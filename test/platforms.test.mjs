@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync, readFileSync, statSync } from "node:fs";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
@@ -68,4 +68,23 @@ test("instagram trial reels: strategy mapping, slot fallback and queue-add valid
   assert.equal(auto.trial, "auto");
   assert.throws(() => run(["--platform", "threads", "--caption", "hi", "--trial", "--dry"]), /only supported for Instagram Reels/);
   assert.throws(() => run(["--platform", "instagram", "--video", video, "--caption", "hi", "--trial", "bad", "--dry"]), /"manual" or "auto"/);
+});
+
+test("facebook: what a Page takes, and what is refused before it is queued", () => {
+  const [video, photo, probe] = ["fb.mp4", "fb.jpg", "ffprobe"].map((f) => join(home, f));
+  for (const f of [video, photo]) writeFileSync(f, "fake");
+  const seconds = (n) => writeFileSync(probe, `#!/bin/sh\necho ${n}\n`, { mode: 0o755 });
+  const run = (...args) => spawnSync("node", ["bin/queue-add.mjs", "--platform", "facebook", "--at", "2030-01-01T10:00", "--dry", ...args], { env: { ...process.env, POSTWEFT_HOME: home, FFPROBE: probe }, encoding: "utf8" });
+  const item = (...args) => { const r = run(...args); assert.equal(r.status, 0, r.stderr); return JSON.parse(r.stdout); };
+  seconds("20.0");
+  assert.equal(item("--video", video, "--caption", "hi").kind, "reel");
+  assert.equal(item("--caption", "Read https://example.com").kind, "text");
+  assert.deepEqual(item("--image", photo, "--alt", "A cup").alt, ["A cup"]);
+  assert.deepEqual(item("--media", `${photo},${photo}`).media, [photo, photo]);
+  for (const [args, why] of [[["--media", `${photo},${video}`], /takes no videos/], [["--image", photo, "--kind", "story"], /no stories/], [["--kind", "text"], /--caption/], [["--image", photo, "--trial"], /only supported for Instagram Reels/]])
+    assert.match(run(...args).stderr, why);
+  seconds("120.5");
+  assert.match(run("--video", video, "--caption", "hi").stderr, /3 to 90 seconds long, this video has 120\.5/);
+  seconds("90.04");
+  assert.equal(run("--video", video, "--caption", "hi").status, 0, "a last frame more is no reason");
 });

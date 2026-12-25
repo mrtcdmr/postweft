@@ -4,7 +4,7 @@ PostWeft is an open-source (MIT) social media toolkit operated by your AI coding
 
 ## Name & Visual Metaphor
 
-**Post + Weft**: on a loom, the *weft* is the horizontal thread carried by the shuttle across vertical warp threads to weave one fabric. PostWeft weaves five independent platforms (Instagram, Threads, YouTube Shorts, TikTok, X) and four recurring tasks (create, approve/schedule, reply, learn) into one calm, controlled workflow on your own machine.
+**Post + Weft**: on a loom, the *weft* is the horizontal thread carried by the shuttle across vertical warp threads to weave one fabric. PostWeft weaves six independent platforms (Instagram, Threads, Facebook Page, YouTube Shorts, TikTok, X) and four recurring tasks (create, approve/schedule, reply, learn) into one calm, controlled workflow on your own machine.
 
 - **Motif:** Three interlaced woven weft strands crowned by a pointed brass shuttle silhouette.
 - **Core rule:** Nothing publishes without your explicit approval; no unofficial APIs or scraping.

@@ -38,7 +38,7 @@ The strongest film lets the product's problem happen **to the film itself**, the
 - Avoid: *"Tired of X? Meet Y!"*, opening with a logo, bulleted feature lists, *"game-changer"*, *"not just a tool, a companion"*, or cramming two ideas into one film.
 - Structure (15s / 30s / 60s): **Hook** (something unexpected in the first 2s, no product name) → **World** (viewer feels the problem) → **Turn** (the promise happens inside the film, preceded by a beat of silence/pause) → **Proof** (at most 3 concrete beats, shown not listed) → **Name** (brand, 1 sentence, where to find it, held ≥ 3s).
 - Name key moments in `film.json` under `marks` (`"turn": 8.7`) so picture, sound, and sync checks all reference the same timeline.
-- If there is no paid/high-quality voice-over, make a **silent kinetic-text film** — never use robotic TTS for a flagship film.
+- If there is no paid/high-quality voice-over, make a **silent kinetic-text film** — never use robotic TTS for a flagship film. A film with an AI voice is queued with `--ai-label yes`.
 
 ## 4. Visual World (Unique to the Product)
 
@@ -49,6 +49,7 @@ Derive the film's material, light, palette (3–5 colors, saving one accent colo
 - **Vertical is redesigned, not cropped:** Use `F.pick(wide, tall)` and `F.tx(...)` so vertical (`9:16`) re-lays out scenes cleanly inside the safe zone (10%–80% vertical, 12% right margin clear of Reels/Shorts/TikTok UI). If the vertical cut will also run as a **paid social ad**, keep text inside `14%–65%` vertically so ad captions and CTA buttons never cover it.
 - **Pre-bake real physics:** Never hand-animate falling, stacking, or colliding objects. Pre-compute positions/angles once with a 2D physics library (e.g. `planck`) into a JSON file and read by frame `t`, logging contact timestamps for SFX.
 - **Real footage:** A screen recording or a phone video belongs in the film when it proves something a drawing cannot. Name the part in `film.json` → `clips` and show it with `F.clip(x, "demo", t - F.at("proof"), X, Y, w, h, { r: 40 })`: inside a drawn phone, under a drawn hand, or as the whole picture. Its sound comes with `clip("demo")` in `sfx.py`. Record with sample data; no real names, messages or numbers.
+- **Somebody who speaks:** a recording of a person can carry the whole film, in their own room or cut out into a drawn world, edited by its words. Read [recorded-person.md](recorded-person.md) first.
 - **Store badges:** Use `F.badges(x, ["app-store.svg", "google-play.svg"], { y, h })` to render unmodified store badges side-by-side at matching height.
 
 ## 4b. A Full Frame That Moves
@@ -72,7 +73,7 @@ The first three seconds decide whether anybody sees the rest, and nobody can tel
 
 ## 5. Procedural Sound & Brand Music (`sound/music.py`, `sound/sfx.py`, `sound/brand.py`)
 
-- Build music from the product's world using `sound/instruments.py` (`pizz`, `marimba`, `bell`, `ens`, `whoosh`, `click`, `tick`, `paper`, `metal`, etc.) on a tempo grid aligned to `marks`.
+- Build music from the product's world using `sound/instruments.py` (`pizz`, `marimba`, `bell`, `ens`, `whoosh`, `click`, `tick`, `paper`, `metal`, etc.) and `sound/players.py` (stage, street and kitchen: clarinet, accordion, frame drum, applause, curtain, a breaking vase) on a tempo grid aligned to `marks`.
 - Use real silence (`film.json` → `silences`) before the turning point for contrast.
 - Sync every visual hit in `sound/sfx.py` to the exact same `marks` or word timestamps, varying seed/pitch slightly on repeated hits. List everything that is pressed, cut or hit in `film.json` → `sync`, so that `make.py check` proves it is both seen and heard.
 - `make.py sound` auto-ducks music under speech, masters to `-14.5` LUFS, and writes `out/<name>-<lang>-sound.png` (levels + spectrogram + red mark lines) so you can inspect pacing and balance visually even without speakers.
@@ -84,8 +85,10 @@ Run `python3 make.py check` (or `make.py build`) to verify:
 - `frames` (exact frame count), `odd frames` (single-frame glitches), `black` / `frozen` stretches
 - `loudness` (~`-14.5` LUFS, peak `< -0.5` dBTP), `hiss` (seconds of steady noise, mostly an instrument that got wrong notes), `silence` floor, `sync` (< 50 ms audio/visual offset on `sync` marks)
 - `text` (`checks/text.js` — flags any text too small on a 390px phone screen, clipped by an edge, hidden under Reels/Shorts/TikTok buttons, hidden by what it stands on, or always in the same spot) and `ground` (the world ends inside the picture)
-- `parts` (`checks/parts.js` — a character that is in the picture without a part of its list; fix it, or say `hide` when it cannot be seen on purpose)
+- `parts` (`checks/parts.js` — a character that is in the picture without a part of its list; fix it, or say `hide` when it cannot be seen on purpose; also seconds in which the edge of a recording shows)
+- `jumps` and `lips` (only with a recorded speaker: a jump of the picture that nothing covers, and voice against lips)
 - `cuts` and `out/<name>-<lang>-<shape>-cuts.png` (both sides of every cut) — look at every pair: nothing the hero has gained may vanish
 - `out/<name>-<lang>-<shape>-sheet.png` (1 frame per second overview) — inspect visually to confirm the story reads at a glance and does not resemble any other film.
+- **Flashing:** run `node video/check.mjs work/<film>/out/<file>.mp4` on the finished film. A line that starts with `FLASHING` names seconds with more than three flashes a second over a quarter of the picture. That can set off a seizure, so slow them down, soften them or make them smaller.
 - **Show it:** `node bin/review.mjs NAME --film work/<film>/out/<file>.mp4` puts the draft or the finished film on the private review page, and `node bin/review.mjs NAME PRIVATE_IP` opens the page. The user writes notes there while watching, each with its second. Read them with `node bin/review.mjs NAME --notes`, change the film, answer each note with `--done n1 "what has changed"` and put the new version on the page; an open note keeps the new version out.
 - Always tell the user honestly what was verified and what was not (e.g., audio verified by measurement/spectrogram, ask them to listen once with headphones).

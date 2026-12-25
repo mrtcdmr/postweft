@@ -13,6 +13,9 @@ POSTWEFT_HOME=/home/you/.config/postweft
 # answer Instagram DMs (08:00-23:59); waits for the comments job instead of skipping
 */15 8-23 * * * cd "$SA" && flock -w 600 /tmp/sa-replies.lock node bin/reply-dms.mjs >> "$POSTWEFT_HOME/logs/cron.log" 2>&1
 
+# buttons in the phone messages: send a suggested answer, publish a missed post after all
+* * * * *      cd "$SA" && node bin/phone-answers.mjs >> "$POSTWEFT_HOME/logs/cron.log" 2>&1
+
 # keep the Threads token alive (it lasts 60 days; renewed every Monday)
 30 9 * * 1    cd "$SA" && node bin/refresh-tokens.mjs >> "$POSTWEFT_HOME/logs/cron.log" 2>&1
 

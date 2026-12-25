@@ -83,6 +83,7 @@ function look(x, s, left, py, w, size, col, line) {
     k,
     col,
     line: !!line,
+    caption: F.K.captions.on,
     spot: (u, v) => at(left + w * u, py - size * (0.04 + 0.62 * v)),
   };
   const twin = words.findIndex((q) => q.s === s && Math.hypot(q.x - x0, q.y - y1) < px * 0.2); // a shadow, drawn first
@@ -201,7 +202,7 @@ function edges(gap, d) {
 // the title of a frame is its largest line; words that pop in one by one belong together
 const titles = [];
 function title() {
-  const top = words.filter((p) => p.k >= SMALL * 1.3).sort((a, b) => b.px - a.px)[0];
+  const top = words.filter((p) => p.k >= SMALL * 1.3 && !p.caption).sort((a, b) => b.px - a.px)[0];
   if (!top) return;
   const row = words
       .filter((p) => Math.abs(p.y - top.y) < top.px * 0.35 && p.px > top.px * 0.8)

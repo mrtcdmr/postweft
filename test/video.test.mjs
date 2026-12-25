@@ -378,6 +378,7 @@ test("video/build.sh generates and reuses Edge TTS timings without Whisper", (t)
   writeFileSync(edge, [
     "#!/bin/sh",
     'while [ "$1" != "--write-subtitles" ]; do [ "$#" -gt 0 ] || exit 1; shift; done',
+    "cat > /dev/null", // reads the text as the real program does; if not, a busy computer reports a broken pipe now and then
     `printf '%s\\n' 1 '00:00:00,100 --> 00:00:00,550' 'Test words' > "$2"`,
     'printf "generated\\n" >> "$TEST_TTS_LOG"',
     'cat "$TEST_TTS_AUDIO"',

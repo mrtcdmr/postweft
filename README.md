@@ -2,7 +2,7 @@
 
 [Türkçe](README.tr.md)
 
-Run a small brand's Instagram, Threads, YouTube Shorts, TikTok and X with an AI coding agent as your social media assistant:
+Run a small brand's Instagram, Threads, Facebook Page, YouTube Shorts, TikTok and X with an AI coding agent as your social media assistant:
 **Claude Code, OpenAI Codex or Google Antigravity / Gemini CLI**, or switch between them. Free and open source (MIT).
 
 - **[Adaptive Learning](docs/adaptive.md).** Track six checkpoints, test posting times and openings, and review changes with live sources at 48 hours and seven days. Choose manual, guided or autonomous mode.
@@ -11,12 +11,16 @@ Run a small brand's Instagram, Threads, YouTube Shorts, TikTok and X with an AI 
   HTML templates (`starter`, `explainer`, `carousel`). Includes visual storytelling helpers (`/_lib/story.js` for camera
   zooms, hand-drawn SVG sketch markers, CC0 Natural Earth maps and route arcs), built-in license-free music and SFX generators (`stamp`, `telex`, `marker`, `whoosh`, `pop`, `shutter`, `cut`),
   voice-over from ElevenLabs, OpenAI, Gemini, Piper, Edge TTS or a local TTS, and word-by-word captions.
+- **[Film studio](skill/postweft/references/promo-film.md).** Launch films drawn frame by frame, with their own score, several openings and checks for
+  pace, readable text and sync. It also edits [a recording of somebody who speaks](skill/postweft/references/recorded-person.md): by its words, with captions
+  and a cleaner voice, in their room or cut out into a drawn world. The recording stays on your machine.
 - **Posting queue with best times.** Each post is a small JSON file. It goes into the next free slot from your own
-  "best times" table and is published on time by cron: Instagram (including Trial Reels), Threads and X directly, YouTube Shorts scheduled on
-  YouTube, and TikTok as a draft in your TikTok app (TikTok allows direct posting only for audited apps).
+  "best times" table and is published on time by cron: Instagram (including Trial Reels), Threads, your Facebook Page and X directly, YouTube Shorts scheduled on
+  YouTube, and TikTok as a draft in your TikTok app (TikTok allows direct posting only for audited apps). Pictures carry alt
+  text, and posts with an AI voice or photo-like AI pictures get the "AI info" label the platforms ask for.
 - **Replies with judgment & keyword DMs.** An AI of your choice (Claude, Codex, Gemini or any command) answers comments on your
-  own Instagram, Threads and YouTube posts and Instagram DMs. Optional keyword rules trigger official Instagram Private Reply DMs
-  with per-user cooldowns. Complaints, offers and anything unclear are sent to your phone instead (with automatic iOS APNs chunking and action buttons).
+  own Instagram, Threads, Facebook Page and YouTube posts and Instagram DMs. Optional keyword rules trigger official Instagram Private Reply DMs
+  with per-user cooldowns. Complaints, offers and anything unclear are sent to your phone instead, with a suggested answer that one tap sends (iOS and Android, no public server needed).
 - **Statistics & learning loop.** Best posts, results per format, best days and hours, a 72-hour review that compares styles of
   posts (question, how-to, offer ...) and proposes a lesson for your approval only when a style clearly does better or worse, a
   shared memory store, an optional official Business Discovery niche outlier scanner,
@@ -25,7 +29,7 @@ Run a small brand's Instagram, Threads, YouTube Shorts, TikTok and X with an AI 
   same workflow: plan, write, render, show you, and publish only after you say yes. A shared `HANDOFF.md` lets you
   switch agents mid-week (for example when one runs out of quota) without losing track.
 
-Social media publishing and account management use the **official** APIs: Instagram Graph API, Threads API, YouTube Data API, TikTok Content Posting API and X API v2. There is no browser automation, no scraping, no
+Social media publishing and account management use the **official** APIs: Instagram Graph API, Threads API, Facebook Pages API, YouTube Data API, TikTok Content Posting API and X API v2. There is no browser automation, no scraping, no
 auto-following and no commenting on strangers' posts. Those get accounts banned, and they are spam.
 
 > v0.1.0 is the first early release. The code was extracted from a setup that runs a real brand's accounts daily, then rewritten to be
@@ -81,7 +85,7 @@ is in `examples/crontab.txt`.
 ## Why this one?
 
 Most social media tools for AI agents publish through their own hosted service, with an account and often a monthly
-plan, and they only schedule. PostWeft talks to Instagram, Threads, YouTube, TikTok and X directly, runs on your
+plan, and they only schedule. PostWeft talks to Instagram, Threads, Facebook, YouTube, TikTok and X directly, runs on your
 own machine, and also makes the content (videos and carousels) and answers comments carefully. The catch: you need your
 own developer apps and tokens (the agent walks you through it), a public place for Instagram and
 Threads media files, and a machine that is always on. TikTok videos arrive as drafts that you post from the app.
@@ -95,9 +99,10 @@ you ── talk to ──> Claude Code / Codex / Antigravity (AGENTS.md, CLAUDE.
 video/build.sh ──> work/my-video.mp4 ──> bin/queue-add.mjs ──> ~/.config/postweft/queue/*.json
                                                                      │  cron, every 5 min
                                                                      v
-                                                    bin/publish-queue.mjs ──> Instagram / Threads API
+                                                    bin/publish-queue.mjs ──> the platforms' own APIs
 
 cron ──> bin/reply-comments.mjs, bin/reply-dms.mjs ──> AI (claude | codex | gemini | command) ──> reply via API, or ntfy
+cron ──> bin/phone-answers.mjs <── one tap on "Send" in the ntfy message <── your phone
 cron ──> bin/summary.mjs ──> daily summary to your phone
 ```
 
@@ -106,7 +111,7 @@ cron ──> bin/summary.mjs ──> daily summary to your phone
 - Linux or macOS with Node.js 20+ and ffmpeg
 - At least one AI: [Claude Code](https://claude.com/claude-code), [Codex CLI](https://github.com/openai/codex), or a
   Gemini API key (works well alongside Antigravity, which has no headless mode for cron jobs)
-- For Instagram or Threads, the corresponding account and a Meta developer app with the permissions in `config/env.example`
+- For Instagram, Threads or a Facebook Page, the corresponding account and a Meta developer app with the permissions in `config/env.example`
 - For YouTube, a channel and a Google Cloud project with the YouTube Data API (OAuth client "Desktop app"). For TikTok,
   an app with Login Kit and the Content Posting API. For X, a developer app with OAuth 2.0 and API credits.
 - For Instagram or Threads media, a place to host files at a public URL while Meta downloads them: a folder your web server
@@ -244,10 +249,13 @@ OpenAI/Gemini/Edge TTS (`voice`) and `command`.
 | `node bin/queue-add.mjs --platform instagram --video x.mp4 --caption-file x.txt --test launch --opening question` | publish one opening of a film as a Trial Reel; after three days `bin/analyze-posts.mjs` tells you which opening of the test people stayed for |
 | `node bin/queue-add.mjs --platform instagram --video x.mp4 --caption-file x.txt --trial [manual\|auto]` | add an Instagram Trial Reel (tested on non-followers first) |
 | `node bin/publish-queue.mjs` | publish what is due (cron, every 5 min) |
-| `node bin/reply-comments.mjs [--dry]` | answer comments on your own recent posts, and questions below your own answers (15 per run, the rest next time) |
+| `node bin/queue.mjs list [date]` / `move ID TIME` / `cancel ID` | what is scheduled; a post can be moved or cancelled until it is sent |
+| `node bin/reply-comments.mjs [--dry]` | answer comments on your own 100 newest posts, and questions below your own answers (15 per run, the rest next time) |
 | `node bin/reply-dms.mjs [--dry]` | answer Instagram DMs (needs messaging permission; 10 conversations per run, the rest next time) |
+| `node bin/phone-answers.mjs` | does what the buttons in the phone messages say: send a suggested answer, publish a missed post (cron, every minute) |
 | `node bin/summary.mjs [--print]` | last/next 24 hours to your phone |
-| `node bin/queue-add.mjs --platform instagram --media <dir>-slides --caption-file x.txt` | add a carousel |
+| `node bin/queue-add.mjs --platform instagram --media <dir>-slides --caption-file x.txt --alt-file alt.txt` | add a carousel, with one alt text per slide (`--alt "..."` for a single picture) |
+| `... --ai-label yes\|no` | the "AI info" label the platforms want on AI voices, photos and videos that look or sound real; found out by itself for videos and slides built with the templates |
 | `node bin/connect.mjs youtube\|tiktok\|x` | connect an account (the refresh token goes into `.env`) |
 | `node bin/queue-add.mjs --platform youtube --video x.mp4 --title "..." --caption-file x.txt` | add a YouTube Short |
 | `node bin/queue-add.mjs --platform tiktok --video x.mp4 --caption-file x.txt` | add a TikTok (sent to the app as a draft) |
@@ -308,6 +316,8 @@ so the open-source `postweft` repo stays clean, and copy one into `work/<date>-<
 - The agent asks for explicit approval before any paid API action, including X publishing and billable TTS.
 - The reply bots see comments and messages only as data, with every tool disabled, and every reply passes a filter
   (length, no foreign links, no @ or #) before it is sent. Daily limits are in `config.json`.
+- A post goes out once. The answer of a platform can get lost although the post is out, so the publisher asks what became
+  of it before it sends anything again. During an outage a post waits up to three hours.
 - The first real run of each reply script only marks existing comments and messages as seen, so the bot never answers
   your history.
 - E-mail addresses and phone numbers are masked before text goes to the model.

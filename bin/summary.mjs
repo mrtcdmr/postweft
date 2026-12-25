@@ -6,7 +6,7 @@
 import { loadState } from "../lib/config.mjs";
 import { readQueue } from "../lib/queue.mjs";
 import { fromLocal } from "../lib/time.mjs";
-import { notifyChunked } from "../lib/notify.mjs";
+import { notifyChunked, unread } from "../lib/notify.mjs";
 import { pendingLessons, readMemory } from "../lib/memory.mjs";
 
 const now = Date.now(), day = 86400e3, q = readQueue();
@@ -17,7 +17,7 @@ const next = q.filter((x) => ["pending", "prepared"].includes(x.status || "pendi
 const bad = q.filter((x) => x.status === "publishing" || (["failed", "missed"].includes(x.status) && t(x) > now - day));
 const left = q.filter((x) => ["pending", "prepared"].includes(x.status || "pending") && t(x) >= now).length;
 
-const reminders = [];
+const reminders = ["comments", "dms"].flatMap((job) => unread(loadState(job, {})));
 const tokenState = loadState("tokens", {});
 if (tokenState.threads?.expiresAt) {
   const days = Math.floor((Date.parse(tokenState.threads.expiresAt) - now) / day);
