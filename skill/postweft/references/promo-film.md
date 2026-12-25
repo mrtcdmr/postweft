@@ -38,7 +38,7 @@ The strongest film lets the product's problem happen **to the film itself**, the
 - Avoid: *"Tired of X? Meet Y!"*, opening with a logo, bulleted feature lists, *"game-changer"*, *"not just a tool, a companion"*, or cramming two ideas into one film.
 - Structure (15s / 30s / 60s): **Hook** (something unexpected in the first 2s, no product name) → **World** (viewer feels the problem) → **Turn** (the promise happens inside the film, preceded by a beat of silence/pause) → **Proof** (at most 3 concrete beats, shown not listed) → **Name** (brand, 1 sentence, where to find it, held ≥ 3s).
 - Name key moments in `film.json` under `marks` (`"turn": 8.7`) so picture, sound, and sync checks all reference the same timeline.
-- If there is no paid/high-quality voice-over, make a **silent kinetic-text film** — never use robotic TTS for a flagship film.
+- If there is no paid/high-quality voice-over, make a **silent kinetic-text film** — never use robotic TTS for a flagship film. A film with an AI voice is queued with `--ai-label yes`.
 
 ## 4. Visual World (Unique to the Product)
 

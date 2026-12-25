@@ -46,7 +46,7 @@ async function createStep(item) {
   item.uploaded = [video, image, cover, ...media].map((m) => m?.name).filter(Boolean);
   item.container = await createContainer(item.platform, item.kind, {
     caption: captionOf(item), videoUrl: video?.url, imageUrl: image?.url, coverUrl: cover?.url, topicTag: item.topicTag ?? config.threads?.topicTag,
-    items: media.map((m) => m.url), trial: item.trial,
+    items: media.map((m) => m.url), trial: item.trial, alt: item.alt, aiLabel: item.aiLabel,
   });
   item.status = "prepared"; delete item.ready; saveItem(item);
 }
@@ -93,7 +93,7 @@ async function youtubeStep(item, due) {
   if (item.status !== "prepared") {
     const publishAt = due > now + 3 * MIN ? new Date(due).toISOString() : null; // late or on time: public right away
     const r = tooLate(due) && !item.session ? null : await uploadShort(item.video, {
-      title: item.title || (item.caption || "").split("\n")[0], description: item.caption || "", publishAt,
+      title: item.title || (item.caption || "").split("\n")[0], description: item.caption || "", publishAt, aiLabel: item.aiLabel,
       session: item.session, started: (session) => { item.session = session; saveItem(item); }, onlyAsk: tooLate(due) });
     if (!r) return markMissed(item, due);
     Object.assign(item, { mediaId: r.id, link: r.link });
@@ -127,7 +127,8 @@ async function tiktokStep(item, due) {
   if (st === "PROCESSING_UPLOAD") { log("tiktok still processing", item._file); return; }
   item.inbox = true;
   published(item, { link: "TikTok app inbox (draft)" });
-  await notify("TikTok draft is ready", `Open TikTok, tap the notification and post it. Caption to paste:\n\n${item.caption || ""}`, 4, "movie_camera");
+  const label = item.aiLabel ? 'Before you post it, switch on "AI-generated content" under More options. ' : "";
+  await notify("TikTok draft is ready", `Open TikTok, tap the notification and post it. ${label}Caption to paste:\n\n${item.caption || ""}`, 4, "movie_camera");
 }
 
 // ---- X

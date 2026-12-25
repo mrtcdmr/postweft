@@ -441,6 +441,7 @@ async function showReview(value) {
   card.append(title, time);
   if (value.title) card.append(el("p", value.title));
   if (value.topic) card.append(el("p", `Threads topic · ${value.topic}`));
+  if (value.aiLabel) card.append(el("p", "With the AI label."));
   if (value.platform === "tiktok") card.append(el("p", "Delivery to TikTok drafts."));
   if (value.charge !== null) card.append(el("p", `Estimated X API charge · USD ${value.charge}`));
   card.append(el("p", value.caption || "Empty caption", { className: "caption" }));

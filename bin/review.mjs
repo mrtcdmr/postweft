@@ -73,7 +73,8 @@ function page(drafts, tr, last) {
     const media = paths.map((f, i) => {
       const url = `media/${revision}/${i}`;
       if (mediaTypes[extname(f)].startsWith("video/")) return `<video controls playsinline preload="metadata" src="${url}"></video>`;
-      return `<img alt="${f === item.cover ? label("Cover", "Kapak") : label("Post image", "Gönderi görseli")}" src="${url}">`;
+      const alt = item.alt?.[(item.media || [item.image]).indexOf(f)];
+      return `<img alt="${f === item.cover ? label("Cover", "Kapak") : esc(alt || label("Post image", "Gönderi görseli"))}" src="${url}">${alt ? `<p><small>${label("Alt text", "Alternatif metin")} · ${esc(alt)}</small></p>` : ""}`;
     }).join("");
     const queued = queue.find(q => q.reviewRevision === revision);
     return `<article><h2>${esc(item.platform)} <small>${esc(item.kind)}</small></h2>${media}
@@ -81,6 +82,7 @@ function page(drafts, tr, last) {
       <p>${esc(item.at.replace("T", " "))} · ${esc(timezone)}</p>
       ${item.trial ? `<p>Trial Reel · ${esc(item.trial)}</p>` : ""}
       ${item.topicTag ? `<p>Topic · ${esc(item.topicTag)}</p>` : ""}
+      ${item.aiLabel ? `<p>${label("With the AI label", "Yapay zekâ etiketiyle")}</p>` : ""}
       ${item.platform === "x" ? `<p>${label("Estimated API charge", "Tahmini API ücreti")} · $${xPublishCostUsd(item.caption)} USD</p>` : ""}
       ${item.platform === "tiktok" ? `<p>${label("Delivery to TikTok drafts", "TikTok taslaklarına gönderilir")}</p>` : ""}
       ${queued ? `<strong>${label("Queue", "Kuyruk")} · ${esc(queued.status || "pending")} · ${esc(queued.at)}</strong>` :

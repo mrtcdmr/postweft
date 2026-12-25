@@ -328,6 +328,28 @@ test("a missed or failed post goes out after all with one tap, but not one that 
   assert.deepEqual(failed.actions.map((x) => x.label), ["Open"], "the video is there; sending it again would make a second one");
 });
 
+test("alt text and the AI label reach every platform, each in its own words", (t) => {
+  const s = setup(t);
+  const [photo, video] = ["photo.jpg", "video.mp4"].map((f) => join(s.home, f)), due = at(-1);
+  s.add("1", { platform: "instagram", kind: "image", image: "photo.jpg", at: due, alt: ["A red cup"], aiLabel: true });
+  s.add("2", { platform: "instagram", kind: "carousel", media: [photo, video, photo], at: due, alt: ["One", "A film", ""], aiLabel: true });
+  s.add("3", { platform: "instagram", kind: "reel", trial: "manual", video: "video.mp4", at: due, aiLabel: true });
+  s.add("4", { platform: "threads", kind: "video", video: "video.mp4", at: due, alt: "By hand", aiLabel: true });
+  s.add("5", { platform: "threads", kind: "carousel", media: [photo, video], at: due, alt: ["One", "Two"], aiLabel: true });
+  s.add("6", { platform: "instagram", kind: "image", image: "photo.jpg", at: due });
+  s.add("7", { platform: "youtube", kind: "video", video: "video.mp4", title: "A short", at: due, aiLabel: true });
+  s.add("8", { platform: "tiktok", kind: "video", video: "video.mp4", at: due, aiLabel: true });
+  s.run();
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8].map((n) => s.item(String(n)).status), Array(8).fill("published"));
+  const made = (call) => s.calls(call).filter((c) => !c.query.creation_id).map(({ query: q, body }) => [q.media_type || body?.media_type || "photo", q.alt_text, q.is_ai_generated ?? q.is_made_with_ai ?? body?.is_ai_generated]);
+  // Meta refuses the label on the pictures of a carousel: it belongs to the whole post.
+  assert.deepEqual(made("POST instagram.example/brand/media"), [
+    ["photo", "A red cup", "true"], ["photo", "One", undefined], ["VIDEO", undefined, undefined], ["photo", undefined, undefined], ["CAROUSEL", undefined, "true"], ["REELS", undefined, true], ["photo", undefined, undefined]]);
+  assert.deepEqual(made("POST threads.example/me/threads"), [["VIDEO", "By hand", "true"], ["IMAGE", "One", undefined], ["VIDEO", "Two", undefined], ["CAROUSEL", undefined, "true"]]);
+  assert.equal(s.calls("POST www.googleapis.com/upload")[0].body.status.containsSyntheticMedia, true);
+  assert.match(s.phone().find((p) => p.title === "TikTok draft is ready").message, /switch on "AI-generated content"/);
+});
+
 test("queue files of the version before go on", (t) => {
   const s = setup(t);
   s.add("a", { platform: "instagram", kind: "image", image: "photo.jpg", at: at(5) });

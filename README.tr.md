@@ -18,7 +18,8 @@ geçiş de yapabilirsin.
 - **En iyi saatlerde paylaşım kuyruğu.** Her paylaşım küçük bir JSON dosyasıdır. Senin "en iyi saatler" tablondaki ilk
   boş zamana yerleşir, cron zamanı gelince yayınlar. Instagram (Deneme Reels dâhil), Threads ve X'e doğrudan, YouTube Shorts'a YouTube'un kendi
   zamanlamasıyla gider; TikTok'ta video uygulamana taslak olarak düşer, açıklamayı yapıştırıp sen paylaşırsın (TikTok
-  doğrudan paylaşıma sadece inceleme yaptığı uygulamalarda izin veriyor).
+  doğrudan paylaşıma sadece inceleme yaptığı uygulamalarda izin veriyor). Görsellere görmeyenler için açıklama metni eklenir;
+  yapay ses ya da gerçek sanılabilecek yapay görsel içeren gönderiye platformların istediği "yapay zekâ bilgisi" etiketi konur.
 - **Düşünerek cevap ve anahtar kelimeli özel DM.** Seçtiğin yapay zekâ (Claude, Codex, Gemini ya da herhangi bir komut) kendi gönderilerine
   gelen Instagram, Threads ve YouTube yorumlarına ve Instagram DM'lerine cevap verir. İsteğe bağlı anahtar kelime kuralları resmî Instagram
   Özel Yanıt (Private Replies) API'siyle kişiye özel DM ve kısa yorum cevabı gönderir (kişi başı bekleme süreli). Şikâyet, iş

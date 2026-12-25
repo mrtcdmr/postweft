@@ -8,6 +8,23 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { weeklyExperiment } from "../lib/weekly.mjs";
 
+test("the review page shows the alt text and the AI label, because both are part of the post", async t => {
+  const home = mkdtempSync(join(tmpdir(), "postweft-review-label-"));
+  const env = { ...process.env, POSTWEFT_HOME: home };
+  writeFileSync(join(home, "config.json"), JSON.stringify({ timezone: "UTC" }));
+  for (const f of ["1.jpg", "2.jpg"]) writeFileSync(join(home, f), "x");
+  writeFileSync(join(home, "alt.txt"), "A <red> cup\nThe price\n");
+  const added = spawnSync(process.execPath, ["bin/queue-add.mjs", "--platform", "instagram", "--at", "2030-01-01T10:00", "--review", "week", "--caption", "Hello",
+    "--media", `${join(home, "1.jpg")},${join(home, "2.jpg")}`, "--alt-file", join(home, "alt.txt"), "--ai-label", "yes"], { env, encoding: "utf8" });
+  assert.equal(added.status, 0, added.stderr);
+  const child = spawn(process.execPath, ["bin/review.mjs", "week"], { env, stdio: ["ignore", "pipe", "inherit"] });
+  t.after(async () => { const closed = once(child, "exit"); child.kill(); await closed; rmSync(home, { recursive: true, force: true }); });
+  const html = await (await fetch((await once(child.stdout, "data")).toString().trim())).text();
+  assert.match(html, /<img alt="A &lt;red&gt; cup"[^>]*><p><small>Alt text · A &lt;red&gt; cup/);
+  assert.match(html, /Alt text · The price/);
+  assert.match(html, /With the AI label/);
+});
+
 test("mobile approval freezes media, rejects old previews and queues one platform exactly once", async t => {
   const home = mkdtempSync(join(tmpdir(), "postweft-review-"));
   const env = { ...process.env, POSTWEFT_HOME: home };

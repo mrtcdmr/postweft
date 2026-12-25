@@ -16,7 +16,8 @@ Run a small brand's Instagram, Threads, YouTube Shorts, TikTok and X with an AI 
   and a cleaner voice, in their room or cut out into a drawn world. The recording stays on your machine.
 - **Posting queue with best times.** Each post is a small JSON file. It goes into the next free slot from your own
   "best times" table and is published on time by cron: Instagram (including Trial Reels), Threads and X directly, YouTube Shorts scheduled on
-  YouTube, and TikTok as a draft in your TikTok app (TikTok allows direct posting only for audited apps).
+  YouTube, and TikTok as a draft in your TikTok app (TikTok allows direct posting only for audited apps). Pictures carry alt
+  text, and posts with an AI voice or photo-like AI pictures get the "AI info" label the platforms ask for.
 - **Replies with judgment & keyword DMs.** An AI of your choice (Claude, Codex, Gemini or any command) answers comments on your
   own Instagram, Threads and YouTube posts and Instagram DMs. Optional keyword rules trigger official Instagram Private Reply DMs
   with per-user cooldowns. Complaints, offers and anything unclear are sent to your phone instead, with a suggested answer that one tap sends (iOS and Android, no public server needed).
@@ -252,7 +253,8 @@ OpenAI/Gemini/Edge TTS (`voice`) and `command`.
 | `node bin/reply-dms.mjs [--dry]` | answer Instagram DMs (needs messaging permission; 10 conversations per run, the rest next time) |
 | `node bin/phone-answers.mjs` | does what the buttons in the phone messages say: send a suggested answer, publish a missed post (cron, every minute) |
 | `node bin/summary.mjs [--print]` | last/next 24 hours to your phone |
-| `node bin/queue-add.mjs --platform instagram --media <dir>-slides --caption-file x.txt` | add a carousel |
+| `node bin/queue-add.mjs --platform instagram --media <dir>-slides --caption-file x.txt --alt-file alt.txt` | add a carousel, with one alt text per slide (`--alt "..."` for a single picture) |
+| `... --ai-label yes\|no` | the "AI info" label the platforms want on AI voices, photos and videos that look or sound real; found out by itself for videos and slides built with the templates |
 | `node bin/connect.mjs youtube\|tiktok\|x` | connect an account (the refresh token goes into `.env`) |
 | `node bin/queue-add.mjs --platform youtube --video x.mp4 --title "..." --caption-file x.txt` | add a YouTube Short |
 | `node bin/queue-add.mjs --platform tiktok --video x.mp4 --caption-file x.txt` | add a TikTok (sent to the app as a draft) |

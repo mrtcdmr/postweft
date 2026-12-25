@@ -44,4 +44,10 @@ Limits change; when a publish fails with a limit error, believe the error and up
 ## Everywhere
 - No other brands' names, logos or music you do not own. The built-in music generator makes license-free music.
 - Do not post people's photos, names or private messages without their permission.
-- Accessibility: captions on every video with speech, and alt text for images where the platform allows it.
+- Accessibility: captions on every video with speech, and alt text for images (`--alt`, `--alt-file`): up to 1,000 characters
+  per picture. Instagram takes it for photos and the photos of a carousel, not for Reels and stories; Threads also for videos.
+- AI label (`--ai-label yes`): needed when an AI voice, photo, video or song could be taken for real. That includes a Reel with
+  an AI voice-over. Not needed for drawings, animation, obvious effects and small corrections. Since December 2026 Instagram
+  leaves posts without a needed label out of its recommendations, and an account that keeps doing it as a whole. YouTube
+  also wants it for music made with AI, but not for scripts, captions or a copy of your own voice. TikTok: the switch
+  "AI-generated content" in the app; it cannot be removed after posting.

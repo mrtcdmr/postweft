@@ -10,6 +10,9 @@
 //   node bin/queue-add.mjs --platform instagram --video out/film-b.mp4 --caption-file caption.txt --test launch --opening question
 //        (one opening of the same film as a Trial Reel; queue the other openings with the same --test. bin/analyze-posts.mjs
 //        compares them after three days and tells you which one people stayed for)
+// --alt "What the picture shows" for people who cannot see it; a carousel takes --alt-file with one line per picture.
+// --ai-label yes|no: is there an AI voice, photo or video in it that people could take for real? The platforms want a label
+//        then. For a project of PostWeft this is found out by itself.
 // Without --at the next free slot from slots.json is used. --dry prints the result without saving.
 import { readFileSync, existsSync, readdirSync, statSync } from "node:fs";
 import { resolve, join } from "node:path";
@@ -20,6 +23,7 @@ import { CAROUSEL_LIMITS, trialParams } from "../lib/meta.mjs";
 import { TZ } from "../lib/config.mjs";
 import { validPostingTime } from "../lib/time.mjs";
 import { xTextProblem, xPublishCostUsd } from "../lib/x-text.mjs";
+import { aiParts } from "../lib/ai-label.mjs";
 
 const args = {};
 for (let i = 2; i < process.argv.length; i++) {
@@ -30,6 +34,7 @@ for (let i = 2; i < process.argv.length; i++) {
   else { args[k.slice(2)] = v; i++; }
 }
 const fail = (m) => { console.error(m); process.exit(1); };
+const ALT_LIMIT = 1000;
 const platform = args.platform;
 // --media: a folder or comma-separated files -> carousel (a single file becomes an image or video post)
 let media = [];
@@ -97,6 +102,30 @@ if (kind === "carousel") {
 if ((kind === "reel" || kind === "video") && !item.video) fail("--video is required");
 if (kind === "story" && !item.video && !item.image) fail("--image or --video is required for a story");
 if (kind === "image" && !item.image) fail("--image is required");
+
+// Alt text: Instagram has none for Reels and stories; YouTube, TikTok and text posts have none at all.
+const shown = item.media || [item.image || item.video].filter(Boolean);
+const takesAlt = shown.length && (platform === "threads" || (platform === "instagram" && !["reel", "story"].includes(kind)));
+if (args.alt === true || args["alt-file"] === true) fail("--alt and --alt-file need a value");
+let alt = args["alt-file"] ? readFileSync(args["alt-file"], "utf8").split("\n").map((l) => l.trim()) : args.alt ? [args.alt.trim()] : [];
+while (alt.length > shown.length && !alt.at(-1)) alt.pop(); // empty lines at the end of the file
+if (alt.length && !takesAlt) { console.warn(`note: ${platform} has no alt text for this kind of post; it is left out`); alt = []; }
+if (alt.length && alt.length !== shown.length) fail(`${shown.length} picture(s) but ${alt.length} alt text(s): write one line per picture, in the same order, into --alt-file`);
+const long = alt.findIndex((l) => [...l].length > ALT_LIMIT);
+if (long >= 0) fail(`alt text ${long + 1} is longer than ${ALT_LIMIT} characters`);
+if (alt.some(Boolean)) item.alt = alt;
+else if (takesAlt && (item.image || item.media)) console.warn(`note: no alt text. ${item.media ? "--alt-file FILE with one line per picture" : '--alt "..."'} tells people who cannot see it what is there`);
+
+// AI label
+if (![undefined, "yes", "no"].includes(args["ai-label"])) fail("--ai-label takes yes or no");
+if (args["ai-label"] === "yes") item.aiLabel = true;
+else if (!args["ai-label"] && shown.length) {
+  const parts = shown.map(aiParts), made = [...new Set(parts.flat().filter(Boolean))];
+  if (made.length) {
+    item.aiLabel = true;
+    console.warn(`note: AI label on (AI made: ${made.join(", ")}). Pass --ai-label no when nobody could take any of it for real`);
+  } else if (parts.includes(null)) console.warn("note: no AI label. Pass --ai-label yes when an AI voice, photo or video in it could be taken for real: without the label Instagram stops recommending the post");
+}
 for (const k of Object.keys(item)) if (item[k] == null) delete item[k];
 
 item.at = args.at || nextSlot(platform, item.trial ? "trial_reel" : kind);

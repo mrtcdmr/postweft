@@ -152,7 +152,7 @@ will be posted.
 node bin/queue-add.mjs --platform instagram --video work/<dir>.mp4 --cover work/<dir>.jpg --caption-file work/<dir>.txt
 node bin/queue-add.mjs --platform instagram --video work/<dir>.mp4 --cover work/<dir>.jpg --caption-file work/<dir>.txt --trial manual
 node bin/queue-add.mjs --platform threads --caption-file work/<dir>-threads.txt
-node bin/queue-add.mjs --platform instagram --media work/<dir>-slides --caption-file work/<dir>.txt
+node bin/queue-add.mjs --platform instagram --media work/<dir>-slides --caption-file work/<dir>.txt --alt-file work/<dir>-alt.txt
 node bin/queue-add.mjs --platform youtube --video work/<dir>.mp4 --title "<max 100 chars>" --caption-file work/<dir>-yt.txt
 node bin/queue-add.mjs --platform tiktok --video work/<dir>.mp4 --caption-file work/<dir>-tiktok.txt
 node bin/queue-add.mjs --platform x --caption-file work/<dir>-x.txt --dry
@@ -167,6 +167,17 @@ gets a phone notification with the caption; they paste it and post. Tell the use
 X supports text posts with optional links. Preview the exact text, local time and estimated X API charge with
 `--dry` and ask the user to approve the post and its charge. After approval, pass the previewed time with `--at` and omit `--dry`.
 The published link appears in the daily summary.
+
+**AI label.** Instagram, Threads, YouTube and TikTok want a label on every post with an AI voice, photo or video that people
+could take for real; a spoken AI voice-over counts. Instagram no longer recommends posts that lack it, and the label itself
+costs no reach. For videos and slides built with PostWeft's templates `queue-add` finds this out and switches the label on.
+For everything else (a film from `video/film/`, a file the user sends) you decide: `--ai-label yes` or `--ai-label no`. Ask
+the user when you do not know where a voice or picture comes from. Drawn or animated pictures, the built-in music and a
+recording of a person need no label. TikTok drafts: the user switches it on in the app; the message on the phone says so.
+
+**Alt text.** Pictures on Instagram and Threads get a text for people who cannot see them: `--alt "..."` for one,
+`--alt-file` with one line per slide for a carousel. Say what is there and repeat the words on the picture, in the language
+of the post, without "picture of" and without hashtags.
 
 Without `--at` the post goes to the next free best-time slot from `slots.json`. Add `--dry` to see the slot first and
 tell the user. Record approved changes with platform, date and time in `HANDOFF.md`.
