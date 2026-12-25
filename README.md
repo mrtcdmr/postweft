@@ -246,7 +246,7 @@ OpenAI/Gemini/Edge TTS (`voice`) and `command`.
 | `node bin/queue-add.mjs --platform instagram --video x.mp4 --caption-file x.txt --test launch --opening question` | publish one opening of a film as a Trial Reel; after three days `bin/analyze-posts.mjs` tells you which opening of the test people stayed for |
 | `node bin/queue-add.mjs --platform instagram --video x.mp4 --caption-file x.txt --trial [manual\|auto]` | add an Instagram Trial Reel (tested on non-followers first) |
 | `node bin/publish-queue.mjs` | publish what is due (cron, every 5 min) |
-| `node bin/reply-comments.mjs [--dry]` | answer comments on your own recent posts, and questions below your own answers (15 per run, the rest next time) |
+| `node bin/reply-comments.mjs [--dry]` | answer comments on your own 100 newest posts, and questions below your own answers (15 per run, the rest next time) |
 | `node bin/reply-dms.mjs [--dry]` | answer Instagram DMs (needs messaging permission; 10 conversations per run, the rest next time) |
 | `node bin/summary.mjs [--print]` | last/next 24 hours to your phone |
 | `node bin/queue-add.mjs --platform instagram --media <dir>-slides --caption-file x.txt` | add a carousel |

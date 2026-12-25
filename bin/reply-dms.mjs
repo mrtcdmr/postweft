@@ -13,7 +13,7 @@ import { config, logger, loadState, statePath } from "../lib/config.mjs";
 import { api, apiList, IG_USER, IG_DM_TOKEN } from "../lib/meta.mjs";
 import { askJson, brandFacts } from "../lib/ai.mjs";
 import { mask, safeReply } from "../lib/text.mjs";
-import { notify } from "../lib/notify.mjs";
+import { notify, reading } from "../lib/notify.mjs";
 import { guardSettings, replyGuard } from "../lib/decide.mjs";
 import { withLock } from "../lib/queue.mjs";
 import { today } from "../lib/time.mjs";
@@ -35,7 +35,12 @@ async function run() {
     convs = await apiList("instagram", `/${IG_USER}/conversations`, {
       platform: "instagram", fields: "id,updated_time,messages.limit(10){id,message,from,created_time}", limit: 20,
     }, { token: IG_DM_TOKEN, enough: (rows) => Date.now() - Date.parse(rows.at(-1)?.updated_time) > 24 * 3600e3 }); // latest first
-  } catch (e) { log("ERROR read", e.message); process.exitCode = 1; return; }
+  } catch (e) {
+    log("ERROR read", e.message); process.exitCode = 1;
+    if (!dry) await reading(state, "Instagram messages", e);
+    save(); return;
+  }
+  if (!dry) await reading(state, "Instagram messages", null, { within: "24 hours" });
 
   const mine = (m) => m.from?.id === IG_USER;
   const done = (ids) => { for (const id of ids) state.seen[id] = Date.now(); };

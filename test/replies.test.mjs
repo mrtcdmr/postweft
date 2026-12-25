@@ -22,7 +22,7 @@ const newest = (key) => (a, b) => Date.parse(b[key]) - Date.parse(a[key]);
 const answers = {
   instagram(w, method, path, q, body) {
     if (path === "/brand") return { username: "brand" };
-    if (path === "/brand/media") return { data: w.posts.map((p) => ({ id: p.id, caption: p.text, timestamp: p.at, comments_count: p.comments.length })) };
+    if (path === "/brand/media") return graph(page(w.posts.map((p) => ({ id: p.id, caption: p.text, timestamp: p.at, comments_count: p.comments.length + p.comments.flatMap((c) => c.replies || []).length })), q, 100));
     if (path === "/brand/conversations") return graph(page([...w.conversations].sort(newest("updated_time")), q));
     if (path === "/brand/messages") {
       const c = w.conversations.find((x) => x.messages.data.some((m) => m.from.id === body.recipient.id)), now = new Date().toISOString();
@@ -32,6 +32,7 @@ const answers = {
     }
     const [, id, edge] = path.split("/");
     if (edge === "comments") {
+      if (w.posts.find((x) => x.id === id).broken) return { error: { message: "Unsupported get request" } };
       const p = page([...w.posts.find((x) => x.id === id).comments].sort(newest("timestamp")), q);
       return graph({ ...p, data: p.data.map(({ replies, ...c }) => ({ ...c, ...(replies?.length ? { replies: { data: replies } } : {}) })) });
     }
@@ -43,7 +44,7 @@ const answers = {
   },
   threads(w, method, path, q) {
     if (path === "/me") return { username: "brand" };
-    if (path === "/me/threads" && method === "GET") return { data: w.posts.map((p) => ({ id: p.id, text: p.text, timestamp: p.at })) };
+    if (path === "/me/threads" && method === "GET") return graph(page(w.posts.map((p) => ({ id: p.id, text: p.text, timestamp: p.at })), q, 100));
     if (path === "/me/threads") { w.container = { text: q.get("text"), to: q.get("reply_to_id") }; return { id: "container" }; }
     if (path === "/container") return { status: "FINISHED" };
     if (path === "/me/threads_publish") {
@@ -53,12 +54,17 @@ const answers = {
     }
     const [, id, edge] = path.split("/");
     if (edge === "replies") return graph(page(w.replies.filter((r) => r.replied_to.id === id).sort(newest("timestamp")), q));
-    if (edge === "conversation") return graph(page([...w.replies].sort(newest("timestamp")), q));
+    if (edge === "conversation") return graph(page(w.replies.filter((r) => (r.post || w.posts[0].id) === id).sort(newest("timestamp")), q));
   },
   youtube(w, method, path, q, body) {
     const comment = (c) => ({ id: c.id, snippet: { authorChannelId: { value: c.channel }, authorDisplayName: "@" + c.channel, textOriginal: c.text, publishedAt: c.at } });
     if (path === "/channels") return { items: [{ id: "brand", contentDetails: { relatedPlaylists: { uploads: "uploads" } } }] };
-    if (path === "/playlistItems") return { items: w.videos.map((v) => ({ contentDetails: { videoId: v.id, videoPublishedAt: v.at }, snippet: { title: v.title } })) };
+    if (path === "/playlistItems") {
+      const p = page(w.videos, q);
+      return { items: p.data.map((v) => ({ contentDetails: { videoId: v.id, videoPublishedAt: v.at }, snippet: { title: v.title } })), ...(p.next ? { nextPageToken: p.next } : {}) };
+    }
+    if (path === "/videos") return { items: q.get("id").split(",").map((id) => w.videos.find((v) => v.id === id)).map((v) => ({ id: v.id,
+      statistics: v.off ? {} : { commentCount: String(v.threads.length + v.threads.flatMap((t) => t.replies).length) } })) };
     if (path === "/commentThreads") {
       const p = page(w.videos.find((v) => v.id === q.get("videoId")).threads, q, 100);
       return { items: p.data.map((t) => ({ id: t.id, snippet: { topLevelComment: comment(t), totalReplyCount: t.replies.length },
@@ -78,6 +84,7 @@ const answers = {
   },
 };
 globalThis.fetch = async (url, init = {}) => {
+  if (load().offline && !String(url).startsWith("https://ntfy")) throw new TypeError("fetch failed");
   const u = new URL(url), method = init.method || "GET", form = String(init.body ?? "");
   if (u.host === "oauth2.googleapis.com") return Response.json({ access_token: "test", expires_in: 3600 });
   const body = form.startsWith("{") ? JSON.parse(form) : null;
@@ -245,4 +252,61 @@ test("Threads: questions below the first level are answered where they were aske
   for (let i = 0; i < 2; i++) assert.equal(s.run("bin/reply-comments.mjs").status, 0);
   assert.deepEqual(s.calls("threads", (c) => c.method === "POST" && c.path === "/me/threads").map((c) => [c.query.reply_to_id, c.query.text]),
     [["q1", "Answer to How long does it take?"], ["c4", "Answer to Decaf too?"]]);
+});
+
+test("a question below a post of last month is answered, and quiet posts are not read again and again", (t) => {
+  const posts = Array.from({ length: 60 }, (_, i) => ({ id: "post" + i, text: "Post " + i, at: ago(600 + i * 720), comments: i % 2 ? [] : [by("ayla", "early" + i, 9000, "Nice")] }));
+  posts[40].comments.push(...Array.from({ length: 17 }, (_, i) => by("reader" + i, "late" + i, 300 - i, "Is it back in stock?")));
+  posts[33].broken = true;
+  posts[33].comments.push(by("mert", "unreadable", 20, "Hello?"));
+  const s = setup(t, { posts }, instagram), read = () => s.calls("instagram", (c) => c.path.endsWith("/comments")).map((c) => c.path.split("/")[1]);
+  assert.equal(s.run("bin/reply-comments.mjs").status, 0);
+  assert.equal(answered(s).length, 15, "a post that cannot be read does not hide the others");
+  assert.equal(s.run("bin/reply-comments.mjs").status, 0);
+  assert.equal(answered(s).length, 17, "the post is read again as long as somebody waits below it");
+  s.run("bin/reply-comments.mjs"); // our own answers have changed the number once more
+  const before = read().length;
+  s.run("bin/reply-comments.mjs");
+  assert.deepEqual(read().slice(before).sort(), ["post0", "post10", "post12", "post14", "post2", "post33", "post4", "post6", "post8"], "the newest with comments, and the broken one");
+  const w = s.read("world.json");
+  w.posts[59].comments.push(by("ece", "new", 5, "Do you ship to Izmir?"));
+  s.put("world.json", w);
+  s.run("bin/reply-comments.mjs");
+  assert.deepEqual(answered(s).slice(17), ["new"]);
+  assert.equal(s.calls("phone").length, 0);
+});
+
+test("Threads gives no numbers, so older posts are read in turn", (t) => {
+  const posts = Array.from({ length: 48 }, (_, i) => ({ id: "post" + i, text: "Post " + i, at: ago(600 + i * 720) }));
+  const s = setup(t, { posts, replies: [{ ...by("ayla", "q", 30, "Open today?"), post: "post44", replied_to: { id: "post44" } }] }, { threads: { apiBase: "https://threads.example" } });
+  for (let i = 0; i < 5; i++) assert.equal(s.run("bin/reply-comments.mjs").status, 0);
+  const read = s.calls("threads", (c) => c.path.endsWith("/conversation")).map((c) => c.path.split("/")[1]);
+  assert.equal(read.length, 5 * 25);
+  assert.equal(new Set(read).size, 48, "every post had its turn");
+  assert.deepEqual(s.calls("threads", (c) => c.method === "POST" && c.path === "/me/threads").map((c) => c.query.reply_to_id), ["q"]);
+});
+
+test("YouTube: a question below an old video is found, and a video without comments costs nothing", (t) => {
+  const videos = Array.from({ length: 70 }, (_, i) => ({ id: "video" + i, title: "Video " + i, at: ago(600 + i * 1440), threads: [], off: i === 3 }));
+  videos[64].threads.push({ id: "thread", channel: "ayla", text: "Which song is this?", at: ago(40), replies: [] });
+  const s = setup(t, { videos }, { youtube: {} });
+  for (let i = 0; i < 2; i++) assert.equal(s.run("bin/reply-comments.mjs").status, 0);
+  assert.deepEqual(s.calls("youtube", (c) => c.method === "POST").map((c) => c.body.snippet.parentId), ["thread"]);
+  const read = s.calls("youtube", (c) => c.path === "/commentThreads").map((c) => c.query.videoId);
+  assert.ok(!read.includes("video3") && !read.includes("video20"));
+});
+
+test("when comments or messages cannot be read, the phone hears it once, and once more when it works again", (t) => {
+  const s = setup(t, { offline: true, posts: [{ id: "post", text: "New roast", at: ago(90), comments: [by("ayla", "c1", 20, "Open today?")] }], conversations: [] }, instagram);
+  const phone = () => s.calls("phone").map((c) => c.body.title), both = () => { s.run("bin/reply-comments.mjs"); s.run("bin/reply-dms.mjs"); };
+  both(); both();
+  assert.deepEqual(phone(), [], "a short interruption is nobody's business");
+  both(); both(); both();
+  assert.deepEqual(phone(), ["Instagram comments cannot be read", "Instagram messages cannot be read"]);
+  assert.match(s.run("bin/summary.mjs", "--print").stdout, /Instagram comments cannot be read since .* UTC/);
+  s.put("world.json", { ...s.read("world.json"), offline: false });
+  both(); both();
+  assert.doesNotMatch(s.run("bin/summary.mjs", "--print").stdout, /cannot be read/);
+  assert.deepEqual(phone().slice(2), ["Instagram comments: works again", "Instagram messages: works again"]);
+  assert.deepEqual(answered(s), ["c1"], "what came in meanwhile is answered");
 });

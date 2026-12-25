@@ -50,7 +50,7 @@
   },
 
   "replies": {
-    "comments": { "dailyLimit": 40, "perThread": 3 },
+    "comments": { "dailyLimit": 40, "perThread": 3, "posts": 100 },
     "dms": { "dailyLimit": 40, "perConversation": 6 }
   },
 
