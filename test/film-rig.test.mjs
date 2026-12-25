@@ -86,6 +86,11 @@ test("the check names every part that a character loses on screen, with the seco
   ]);
   film(`hero.draw(x, t, { x: 540, y: 900 }, (part) => { for (const n of ["body", "mouth", "foot", "stamp", "hat"]) part(n, () => x.fill()); });`);
   assert.deepEqual(check(), ["parts        hero: complete whenever in the picture"]);
+  film(`hero.draw(x, t, { x: 540, y: 900 }, (part) => {
+    for (const n of ["body", "mouth", "foot", "hat"]) part(n, () => x.fill());
+    part("stamp", (u) => { x.globalAlpha = u; x.fill(); });
+  });`);
+  assert.deepEqual(check(), ["parts        hero: complete whenever in the picture"], "a part that fades in is there from its first frame");
   film(`hero.draw(x, t, { x: 540, y: 900 }, (part) => part("mouht", () => x.fill()));`);
   assert.match(run().stderr, /hero has no part "mouht"; it has: body, mouth/);
   put("picture/film.js", "exports.render = () => {};");
