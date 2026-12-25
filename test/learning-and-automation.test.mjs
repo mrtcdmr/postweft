@@ -307,6 +307,30 @@ test("72-hour analysis asks again tomorrow when Instagram has no views yet, inst
   });
 });
 
+test("--recheck rates old records by their own kind, asks for the missing views and names the lessons that rest on one post", async () => {
+  const old = (id, kind, value, baseline, outcome) => ({ platform: "instagram", id, kind, metric: "views", value, baseline, multiplier: Math.round((value / baseline) * 10) / 10, outcome, firstLine: id });
+  // the photos were compared with Reels; r5 was saved while Instagram had no views yet
+  const analyses = [old("p1", "image", 98, 300, "miss"), old("p2", "image", 81, 90, "normal"), old("p3", "image", 63, 78, "normal"), old("p4", "image", 300, 280, "normal"),
+    old("r1", "reel", 900, 300, "hit"), old("r2", "reel", 1000, 310, "hit"), old("r3", "reel", 2600, 320, "hit"), old("r4", "reel", 1100, 330, "hit"), old("r5", "reel", 0, 81, "miss"), old("c1", "carousel", 83, 22, "hit")];
+  await analyzing({ media: [igPost("r5", 500, "REELS", 950), igPost("new", 90, "REELS", 700)], analyses }, async ({ dir, run, memory, asked, phone }) => {
+    const mem = memory(), pick = (list) => list.map((a) => [a.id, a.value, a.baseline, a.outcome]);
+    mem.lessons.push({ id: "l-one", platform: "instagram", lesson: "No photos", sourceId: "p1", status: "approved" }, { id: "l-openings", platform: "instagram", lesson: "Start with the object", status: "approved" }, { id: "l-no", platform: "instagram", lesson: "No Reels", sourceId: "r5", status: "rejected" });
+    writeMemory(mem, join(dir, "state/memory.json"));
+    const before = memory(), dry = await run("--recheck", "--dry");
+    assert.deepEqual(memory(), before, "--dry saves nothing");
+    const result = await run("--recheck");
+    assert.deepEqual(result, dry);
+    assert.deepEqual(pick(result.changed), [["p1", 98, 90, "normal"], ["p4", 300, 90, "hit"], ["r1", 900, 1000, "normal"], ["r2", 1000, 1000, "normal"], ["r4", 1100, 1000, "normal"], ["r5", 950, 1000, "normal"], ["c1", 83, null, "unrated"]]);
+    assert.deepEqual(result.changed[0].was, { value: 98, baseline: 300, multiplier: 0.3, outcome: "miss" }, "what it said before is kept");
+    assert.deepEqual(result.lessons.map((l) => l.id), ["l-one"]);
+    assert.deepEqual(pick(memory().analyses).slice(-2), [["r5", 950, 1000, "normal"], ["c1", 83, null, "unrated"]], "the new post waits for a normal run");
+    assert.equal(memory().lessons[0].status, "approved", "the user decides about lessons");
+    assert.deepEqual((await run("--recheck")).changed, []);
+    assert.match(await runNode(["bin/analyze-posts.mjs", "--recheck"], dir), /Nothing changed[\s\S]*l-one[\s\S]*rests on one post[\s\S]*reject l-one/);
+    assert.deepEqual([asked().length, phone().length], [0, 0]);
+  });
+});
+
 test("niche outlier scanner: median math, Business Discovery CLI, and #10 error hint", async () => {
   const now = Date.now();
   const d = (days) => new Date(now - days * 86_400_000).toISOString();

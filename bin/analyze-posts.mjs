@@ -9,6 +9,8 @@
 // other after 72 hours, and your phone hears which one people stayed for. A close race waits for up to a week.
 // Usage:
 //   node bin/analyze-posts.mjs [--dry] [--all] [--no-ai] [--json] [instagram|threads|youtube]
+//   node bin/analyze-posts.mjs --recheck [--dry] [--json]   rate the saved posts again by their own kind, measure again what was
+//                              saved without views, and list the lessons that rest on a single post (once, after an update)
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { config, env, logger, QUEUE } from "../lib/config.mjs";
@@ -19,7 +21,7 @@ import { notify, notifyChunked } from "../lib/notify.mjs";
 import { addLesson, normKey, readMemory, recordAnalysis, writeMemory } from "../lib/memory.mjs";
 import { readQueue } from "../lib/queue.mjs";
 import { judgeOpenings, openingLesson, openingReport, openingRow, readyTests, TRIAL_METRICS } from "../lib/openings.mjs";
-import { buildStylePrompt, classifyPost, firstLine, instagramShortcode, pickMaturePosts, resultsReport, STYLES, styleLessons, unmeasured } from "../lib/analyze.mjs";
+import { buildStylePrompt, classifyPost, firstLine, instagramShortcode, pickMaturePosts, rerate, resultsReport, STYLES, styleLessons, unmeasured } from "../lib/analyze.mjs";
 
 const dry = process.argv.includes("--dry");
 const all = process.argv.includes("--all");
@@ -128,6 +130,27 @@ async function measure(post) {
 }
 
 const mem = readMemory();
+
+if (process.argv.includes("--recheck")) {
+  const before = new Map();
+  for (const a of mem.analyses.filter((x) => x.value === 0 && x.metric === "views" && x.platform !== "youtube")) {
+    try {
+      const { metric, value } = await measure(a);
+      if (metric === "views" && value) { before.set(a, 0); a.value = value; }
+    } catch (e) { log("ERROR metrics", a.platform, a.id, e.message.split("\n")[0]); }
+  }
+  const changed = rerate(mem.analyses, before), lessons = mem.lessons.filter((l) => l.sourceId && l.status !== "rejected");
+  if (!dry && changed.length) writeMemory(mem);
+  const say = (x) => `${x.value}/${x.baseline ?? "-"} ${x.outcome}`;
+  if (asJson) console.log(JSON.stringify({ changed, lessons }, null, 2));
+  else {
+    console.log(changed.length ? `${changed.length} of ${mem.analyses.length} saved posts are rated differently${dry ? " (--dry: nothing saved)" : ""}:` : "Nothing changed: every saved post is rated by its own kind.");
+    for (const a of changed) console.log(`[${a.platform}] ${a.kind}: ${say(a.was)} -> ${say(a)} | ${a.firstLine}`);
+    for (const l of lessons) console.log(`Lesson [${l.id}] (${l.status}) rests on one post, which proves nothing: ${l.lesson}\n  Take it back with: node bin/memory.mjs reject ${l.id}`);
+  }
+  process.exit();
+}
+
 const known = [...mem.analyses]; // what this run has measured counts for the posts after it
 const fresh = [], results = [], texts = new Map();
 const now = Date.now();
@@ -170,7 +193,7 @@ for (const [platform, enabled, loader] of sources) {
     let pool = known.filter((a) => same(a) && a.metric === measured.metric).map((a) => a.value).slice(-30);
     if (pool.length < 2 && platform === "instagram" && measured.metric === "engagement") // likes and comments come with the list
       pool = posts.filter((x) => same(x) && now - Date.parse(x.at) >= 72 * 3_600_000).map((x) => (x.likes || 0) + (x.comments || 0));
-    const cls = classifyPost(measured, pool, { floors: measured.metric === "engagement" ? { hit: 4, baseline: 3 } : { hit: 20, baseline: 10 } });
+    const cls = classifyPost(measured, pool);
 
     const entry = {
       id: measured.id,

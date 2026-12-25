@@ -254,6 +254,7 @@ OpenAI/Gemini/Edge TTS (`voice`) and `command`.
 | `node bin/queue-add.mjs --platform x --caption-file x.txt --dry` | preview an X text post, including its time and estimated publish charge |
 | `node bin/insights.mjs [--days 60] [--weekly] [--json]` | best posts, formats, days/hours and weekly experiments (read-only) |
 | `node bin/analyze-posts.mjs [--dry] [--all]` | 72-hour results next to the account's median for the same kind of post; a style of post (at least five posts) that clearly gets more or fewer views becomes a lesson to approve, a single post never does |
+| `node bin/analyze-posts.mjs --recheck [--dry]` | once after an update: rate the saved posts again by their own kind, measure again what was saved without views, list the lessons that rest on a single post |
 | `node bin/memory.mjs [summary\|approve\|reject\|add-lesson]` | inspect and approve/reject shared learning memory (hooks, topics, lessons) |
 | `node bin/scan-niche.mjs [--dry] [--no-ai]` | scan niche Business/Creator Reels via official Business Discovery API for `>= 3x` outliers |
 | `node bin/verify-copy.mjs [--platform <p>] [--ad-safe] [--timeline <dir>] [--ai] <file\|text>` | guardrail, ad-safety ("yellow-dollar") and optional AI claim check before TTS or publishing |
