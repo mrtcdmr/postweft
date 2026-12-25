@@ -6,7 +6,8 @@ const frame = require("./lib/frame"),
   M = require("./lib/m"),
   T = require("./lib/tex"),
   Y = require("./lib/type"),
-  K = require("./lib/say");
+  K = require("./lib/say"),
+  rig = require("./lib/rig");
 const { film, LANG, W, H } = frame;
 const ROOT = path.join(__dirname, "..");
 const read = (f) => JSON.parse(fs.readFileSync(path.join(ROOT, "build", LANG, f), "utf8"));
@@ -176,6 +177,8 @@ const since = (mark, t, d = 0.3) => {
   const u = t - at(mark) + 1e-6; // it is there in the very frame of the mark, because that frame may be a cut
   return u < 0 ? 0 : d > 0 ? M.E.outC(Math.min(1, u / d)) : 1;
 };
+// a character with joints, lengths that never change and a list of parts, see lib/rig.js. Make it once, outside of the scenes
+const skeleton = (name, o) => rig.skeleton(name, o, at);
 // the film's own picture at an earlier second, drawn once and kept: for an ending that gathers what was seen
 const past = (s) =>
   T.memo("past" + s, () => {
@@ -211,6 +214,8 @@ module.exports = {
   seen,
   since,
   past,
+  skeleton,
+  chain: rig.chain,
   layer,
   blit,
   masked,

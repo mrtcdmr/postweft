@@ -136,8 +136,9 @@ class Version:
         jobs = [*more, ("sheet.py", f, sheet, every), ("cuts.py", f, cuts), ("pace.py", f)]
         with ThreadPoolExecutor(4) as p:
             text = p.submit(run, "node", ROOT / "checks/text.js", step, env=s.env, quiet=True)
+            body = p.submit(run, "node", ROOT / "checks/parts.js", env=s.env, quiet=True)
             found = "".join(p.map(lambda j: s.py(ROOT / "checks" / j[0], *j[1:], quiet=True), jobs))
-            print(f"{s.name}\n{found}{text.result()}look at      {sheet}")
+            print(f"{s.name}\n{found}{body.result()}{text.result()}look at      {sheet}")
         if cuts.exists():
             print(f"             {cuts}")
 

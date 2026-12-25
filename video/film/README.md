@@ -44,4 +44,26 @@ Gerisi ortak altyapıdır; çoğu filmde dokunmak gerekmez.
 | `loudness`, `max_mb` | Hedef ses düzeyi (LUFS) ve bir videonun en büyük boyutu |
 | `ad` | `true`: yazılar ücretli reklamın daha dar güvenli alanına göre denetlenir |
 
+## Karakter
+
+Kolu, bacağı ya da kuyruğu olan her şeye bir iskelet ver (`picture/lib/rig.js`). Nasıl göründüğünü film çizer; iskelet yalnız eklemleri, hiç değişmeyen uzunlukları ve parça listesini tutar.
+
+```js
+const hero = F.skeleton("hero", {
+  bones: { back: { len: 90, r: -1.57 }, arm: { on: "back", at: 0.9, len: 52, r: 2.2 }, hand: { on: "arm", len: 46, r: -0.4 } },
+  parts: { body: 0, mouth: 0, hand: 0, stamp: "turn" }, // ne zamandan beri var: saniye ya da işaret
+});
+const at = { x: 540, y: 1300, k: 2.4 };
+const J = (at.pose = hero.pose({ back: 0.1 }, { hand: hero.local(at, [700, 900]) })); // el resimdeki bu noktaya gider
+hero.draw(x, t, at, (part) => {
+  part("body", () => { /* J.back.x0 … J.back.x */ });
+  part("hand", () => { /* J.hand.x, J.hand.y */ });
+});
+```
+
+- El yetişemediği yere uzamaz; `J.hand.miss` ne kadar eksik kaldığını söyler. O zaman karakter yaklaşsın ya da eşya ona gelsin.
+- Kuyruk ve ip için `F.chain(x, y, boy, (s) => açı)`: toplam boyu hep aynı.
+- Bir parça ancak zamanı gelince çizilir ve sonra her çekimde kalır. Eşya kolların arasındaysa karakteri aynı karede iki kez çiz (önce gövde, sonra ön kol).
+- `check` ve `draft`, karakter ekrandayken çizilmemiş parçayı saniyesiyle yazar: `parts 4.00–5.10 s hero has no "mouth"`. Bilerek görünmeyen parçayı `hide: ["mouth"]` ile söyle (karakter arkasını dönmüşse).
+
 Bilgisayar yavaşsa aynı anda üretilen parça sayısı: `FILM_JOBS=2 python3 make.py picture`.
