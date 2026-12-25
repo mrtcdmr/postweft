@@ -2,7 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync, spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdtempSync, readFileSync, writeFileSync, rmSync, readdirSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { weeklyExperiment } from "../lib/weekly.mjs";
@@ -72,6 +73,74 @@ test("mobile approval freezes media, rejects old previews and queues one platfor
   assert.equal((await post(approve)).status, 409);
   assert.equal(JSON.parse(readFileSync(file)).status, "cancelled");
   assert.deepEqual(list(at), []);
+});
+
+test("a film is shown after the assistant has fixed what it found itself, and notes keep the second", async t => {
+  const home = mkdtempSync(join(tmpdir(), "postweft-film-review-"));
+  const env = { ...process.env, POSTWEFT_HOME: home };
+  const run = (args, expected = 0) => {
+    const res = spawnSync(process.execPath, ["bin/review.mjs", "launch", ...args], { env, encoding: "utf8" });
+    assert.equal(res.status, expected, res.stderr); return expected ? res.stderr : res.stdout;
+  };
+  writeFileSync(join(home, "config.json"), JSON.stringify({ timezone: "UTC" }));
+  mkdirSync(join(home, "film/out"), { recursive: true });
+  const video = join(home, "film/out/shop-tr-tall-draft.mp4"), found = join(home, "film/review.md");
+  writeFileSync(video, "first cut");
+
+  // the page is the last look of the user, not the first look of anybody
+  assert.match(run(["--film", video], 1), /Look at the film yourself first/);
+  writeFileSync(found, "# Round 1\n- 4.2 s: the stamp is gone after the cut → drawn from the mark on\n- 7 s: words over the face\n");
+  assert.match(run(["--film", video], 1), /Not fixed yet: 7 s: words over the face/);
+  writeFileSync(found, "# Round 1\n- 4.2 s: the stamp is gone after the cut → drawn from the mark on\n- 7 s: words over the <face> -> moved up\n- The end is slow → 2 s shorter\n");
+  run(["--film", video, "--title", "Shop <film>"]);
+
+  const child = spawn(process.execPath, ["bin/review.mjs", "launch"], { env, stdio: ["ignore", "pipe", "inherit"] });
+  t.after(async () => {
+    if (child.exitCode === null && child.signalCode === null) { const closed = once(child, "exit"); child.kill(); await closed; }
+    rmSync(home, { recursive: true, force: true });
+  });
+  const base = (await once(child.stdout, "data"))[0].toString().trim();
+  const view = async (query = "") => (await fetch(base + query, { headers: { "Accept-Language": "en" } })).text();
+  let html = await view();
+  assert.match(html, /Shop &lt;film&gt;/);
+  assert.match(html, /4\.2 s[\s\S]*the stamp is gone after the cut[\s\S]*drawn from the mark on[\s\S]*words over the &lt;face&gt;[\s\S]*2 s shorter/);
+  const media = new URL(html.match(/<video[^>]* src="([^"#]+)/)[1], base);
+  assert.equal(await (await fetch(media)).text(), "first cut");
+
+  // one small script reads the second; the policy names exactly this one
+  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+  assert.equal(scripts.length, 1);
+  const policy = (await fetch(base)).headers.get("content-security-policy");
+  assert.match(policy, /default-src 'none'/);
+  assert.ok(policy.includes(`script-src 'sha256-${createHash("sha256").update(scripts[0][1]).digest("base64")}';`));
+  assert.doesNotMatch(scripts[0][1], /fetch|XMLHttp|innerHTML|cookie|storage|location/i);
+
+  const action = () => new URL(html.match(/action="(note\/[^"]+)"/)[1], base);
+  const note = (url, body, origin = new URL(base).origin) => fetch(url, { method: "POST", redirect: "manual", headers: { Origin: origin }, body: new URLSearchParams(body) });
+  const res = await note(action(), { at: "12.4", text: "Kuyruk uzuyor <b>" });
+  assert.equal(res.status, 303);
+  html = await (await fetch(new URL(res.headers.get("location"), base))).text();
+  assert.match(html, /src="[^"]+#t=12\.4"/, "the film goes on where the note was written");
+  assert.match(html, /12\.4 s[\s\S]*Kuyruk uzuyor &lt;b&gt;/);
+  assert.equal((await note(action(), { at: "3", text: "Too fast" })).status, 303);
+  for (const [body, status] of [[{ at: "", text: "no second" }, 400], [{ at: "-1", text: "x" }, 400], [{ at: "5", text: "  " }, 400], [{ at: "5", text: "x".repeat(30000) }, 413]])
+    assert.equal((await note(action(), body)).status, status);
+  assert.equal((await note(action(), { at: "5", text: "x" }, "https://example.org")).status, 403);
+  assert.match(run(["--notes"]), /shop-tr-tall\n +n2 +3\.0 s +Too fast\n +n1 +12\.4 s +Kuyruk uzuyor <b>/, "in the order of the film");
+
+  // a new version has to answer every note, and keeps them
+  writeFileSync(video.replace("-draft", ""), "second cut");
+  assert.match(run(["--film", video.replace("-draft", "")], 1), /Answer the open notes first: n2 .* n1/);
+  run(["--done", "n1", "The tail keeps its length"]);
+  run(["--done", "n2", "Slower from 2.6 s"]);
+  run(["--done", "n9", "?"], 1);
+  const old = action();
+  run(["--film", video.replace("-draft", ""), "--title", "Shop"]);
+  html = await view();
+  assert.equal([...html.matchAll(/<article/g)].length, 1, "the draft and the finished film are the same film");
+  assert.match(html, /Kuyruk uzuyor[\s\S]*The tail keeps its length/);
+  assert.equal((await note(old, { at: "1", text: "late" })).status, 409, "a note for a version that is gone");
+  assert.equal((await fetch(media)).status, 404);
 });
 
 test("weekly report compares matching formats and metrics, even with sparse or mixed data", () => {

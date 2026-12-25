@@ -67,6 +67,10 @@ the link can approve while the process runs. Use local media files. To revise th
 timeline, run `bash video/build.sh work/my-video --skip-frames` and repeat the staging commands. Refresh the page
 to review the new version. Approved media stays in the data directory's `reviews/` folder.
 
+Films from `video/film/` can be shown on the same page with `node bin/review.mjs NAME --film FILE`. While you watch, write a
+note; it keeps the second at which you began to write. The assistant has to list and fix what it found itself first, and
+it answers every note before the next version appears.
+
 Ask the assistant “What's scheduled for Friday?”, “Move that reel to Saturday at eleven” or “Cancel just X”.
 It uses `node bin/queue.mjs list [YYYY-MM-DD]`, `move ID YYYY-MM-DDTHH:MM` and `cancel ID` in the account time zone.
 For next week's plan, `node bin/insights.mjs --weekly` compares opening lines within each platform and format.

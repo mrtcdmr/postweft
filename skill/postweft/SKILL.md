@@ -179,6 +179,10 @@ can review and approve while the server is running. For X, point out the estimat
 approve it along with the post. Use the phone button for per-platform approval, then check
 `node bin/queue.mjs list` and update the handoff. A button approval already schedules that post.
 
+A film from `video/film/` goes on the same page before there is any post: `node bin/review.mjs NAME --film FILE`.
+First write down what you found wrong yourself and fix it (`review.md`, see `references/promo-film.md`); the page is
+the user's last look. Their notes keep the second of the film: `node bin/review.mjs NAME --notes`.
+
 For “turn the music down”, lower `MUSIC_LEVEL` in the video's timeline, rebuild with `--skip-frames`, and stage
 the changed media again with the same review name and platforms. Ask the user to refresh the same page. Old
 revisions cannot be approved. If a post is already queued, confirm which scheduled entry to cancel before

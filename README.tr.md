@@ -63,6 +63,10 @@ ve saati kontrol et, istediğin platformun onay düğmesine dokun. Sunucu açık
 Önizlemede yerel medya dosyalarını kullan. “Müziği biraz kıs” dediğinde asistan sesi değiştirip yeni sürümü
 aynı adla hazırlar. Sayfayı yenileyerek dinleyebilirsin. Onaylanan medya veri dizinindeki `reviews/` altında saklanır.
 
+`video/film/` ile yapılan filmler de aynı sayfada görünür: `node bin/review.mjs AD --film DOSYA`. İzlerken not yazarsın, not
+yazmaya başladığın saniyeyle kaydedilir. Asistan önce kendi bulduğu hataları yazıp düzeltmek zorundadır; her notunu
+cevaplamadan da yeni sürümü sayfaya koyamaz.
+
 “Cuma ne paylaşacağız?”, “Videoyu cumartesi 11’e taşı” ve “Yalnızca X gönderisini iptal et” diyebilirsin.
 Asistan hesap saat diliminde `node bin/queue.mjs list [YYYY-MM-DD]`, `move ID YYYY-MM-DDTHH:MM` ve `cancel ID`
 komutlarını kullanır. Haftalık değerlendirme için `node bin/insights.mjs --weekly` aynı platform ve biçimdeki

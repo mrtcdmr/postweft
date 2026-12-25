@@ -1,22 +1,73 @@
-// A private, mobile-friendly review link. Only an explicit POST approves one exact platform revision.
+// A private, mobile-friendly review link for posts and films. Only an explicit POST approves one exact platform revision.
+//   node bin/review.mjs NAME [host] [port]                                  open the page
+//   node bin/review.mjs NAME --film out/x-draft.mp4 [--cover x.jpg] [--title T] [--found review.md]
+//       put a film on it. The page is the user's last look, so the list of what you found and fixed yourself comes first
+//   node bin/review.mjs NAME --notes                                        what the user wrote, with the second of the film
+//   node bin/review.mjs NAME --done n3 "The tail keeps its length"          answer a note
 import { createServer } from "node:http";
-import { createReadStream, statSync } from "node:fs";
-import { randomBytes } from "node:crypto";
-import { extname } from "node:path";
+import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
+import { createHash, randomBytes } from "node:crypto";
+import { dirname, extname, join, resolve } from "node:path";
 import { pipeline } from "node:stream/promises";
-import { approveReview, assets, mediaTypes, reviews } from "../lib/review.mjs";
+import { parseArgs } from "node:util";
+import { addNote, answerNote, approveReview, assets, films, inOrder, mediaTypes, noteTime, reviews, stageFilm } from "../lib/review.mjs";
 import { config } from "../lib/config.mjs";
 import { readQueue } from "../lib/queue.mjs";
 import { xPublishCostUsd } from "../lib/x-text.mjs";
 
-const [name, host = "127.0.0.1", port = "0"] = process.argv.slice(2);
-if (!reviews(name).length) throw new Error("Create a post with queue-add --review NAME first.");
+const { values: opt, positionals: [name, ...rest] } = parseArgs({ allowPositionals: true, options: {
+  film: { type: "string" }, cover: { type: "string" }, title: { type: "string" }, found: { type: "string" }, notes: { type: "boolean" }, done: { type: "string" } } });
+if (opt.film || opt.notes || opt.done) {
+  try {
+    if (opt.film) {
+      const video = resolve(opt.film), list = opt.found || join(dirname(video), "../review.md");
+      const { film, fixed } = await stageFilm(name, { video, cover: opt.cover && resolve(opt.cover), title: opt.title, found: existsSync(list) ? readFileSync(list, "utf8") : "" });
+      console.log(`${film}: ready for the last look, ${fixed.length} thing(s) found and fixed before`);
+    }
+    if (opt.done) await answerNote(name, opt.done, rest.join(" "));
+    if (opt.notes) for (const f of films(name)) {
+      console.log(f.film);
+      for (const n of inOrder(f.notes)) console.log(`  ${n.id.padEnd(4)} ${noteTime(n.at).padStart(7)}  ${n.text.replace(/\s+/g, " ")}${n.done ? `  → ${n.done}` : ""}`);
+    }
+    process.exit(0);
+  } catch (e) { console.error(e.message); process.exit(1); }
+}
+const [host = "127.0.0.1", port = "0"] = rest;
+const posts = () => { try { return reviews(name); } catch (e) { if (e.code === "ENOENT") return []; throw e; } };
+if (!posts().length && !films(name).length) throw new Error("Create a post with queue-add --review NAME or add a film with --film FILE first.");
 const root = "/" + randomBytes(24).toString("base64url") + "/";
 const esc = value => String(value).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
-function page(drafts, tr) {
+// The only script of the page: it reads the second of the film into the note. While a note is being written the second stays.
+const SCRIPT = `for (const film of document.querySelectorAll("[data-film]")) {
+  const video = film.querySelector("video"), at = film.querySelector("[name=at]"), text = film.querySelector("[name=text]");
+  let hold = false;
+  text.addEventListener("focus", () => { hold = true; });
+  text.addEventListener("blur", () => { hold = text.value !== ""; });
+  for (const e of ["timeupdate", "seeked"]) video.addEventListener(e, () => { if (!hold) at.value = video.currentTime.toFixed(1); });
+}`;
+const SCRIPT_HASH = createHash("sha256").update(SCRIPT).digest("base64");
+
+function filmCard(f, label, last) {
+  const time = at => esc(label(noteTime(at), at == null ? "" : `${at.toFixed(1).replace(".", ",")} sn`));
+  const start = last.film === f.film ? Number(last.at) || 0 : 0;
+  const notes = inOrder(f.notes).map(n => `<li><b>${time(n.at)}</b> ${esc(n.text)}${n.done ? `<br><i>✓ ${esc(n.done)}</i>` : ""}</li>`).join("");
+  const fixed = f.fixed.map(x => `<li>${x.at == null ? "" : `<b>${time(x.at)}</b> `}${esc(x.problem)}<br><i>✓ ${esc(x.fix)}</i></li>`).join("");
+  return `<article data-film id="${esc(f.film)}"><h2>${esc(f.title)}</h2>
+    <video controls playsinline preload="metadata"${f.cover ? ` poster="media/${f.revision}/1"` : ""} src="media/${f.revision}/0${start ? `#t=${start}` : ""}"></video>
+    ${f.draft ? `<p>${label("Draft: small and ten pictures a second on purpose.", "Taslak: bilerek küçük ve saniyede on kare.")}</p>` : ""}
+    <form method="post" action="note/${f.revision}">
+      <label>${label("Second", "Saniye")} <input name="at" type="number" inputmode="decimal" min="0" step="0.1" value="${start}" required></label>
+      <textarea name="text" rows="3" maxlength="1000" required placeholder="${label("What do you see at this moment?", "Bu anda ne görüyorsun?")}"></textarea>
+      <button>${label("Add note", "Notu ekle")}</button></form>
+    ${notes ? `<h3>${label("Your notes", "Notların")}</h3><ul>${notes}</ul>` : ""}
+    <details><summary>${label("Found and fixed before you saw it", "Sana göstermeden önce bulunup düzeltilenler")} (${f.fixed.length})</summary><ul>${fixed}</ul></details></article>`;
+}
+
+function page(drafts, tr, last) {
   const label = (english, turkish) => tr ? turkish : english;
   const queue = readQueue();
+  const list = films(name).map(f => filmCard(f, label, last)).join("");
   const cards = drafts.map(({ item, revision, timezone }) => {
     const paths = assets(item);
     const media = paths.map((f, i) => {
@@ -39,12 +90,20 @@ function page(drafts, tr) {
   return `<!doctype html><html lang="${tr ? "tr" : "en"}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
     <title>PostWeft · Review</title><style>*{box-sizing:border-box}body{background:#f4f3ed;color:#183b38;font:1rem/1.5 Inter,system-ui,sans-serif;max-width:44rem;margin:auto;padding:1rem}
     h1{font:2.6rem Georgia,serif}article{background:#fff;padding:1.25rem;margin:1rem 0;border-radius:1rem;overflow-wrap:anywhere}h2{text-transform:capitalize;margin-top:0}small{font-weight:400}
-    video,img{display:block;max-width:100%;max-height:58vh;margin:.5rem auto}p{white-space:pre-wrap}button{background:#18534c;color:white;border:0;border-radius:.5rem;padding:.9rem 1.2rem;font:inherit;cursor:pointer}</style>
-    <main><h1>${label("Review posts", "Gönderi önizlemesi")}</h1>${config.demo ? `<p>${label("Account-free demo. Approval adds the post to the demo queue.", "Hesapsız deneme. Onayladığın gönderi deneme kuyruğuna eklenir.")}</p>` : ""}${cards}</main></html>`;
+    video,img{display:block;max-width:100%;max-height:58vh;margin:.5rem auto}p{white-space:pre-wrap}button{background:#18534c;color:white;border:0;border-radius:.5rem;padding:.9rem 1.2rem;font:inherit;cursor:pointer}
+    input,textarea{font:inherit;color:inherit;border:1px solid #a9b8b4;border-radius:.5rem;padding:.6rem}input{width:6rem}textarea{display:block;width:100%;margin:.6rem 0}
+    ul{padding-left:1.1rem}li{margin:.5rem 0}i{color:#18534c}summary{cursor:pointer}[data-film] h2{text-transform:none}</style>
+    <main><h1>${list ? label("Review", "Önizleme") : label("Review posts", "Gönderi önizlemesi")}</h1>${config.demo ? `<p>${label("Account-free demo. Approval adds the post to the demo queue.", "Hesapsız deneme. Onayladığın gönderi deneme kuyruğuna eklenir.")}</p>` : ""}${list}${cards}</main>${list ? `<script>${SCRIPT}</script>` : ""}</html>`;
 }
 
 // A form that was sent from this very page. Requests of programs have no origin.
 const own = req => !req.headers.origin || req.headers.origin === "http://" + req.headers.host || req.headers.origin === "https://" + req.headers.host;
+
+async function form(req) {
+  let text = "";
+  for await (const part of req.setEncoding("utf8")) if ((text += part).length > 16384) throw Object.assign(new Error("The note is too long."), { status: 413 });
+  return new URLSearchParams(text);
+}
 
 async function sendMedia(req, res, path) {
   const size = statSync(path).size;
@@ -68,14 +127,15 @@ const server = createServer(async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("Referrer-Policy", "same-origin"); // with "no-referrer" browsers send the origin "null" and no button works
   res.setHeader("X-Content-Type-Options", "nosniff");
-  res.setHeader("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; media-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
+  res.setHeader("Content-Security-Policy", `default-src 'none'; script-src 'sha256-${SCRIPT_HASH}'; style-src 'unsafe-inline'; media-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`);
   try {
-    if (req.url.startsWith(root)) {
-      const route = req.url.slice(root.length);
-      const drafts = reviews(name);
+    const { pathname, searchParams } = new URL(req.url, "http://localhost");
+    if (pathname.startsWith(root)) {
+      const route = pathname.slice(root.length);
+      const drafts = posts();
       if (req.method === "GET" && !route) {
         res.setHeader("Content-Type", "text/html; charset=utf-8");
-        return res.end(page(drafts, /^tr\b/i.test(req.headers["accept-language"] || "")));
+        return res.end(page(drafts, /^tr\b/i.test(req.headers["accept-language"] || ""), Object.fromEntries(searchParams)));
       }
       const [action, key, value, ...rest] = route.split("/");
       if (!rest.length && action === "approve" && req.method === "POST") {
@@ -83,16 +143,23 @@ const server = createServer(async (req, res) => {
         await approveReview(name, key, value);
         res.writeHead(303, { Location: root }); return res.end();
       }
+      if (value === undefined && action === "note" && req.method === "POST") {
+        if (!own(req)) { res.writeHead(403); return res.end(); }
+        const sent = await form(req), { film, note } = await addNote(name, key, sent.get("at"), sent.get("text"));
+        console.log(`note ${film} ${note.id} ${noteTime(note.at)}: ${note.text.replace(/\s+/g, " ")}`);
+        // back to the same film at the same second
+        res.writeHead(303, { Location: `${root}?film=${encodeURIComponent(film)}&at=${note.at}#${encodeURIComponent(film)}` }); return res.end();
+      }
       if (!rest.length && action === "media" && ["HEAD", "GET"].includes(req.method) && /^\d+$/.test(value)) {
-        const draft = drafts.find(d => d.revision === key);
-        const path = draft && assets(draft.item)[Number(value)];
+        const draft = drafts.find(d => d.revision === key)?.item || films(name).find(f => f.revision === key);
+        const path = draft && assets(draft)[Number(value)];
         if (path) return await sendMedia(req, res, path);
       }
     }
     res.writeHead(404); res.end();
   } catch (e) {
     if (res.headersSent || res.destroyed) return res.destroy();
-    res.writeHead(409, { "Content-Type": "text/plain; charset=utf-8" });
+    res.writeHead(e.status || 409, { "Content-Type": "text/plain; charset=utf-8" });
     res.end(e.code === "ENOENT" ? "Preview unavailable. Reload the review page." : e.message);
   }
 });
