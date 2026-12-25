@@ -21,7 +21,7 @@ geçiş de yapabilirsin.
   Özel Yanıt (Private Replies) API'siyle kişiye özel DM ve kısa yorum cevabı gönderir (kişi başı bekleme süreli). Şikâyet, iş
   teklifi ve emin olmadığı her şey telefonuna bildirim olarak gelir (uzun bildirimler iPhone 4 KB sınırı için kendiliğinden bölünür).
 - **İstatistik ve öğrenme döngüsü.** En iyi gönderiler, türlere göre sonuçlar ve en iyi gün/saatlere ek olarak 72 saatlik
-  "tuttu / tutmadı" performans analizi, kullanıcı onaylı ortak öğrenme hafızası (`bin/memory.mjs`), resmî Business Discovery API ile
+  sonuçlar ve gönderi türlerinin kıyası (soru, nasıl yapılır, fırsat...; ancak fark netse ders önerir), kullanıcı onaylı ortak öğrenme hafızası (`bin/memory.mjs`), resmî Business Discovery API ile
   niş sıra dışı Reels tarayıcı (`bin/scan-niche.mjs`), Instagram izin denetimi (`bin/refresh-tokens.mjs --permissions`) ve
   yayın öncesi iki adımlı metin doğrulama kapısı (`bin/verify-copy.mjs`) bulunur.
 - **Her asistan için tek kılavuz.** `AGENTS.md` (Codex, Antigravity, Cursor...), `CLAUDE.md` ve `GEMINI.md` aynı
@@ -120,7 +120,7 @@ Gereken her şey, komutlar ve kendi şablonunu yapma: [README.md](README.md).
 
 ## Öğrenme döngüsü, anahtar kelimeli DM ve yayın öncesi kontrol
 
-- **72 saatlik analiz ve ortak hafıza:** `node bin/analyze-posts.mjs [--dry] [--all]` 3–14 günlük gönderileri hesabın aynı türdeki gönderilerinin ortancasıyla karşılaştırır (fotoğrafı fotoğrafla, Reels'i Reels'le). 2 kat ve üstü tutan gönderilere 3 yeni açılış önerir, yarısında kalanlar için `node bin/memory.mjs` üzerinden senin onayını bekleyen tek bir somut ders kaydeder.
+- **72 saatlik analiz ve ortak hafıza:** `node bin/analyze-posts.mjs [--dry] [--all]` 3–14 günlük gönderilerin sonucunu, hesabın aynı biçimdeki gönderilerinin ortancasıyla yan yana (fotoğraf fotoğrafla, Reels Reels'le) tek bildirimde yazar. Tek gönderiden ders çıkarmaz, çünkü izlenme şansla iki kat oynar. Yapay zekâ her gönderiye, sayıları görmeden bir tür verir (soru, çağrı, nasıl yapılır, duyuru...). En az 5 gönderisi olan bir tür, aynı biçimdeki diğer gönderilerden sıra testine göre net ayrılıyorsa `node bin/memory.mjs` üzerinden onayını bekleyen bir ders kaydeder.
 - **Niş sıra dışı tarayıcı:** `$POSTWEFT_HOME/niche-accounts.json` içine eklediğin herkese açık profesyonel Instagram hesaplarını resmî Business Discovery API ile tarar (`node bin/scan-niche.mjs [--dry]`), ortancasının 3 katı üstüne çıkan Reels örneklerinden kopyalamadan özgün kanca kalıpları ve konu fikirleri çıkarır.
 - **Instagram izin denetimi:** `node bin/refresh-tokens.mjs --permissions` mevcut anahtarın hangi izinlere sahip olduğunu; istatistik, niş tarama ve özel DM API'lerinin hazır olup olmadığını gösterir. DM konuşmaları için gerekirse `.env` içine ayrı `INSTAGRAM_DM_TOKEN` eklenebilir.
 - **Yorumda anahtar kelimeye özel DM:** `$POSTWEFT_HOME/keyword-dm-rules.json` (örnek: `config/keyword-dm-rules.example.json`) tanımlandığında `bin/reply-comments.mjs` eşleşen yorumlara resmî Özel Yanıt API'siyle DM ve kısa yorum cevabı gönderir; aynı kişiye bekleme süresi (varsayılan 7 gün) boyunca tekrar DM atmaz.

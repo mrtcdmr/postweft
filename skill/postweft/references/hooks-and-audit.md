@@ -21,8 +21,8 @@ Brand-neutral creative playbook for planning short vertical videos, carousels, c
 Raw views vary wildly by account size. Always measure a post against the **account's own recent median** (same platform and metric):
 
 - **>= 3.0x median** (niche scan): true outlier pattern worth studying and adapting into an original brand angle.
-- **>= 2.0x median** (own account 72h review): clear hit — test follow-up hooks in the same format.
-- **<= 0.5x median** (own account 72h review): clear miss — compare against recent hits and extract one testable lesson.
+- **One post of your own** (72h review): no conclusion, however good or bad. Of 20 equally good posts, about 8 land at 2x or 0.5x by chance.
+- **Five or more posts of one style** (question, how-to, offer ...) against the others of the same platform and format: `node bin/analyze-posts.mjs` proposes a lesson when the difference is clear.
 
 ## 26 Adaptable Hook Formulas
 

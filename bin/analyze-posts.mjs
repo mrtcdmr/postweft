@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// 72-hour "Hit / Miss" performance learning loop (official APIs only).
-// Checks mature posts (72 hours – 14 days old) on Instagram, Threads and YouTube against the account's own median for the
-// same kind of post (photos with photos, Reels with Reels). A run takes every post that has become mature, up to 10 per platform:
-//   - >= 2.0x ("hit"): generates 3 follow-up opening hooks and notifies your phone.
-//   - <= 0.5x ("miss"): proposes ONE concrete lesson (saved as "pending" for your approval) and notifies your phone.
-//   - normal, or unrated while there are fewer than two earlier posts of that kind: silently recorded in state/memory.json.
+// 72-hour review (official APIs only). Measures mature posts (72 hours – 14 days old) on Instagram, Threads and YouTube, up to
+// 10 per platform and run, saves them in state/memory.json next to the median of the same kind of post (photos with photos, Reels
+// with Reels) and sends one message with the results.
+// It learns from styles, never from a single post: the AI gives every post a style (question, call, how-to ...) without seeing
+// the numbers. A style with at least five posts is compared with the other posts of its kind by a rank test (lib/styles.mjs),
+// and only a clear difference becomes a lesson, "pending" for your approval.
 // Trial Reels are not measured against normal posts. The openings of one test (queue-add --test) are compared with each
 // other after 72 hours, and your phone hears which one people stayed for. A close race waits for up to a week.
 // Usage:
@@ -14,12 +14,12 @@ import { join } from "node:path";
 import { config, env, logger, QUEUE } from "../lib/config.mjs";
 import { api, IG_USER } from "../lib/meta.mjs";
 import { yt, recentVideos } from "../lib/youtube.mjs";
-import { askJsonObject, brandFacts } from "../lib/ai.mjs";
-import { notify } from "../lib/notify.mjs";
-import { addLesson, readMemory, recordAnalysis, writeMemory } from "../lib/memory.mjs";
+import { askJsonObject } from "../lib/ai.mjs";
+import { notify, notifyChunked } from "../lib/notify.mjs";
+import { addLesson, normKey, readMemory, recordAnalysis, writeMemory } from "../lib/memory.mjs";
 import { readQueue } from "../lib/queue.mjs";
 import { judgeOpenings, openingLesson, openingReport, openingRow, readyTests, TRIAL_METRICS } from "../lib/openings.mjs";
-import { buildHitPrompt, buildMissPrompt, classifyPost, firstLine, instagramShortcode, pickMaturePosts, unmeasured } from "../lib/analyze.mjs";
+import { buildStylePrompt, classifyPost, firstLine, instagramShortcode, pickMaturePosts, resultsReport, STYLES, styleLessons, unmeasured } from "../lib/analyze.mjs";
 
 const dry = process.argv.includes("--dry");
 const all = process.argv.includes("--all");
@@ -28,7 +28,6 @@ const asJson = process.argv.includes("--json");
 const only = process.argv.slice(2).find((a) => ["instagram", "threads", "youtube"].includes(a));
 const log = logger("analyze");
 
-const LABELS = { instagram: "Instagram", threads: "Threads", youtube: "YouTube" };
 const flat = (data = []) => Object.fromEntries(data.map((m) => [m.name, m.total_value?.value ?? m.values?.at(-1)?.value]));
 
 function trialShortcodes() {
@@ -130,19 +129,13 @@ async function measure(post) {
 
 const mem = readMemory();
 const known = [...mem.analyses]; // what this run has measured counts for the posts after it
-const results = [];
+const fresh = [], results = [], texts = new Map();
 const now = Date.now();
 const sources = [
   ["instagram", Boolean(config.instagram && env.INSTAGRAM_TOKEN), fetchInstagram],
   ["threads", Boolean(config.threads && env.THREADS_TOKEN), fetchThreads],
   ["youtube", Boolean(config.youtube && env.YOUTUBE_REFRESH_TOKEN), fetchYoutube],
 ];
-
-let facts = "";
-if (!noAi) {
-  try { facts = brandFacts(); }
-  catch { facts = `Brand: ${config.brand?.name || "Unknown"}`; }
-}
 
 for (const [platform, enabled, loader] of sources) {
   if ((only && platform !== only) || !enabled) continue;
@@ -153,6 +146,7 @@ for (const [platform, enabled, loader] of sources) {
     log("ERROR read", platform, e.message.split("\n")[0]);
     continue;
   }
+  for (const p of posts) texts.set(p.id, p.text);
   const batch = pickMaturePosts(posts, mem.analyses, { now, limit: all ? 50 : 10 });
   if (!batch.length) {
     log(platform, "no new mature posts");
@@ -192,74 +186,36 @@ for (const [platform, enabled, loader] of sources) {
       outcome: cls.outcome,
     };
 
-    if (!noAi && cls.outcome === "hit") {
-      try {
-        const j = await askJsonObject(buildHitPrompt({ brand: facts, language: config.brand?.language, post: measured, classification: cls }));
-        const hooks = Array.isArray(j.hooks) ? j.hooks.slice(0, 3).map((x) => String(x).trim()).filter(Boolean) : [];
-        entry.hooks = hooks;
-        entry.summary = String(j.summary || "").trim();
-        if (!dry) {
-          await notify(
-            `Hit · ${LABELS[platform]} (${cls.multiplier}x)`,
-            `${measured.link}\n${measured.value} ${measured.metric} (median ${cls.baseline})\n${entry.summary ? entry.summary + "\n" : ""}\nFollow-up hook ideas:\n${hooks.map((h, i) => `${i + 1}. ${h}`).join("\n")}`,
-            3,
-            "fire",
-          );
-        }
-      } catch (e) {
-        log("ERROR ai-hit", platform, e.message.slice(0, 160));
-      }
-    } else if (!noAi && cls.outcome === "miss") {
-      const recentHits = known
-        .filter((a) => same(a) && a.outcome === "hit")
-        .slice(-5)
-        .map((a) => ({ platform: a.platform, kind: a.kind, firstLine: a.firstLine, value: a.value, baseline: a.baseline }));
-      const existingLessons = mem.lessons.slice(-10).map((d) => d.lesson);
-      try {
-        const j = await askJsonObject(buildMissPrompt({
-          brand: facts,
-          language: config.brand?.language,
-          post: measured,
-          classification: cls,
-          recentHits,
-          existingLessons,
-        }));
-        if (j.lesson) {
-          let lessonId = "dry";
-          if (!dry) {
-            const added = addLesson(mem, {
-              platform,
-              kind: measured.kind,
-              lesson: j.lesson,
-              suggestion: j.suggestion || "",
-              metric: j.metric || `${measured.value}/${cls.baseline}`,
-              sourceId: measured.id,
-              status: "pending",
-            });
-            lessonId = added ? added.id : "(duplicate)";
-            if (added) {
-              await notify(
-                `72h review · Lesson idea (${LABELS[platform]})`,
-                `${measured.link}\n${measured.value} ${measured.metric} (median ${cls.baseline}, ${cls.multiplier}x)\n\nLesson [${added.id}]: ${added.lesson}${added.suggestion ? `\nNext test: ${added.suggestion}` : ""}\n\nApprove with: node bin/memory.mjs approve ${added.id}`,
-                3,
-                "chart_with_downwards_trend",
-              );
-            }
-          }
-          entry.lessonId = lessonId;
-          entry.lesson = String(j.lesson).trim();
-        }
-      } catch (e) {
-        log("ERROR ai-miss", platform, e.message.slice(0, 160));
-      }
-    }
-
     known.push(entry);
-    if (!dry) recordAnalysis(mem, entry);
-    results.push(entry);
-    log(dry ? "DRY" : "saved", platform, measured.id, cls.outcome, cls.baseline == null ? `${measured.value}, first ${measured.kind} posts` : `${measured.value}/${cls.baseline} (${cls.multiplier}x)`, JSON.stringify(measured.firstLine.slice(0, 50)));
+    fresh.push(entry);
+    log(dry ? "DRY" : "saved", platform, measured.id, cls.baseline == null ? `${measured.value}, first ${measured.kind} posts` : `${measured.value}/${cls.baseline} (${cls.multiplier}x)`, JSON.stringify(measured.firstLine.slice(0, 50)));
   }
 }
+
+// Posts with the same first line have the same style: a text that went to two platforms, or a series, is asked about once
+const line = (a) => normKey(a.firstLine), unstyled = known.filter((a) => !a.style && line(a));
+const styles = new Map(known.filter((a) => a.style).map((a) => [line(a), a.style]));
+const open = new Map(unstyled.filter((a) => !styles.has(line(a))).map((a) => [line(a), texts.get(a.id) || a.firstLine]));
+if (!noAi && open.size) {
+  try {
+    const answer = await askJsonObject(buildStylePrompt([...open.values()]));
+    [...open.keys()].forEach((key, i) => Object.hasOwn(STYLES, answer[i + 1]) && styles.set(key, answer[i + 1]));
+  } catch (e) {
+    log("ERROR styles", e.message.slice(0, 160)); // the results are saved anyway, the next run asks again
+  }
+}
+for (const a of unstyled) if (styles.has(line(a))) a.style = styles.get(line(a));
+for (const entry of fresh) recordAnalysis(mem, entry);
+results.push(...fresh);
+if (fresh.length && !dry) await notifyChunked(`72-hour results · ${fresh.length} post${fresh.length > 1 ? "s" : ""}`, resultsReport(fresh, mem.analyses), 3, "bar_chart");
+
+const lessons = styleLessons(mem.analyses, mem.lessons).map((l) => addLesson(mem, l)).filter(Boolean);
+for (const l of lessons) {
+  results.push({ platform: l.platform, kind: l.kind, outcome: "lesson", style: l.style, direction: l.direction, lesson: l.lesson, metric: l.metric, lessonId: dry ? "dry" : l.id });
+  log(dry ? "DRY" : "saved", "lesson", l.id, l.lesson, l.metric);
+}
+if (lessons.length && !dry)
+  await notifyChunked("Lesson idea", `${lessons.map((l) => `${l.lesson}\n${l.metric}\nApprove with: node bin/memory.mjs approve ${l.id}`).join("\n\n")}`, 3, "mortar_board");
 
 async function trialInsights(post) {
   for (const metric of TRIAL_METRICS) {
@@ -285,13 +241,14 @@ if ((!only || only === "instagram") && config.instagram && env.INSTAGRAM_TOKEN) 
   }
 }
 
-if (!dry && results.length) writeMemory(mem);
+if (!dry && (results.length || unstyled.some((a) => a.style))) writeMemory(mem);
 if (asJson || dry) console.log(JSON.stringify(results, null, 2));
 else if (!results.length) console.log("No new mature posts (72h–14d) to analyze.");
 else {
   for (const r of results) {
     if (r.test) { console.log(`[instagram] OPENING TEST ${r.test} | ${openingReport(r).replace(/\n+/g, " | ")}`); continue; }
-    const than = r.baseline == null ? `${r.value} ${r.metric}, not enough earlier ${r.kind} posts to compare with` : `${r.multiplier}x, ${r.value}/${r.baseline} ${r.metric}`;
-    console.log(`[${r.platform}] ${r.outcome.toUpperCase()} (${than}) | ${r.firstLine}`);
+    if (r.lesson) { console.log(`LESSON IDEA [${r.lessonId}] ${r.lesson} (${r.metric})`); continue; }
+    const usual = r.baseline == null ? `not enough earlier ${r.kind} posts to compare with` : `${r.multiplier}x the median of ${r.baseline}`;
+    console.log(`[${r.platform}] ${r.kind}${r.style ? `, ${r.style}` : ""}: ${r.value} ${r.metric}, ${usual} | ${r.firstLine}`);
   }
 }

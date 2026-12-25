@@ -17,8 +17,9 @@ Run a small brand's Instagram, Threads, YouTube Shorts, TikTok and X with an AI 
 - **Replies with judgment & keyword DMs.** An AI of your choice (Claude, Codex, Gemini or any command) answers comments on your
   own Instagram, Threads and YouTube posts and Instagram DMs. Optional keyword rules trigger official Instagram Private Reply DMs
   with per-user cooldowns. Complaints, offers and anything unclear are sent to your phone instead (with automatic iOS APNs chunking and action buttons).
-- **Statistics & learning loop.** Best posts, results per format, best days and hours, a 72-hour hit/miss performance review
-  that proposes lessons for your approval in a shared memory store, an optional official Business Discovery niche outlier scanner,
+- **Statistics & learning loop.** Best posts, results per format, best days and hours, a 72-hour review that compares styles of
+  posts (question, how-to, offer ...) and proposes a lesson for your approval only when a style clearly does better or worse, a
+  shared memory store, an optional official Business Discovery niche outlier scanner,
   Instagram token permission auditing, and a two-step pre-publish copy verification gate.
 - **One guide for every agent.** `AGENTS.md` (Codex, Antigravity, Cursor...), `CLAUDE.md` and `GEMINI.md` all load the
   same workflow: plan, write, render, show you, and publish only after you say yes. A shared `HANDOFF.md` lets you
@@ -252,7 +253,7 @@ OpenAI/Gemini/Edge TTS (`voice`) and `command`.
 | `node bin/queue-add.mjs --platform tiktok --video x.mp4 --caption-file x.txt` | add a TikTok (sent to the app as a draft) |
 | `node bin/queue-add.mjs --platform x --caption-file x.txt --dry` | preview an X text post, including its time and estimated publish charge |
 | `node bin/insights.mjs [--days 60] [--weekly] [--json]` | best posts, formats, days/hours and weekly experiments (read-only) |
-| `node bin/analyze-posts.mjs [--dry] [--all]` | 72-hour hit/miss review against the account's median for the same kind of post; saves lessons to memory |
+| `node bin/analyze-posts.mjs [--dry] [--all]` | 72-hour results next to the account's median for the same kind of post; a style of post (at least five posts) that clearly gets more or fewer views becomes a lesson to approve, a single post never does |
 | `node bin/memory.mjs [summary\|approve\|reject\|add-lesson]` | inspect and approve/reject shared learning memory (hooks, topics, lessons) |
 | `node bin/scan-niche.mjs [--dry] [--no-ai]` | scan niche Business/Creator Reels via official Business Discovery API for `>= 3x` outliers |
 | `node bin/verify-copy.mjs [--platform <p>] [--ad-safe] [--timeline <dir>] [--ai] <file\|text>` | guardrail, ad-safety ("yellow-dollar") and optional AI claim check before TTS or publishing |

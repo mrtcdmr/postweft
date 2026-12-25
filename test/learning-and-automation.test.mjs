@@ -117,7 +117,7 @@ test("shared memory: median, deduplication, lesson approval lifecycle, private a
   assert.match(summary, /Lessons: 2 \(approved 2, pending 0\)/);
 });
 
-test("72-hour analysis logic: mature selection and hit/miss/normal classification", () => {
+test("72-hour analysis logic: mature selection and the place of a post among its kind", () => {
   const now = Date.parse("2026-12-10T12:00:00Z");
   const h = (hrs) => new Date(now - hrs * 3_600_000).toISOString();
   const posts = [
@@ -144,7 +144,7 @@ test("72-hour analysis logic: mature selection and hit/miss/normal classificatio
   assert.equal(classifyPost({ value: 15 }, [4, 5, 6], { floors: { hit: 20, baseline: 10 } }).outcome, "normal");
 });
 
-test("72-hour analysis CLI end-to-end: hit hooks, miss pending lesson, IG insights fallback, and ntfy", async () => {
+test("72-hour analysis CLI end-to-end: one message with the results, no lesson from a single post, IG insights fallback", async () => {
   const now = Date.now();
   const fourDaysAgo = new Date(now - 96 * 3_600_000).toISOString();
   const sixteenDaysAgo = new Date(now - 16 * 86_400_000).toISOString();
@@ -179,7 +179,7 @@ test("72-hour analysis CLI end-to-end: hit hooks, miss pending lesson, IG insigh
     res.end(JSON.stringify({ error: { message: "not found" } }));
   }, async (baseUrl, requests) => {
     const dir = mkdtempSync(join(tmpdir(), "pw-an-"));
-    const aiCmd = `${process.execPath} -e 'const s = require("fs").readFileSync(0,"utf8"); if (s.includes("Outperforming")) console.log(JSON.stringify({summary:"Clear curiosity angle",hooks:["Hook A","Hook B","Hook C"]})); else console.log(JSON.stringify({lesson:"Use daylight in product photos",suggestion:"Shoot next roast by a window",metric:"1 vs 24"}));'`;
+    const aiCmd = `${process.execPath} -e 'console.log(JSON.stringify({1:"how-to",2:"masterpiece",lesson:"Use daylight in product photos",hooks:["Hook A"]}));'`;
     writeFileSync(join(dir, "config.json"), JSON.stringify({
       timezone: "UTC",
       brand: { name: "Demo Coffee", language: "English", factsFile: "brand.md" },
@@ -191,7 +191,7 @@ test("72-hour analysis CLI end-to-end: hit hooks, miss pending lesson, IG insigh
     writeFileSync(join(dir, "brand.md"), "Demo Coffee roasts small-batch beans.\n");
     writeFileSync(join(dir, ".env"), "INSTAGRAM_TOKEN=ig-t\nTHREADS_TOKEN=th-t\n", { mode: 0o600 });
 
-    // Seed baseline for threads so 600 views is a hit (>2x median of 100)
+    // 600 views are six times the median of this account
     mkdirSync(join(dir, "state"), { recursive: true });
     writeMemory({
       hooks: [],
@@ -207,23 +207,22 @@ test("72-hour analysis CLI end-to-end: hit hooks, miss pending lesson, IG insigh
     const parsed = JSON.parse(out);
     const thRes = parsed.find((x) => x.platform === "threads");
     const igRes = parsed.find((x) => x.platform === "instagram");
-    assert.equal(thRes.outcome, "hit");
-    assert.deepEqual(thRes.hooks, ["Hook A", "Hook B", "Hook C"]);
-    assert.equal(igRes.metric, "engagement");
-    assert.equal(igRes.outcome, "miss");
-    assert.match(igRes.lessonId, /^l-/);
+    assert.deepEqual([thRes.multiplier, thRes.baseline, thRes.hooks], [6, 100, undefined]);
+    assert.deepEqual([igRes.metric, igRes.value, igRes.baseline, igRes.lessonId], ["engagement", 1, 24, undefined]);
 
     const saved = readMemory(join(dir, "state/memory.json"));
-    assert.equal(pendingLessons(saved).length, 1);
-    assert.equal(pendingLessons(saved)[0].lesson, "Use daylight in product photos");
-    const ntfyCalls = requests.filter((r) => r.path === "/ntfy");
-    assert.equal(ntfyCalls.length, 2);
+    assert.deepEqual(saved.lessons, [], "chance alone doubles and halves the numbers of a post: one post teaches nothing");
+    const [message, ...more] = requests.filter((r) => r.path === "/ntfy").map((r) => r.body);
+    assert.equal(more.length, 0);
+    assert.match(message.message, /600 · Why cold brew tastes smoother/);
+    assert.doesNotMatch(message.title + message.message, /\b(hit|miss|lesson)\b/i);
   });
 });
 
 // An Instagram account with these posts and an AI that answers with `ai(prompt)`. `media` may change between two runs.
 const igPost = (id, hours, type, views, caption = id) => ({ id, views, caption, timestamp: new Date(Date.now() - hours * 3_600_000).toISOString(), permalink: `https://instagram.com/p/${id}/`,
   like_count: 1, comments_count: 0, media_type: type === "REELS" ? "VIDEO" : type, media_product_type: type === "REELS" ? "REELS" : "FEED" });
+const STYLED = (s) => Object.fromEntries(JSON.parse(/^Posts: (.*)$/m.exec(s)[1]).map((p) => [p.no, p.text.includes("?") ? "question" : "call"]));
 async function analyzing({ media, analyses = [], ai = () => ({}) }, fn) {
   await withMockServer(({ url, res }) => {
     const post = media.find((m) => m.id === url.pathname.split("/")[1]);
@@ -255,15 +254,46 @@ test("72-hour analysis compares a post only with earlier posts of its own kind a
   const media = [igPost("photo-1", 240, "IMAGE", 300), igPost("reel-1", 239, "REELS", 1000), igPost("photo-2", 216, "IMAGE", 310), igPost("reel-2", 215, "REELS", 2600),
     igPost("photo-3", 192, "IMAGE", 290), igPost("photo-4", 168, "IMAGE", 90), igPost("carousel-1", 167, "CAROUSEL_ALBUM", 40), igPost("reel-3", 80, "REELS", 900)];
   const reel = (id, value, outcome = "normal") => ({ platform: "instagram", kind: "reel", metric: "views", id, value, outcome, firstLine: "Hit reel" });
-  const ai = (s) => (s.includes("Outperforming") ? { summary: "x", hooks: ["a", "b", "c"] } : { lesson: "One subject per photo", metric: "" });
-  await analyzing({ media, analyses: [reel("r1", 1000), reel("r2", 1100), reel("r3", 3000, "hit")], ai }, async ({ run, asked, phone }) => {
+  await analyzing({ media, analyses: [reel("r1", 1000), reel("r2", 1100), reel("r3", 3000, "hit")], ai: STYLED }, async ({ run, memory, asked, phone }) => {
     assert.deepEqual((await run()).map((r) => [r.id, r.outcome, r.baseline]), [
       ["photo-1", "unrated", null], ["reel-1", "normal", 1100], ["photo-2", "unrated", null], ["reel-2", "hit", 1050],
       ["photo-3", "normal", 305], ["photo-4", "miss", 300], ["carousel-1", "unrated", null], ["reel-3", "normal", 1100],
     ]);
-    assert.equal(phone().length, 2, "one hit and one miss, nothing about the photos that are as good as always");
-    assert.doesNotMatch(asked().find((s) => s.includes("Underperforming post")).split("Underperforming post")[1], /Hit reel/, "a photo is not told to be like a Reel");
+    assert.deepEqual(memory().lessons, [], "neither the Reel with 2600 views nor the photo with 90 teaches anything");
+    const [message, ...more] = phone();
+    assert.equal(more.length, 0, "one message for the whole run");
+    assert.equal(message.title, "72-hour results · 8 posts");
+    assert.match(message.message, /^Instagram image · median of 4 posts: 295 views\n• 310 · photo-2 \(call\)\n• 300[\s\S]*Instagram reel · median of 6 posts: 1050 views\n• 2600 · reel-2/);
     assert.deepEqual(await run(), []);
+    assert.equal(asked().length, 1, "every post gets its style once");
+    assert.doesNotMatch(asked()[0], /\b(1000|1100|3000|2600|290|views)\b/, "whoever names the style does not see the numbers");
+    assert.equal(asked()[0].match(/Hit reel/g).length, 1, "the same first line is asked about once");
+  });
+});
+
+test("72-hour analysis suggests a lesson only when five posts of a style clearly differ from the others, and only once", async () => {
+  const old = (n, style, from) => Array.from({ length: n }, (_, i) => ({ platform: "instagram", kind: "reel", metric: "views", id: style + i, value: from + i, style, firstLine: style + i }));
+  const media = [igPost("q4", 100, "REELS", 420, "What is in your cup?")];
+  await analyzing({ media, analyses: [...old(3, "question", 400), ...old(12, "call", 30), ...old(3, "other", 20)], ai: STYLED }, async ({ dir, run, memory, phone }) => {
+    await run();
+    assert.deepEqual(memory().lessons, [], "four questions with ten times the views are not enough");
+    media.push(igPost("q5", 90, "REELS", 430, "Milk or no milk?"));
+    const rows = await run();
+    const [lesson, ...more] = memory().lessons;
+    assert.equal(more.length, 0);
+    assert.deepEqual([lesson.platform, lesson.kind, lesson.style, lesson.direction, lesson.status], ["instagram", "reel", "question", "more", "pending"]);
+    assert.equal(lesson.lesson, "Instagram reel: posts of the style \"question\" get more views than the others. Use it more often.");
+    assert.equal(lesson.metric, "median 402 of 5 posts, against 34 of 15 others");
+    assert.equal(rows.at(-1).lessonId, lesson.id);
+    media.push(igPost("q6", 80, "REELS", 440, "Filter or espresso?"));
+    await run();
+    assert.equal(memory().lessons.length, 1);
+    assert.deepEqual(phone().map((m) => m.title), ["72-hour results · 1 post", "72-hour results · 1 post", "Lesson idea", "72-hour results · 1 post"]);
+    assert.match(phone()[2].message, new RegExp(`approve ${lesson.id}`));
+    assert.match(await runNode(["bin/memory.mjs", "reject", lesson.id], dir), /rejected/);
+    media.push(igPost("q7", 76, "REELS", 450, "Hot or cold?"));
+    await run();
+    assert.deepEqual(memory().lessons.map((l) => l.status), ["rejected"], "a rejected lesson does not come back");
   });
 });
 
