@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
 import { resolveCaptionStyle, buildCaptionCss } from "../lib/video.mjs";
-import { parseLoudness, analyzeFrames } from "../video/check.mjs";
+import { parseLoudness, analyzeFrames, findFlashing } from "../video/check.mjs";
 import "../video/lib/motion.js";
 
 const M = globalThis.PostWeftMotion;
@@ -84,6 +84,28 @@ test("video/check.mjs parses loudness and detects single-frame glitches and free
   assert.equal(report.glitches.length, 1);
   assert.equal(report.glitches[0].frame, 5);
   assert.ok(report.frozenFrom.length >= 1, "detects static stretch after glitch");
+});
+
+test("flashing that can set off a seizure is found, and a fast camera, small lights or slow pulses are not mistaken for it", () => {
+  const w = 40, h = 40, seconds = 3;
+  // light(second, x, y) from 0 to 255
+  const film = (light, fps = 30) => {
+    const raw = Buffer.alloc(w * h * 3 * fps * seconds);
+    for (let f = 0, p = 0; f < fps * seconds; f++) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++, p += 3) raw.fill(light(f / fps, x, y), p, p + 3);
+    return findFlashing(raw, w, h, fps);
+  };
+  const strobe = (hz) => (t) => (t >= 1 && t < 2.4 && Math.floor(t * hz * 2 + 1e-6) % 2 ? 230 : 20);
+  const [found, ...more] = film(strobe(5));
+  assert.deepEqual([more, found.area], [[], 1]);
+  assert.ok(found.from >= 1 && found.from < 1.2 && found.to > 2.2 && found.to <= 2.45, JSON.stringify(found));
+  assert.deepEqual(film(strobe(3)), [], "three a second are allowed");
+  assert.deepEqual(film((t, x, y) => (x < 20 && y < 10 ? strobe(5)(t) : 20)), [], "an eighth of the picture");
+  assert.equal(film((t, x) => (x < 20 ? strobe(5)(t) : 250 - strobe(5)(t))).length, 1, "two halves that take turns");
+  assert.deepEqual(film((t) => (strobe(5)(t) > 100 ? 40 : 20)), [], "too faint to matter");
+  for (const fps of [30, 60]) {
+    assert.deepEqual(film((t, x, y) => (Math.floor((x + y * 3 + t * 260) / 40) % 2 ? 230 : 20), fps), [], "what passes by changes one spot after the other");
+    assert.equal(film((t, x) => (100 + x * 3) * (0.5 + 0.5 * Math.sin(2 * Math.PI * 5 * t)), fps).length, 1, "soft pulses on a picture with light and dark places");
+  }
 });
 
 test("video/film starter engine is complete and brand-neutral", () => {

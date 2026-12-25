@@ -21,7 +21,7 @@ function fixture(t, timeline = "") {
     calls.push({ name, argv, env: options.env });
     if (name === "capture.mjs" && argv[2] === "range" && argv[3] === "0.16") put("frames/0002.jpg", "poster");
     if (name === "captions.mjs") return { status: 1 };
-    if (name.includes("ffprobe")) return { status: null, error: new Error("missing probe") };
+    if (name === "check.mjs") return { status: 1 }; // a missing probe, for example
     if (name === "mix.mjs" && env.failMix) return { status: 3 };
     return { status: 0 };
   });
@@ -33,7 +33,8 @@ test("range, local music, missing poster, literal paths and sibling Windows prob
   put("music.mjs");
   await run("--from", "1", "--to", "2.5");
   assert.deepEqual(calls.map(c => c.name), ["music.mjs", "voice.mjs", "capture.mjs", "capture.mjs",
-    "mix.mjs", env.FFMPEG, "C:\\Video Tools\\ffprobe.exe"]);
+    "mix.mjs", env.FFMPEG, "check.mjs"]);
+  assert.deepEqual([calls[6].argv[1], calls[6].env.FFMPEG, calls[6].env.FFPROBE], [dir + ".mp4", env.FFMPEG, "C:\\Video Tools\\ffprobe.exe"]);
   assert.deepEqual(calls[0].argv, [join(dir, "music.mjs"), join(dir, "timeline.mjs")]);
   assert.deepEqual(calls[1].argv.slice(1), [dir]);
   assert.deepEqual(calls[2].argv.slice(1), [dir, "range", "1", "2.5"]);
@@ -53,7 +54,8 @@ test("cached timings bypass Python, caption failure is optional, frame zero is a
   env.CAPTION_LANG = "tr";
   env.FFPROBE = "custom probe";
   await run("--skip-frames");
-  assert.deepEqual(calls.map(c => c.name), ["music.mjs", "voice.mjs", "captions.mjs", "mix.mjs", env.FFMPEG, env.FFPROBE]);
+  assert.deepEqual(calls.map(c => c.name), ["music.mjs", "voice.mjs", "captions.mjs", "mix.mjs", env.FFMPEG, "check.mjs"]);
+  assert.equal(calls.at(-1).env.FFPROBE, env.FFPROBE);
   assert.equal(calls[2].argv.at(-1), "tr");
   assert.equal(readFileSync(dir + ".jpg", "utf8"), "zero");
 });

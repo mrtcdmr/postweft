@@ -105,9 +105,8 @@ export async function build(argv, env = process.env, spawn = spawnSync) {
     "-c:a", "aac", "-b:a", "192k",
     "-movflags", "+faststart", "-shortest", output,
   ]);
-  // Duration and size are informational. A missing probe must not fail the build.
-  spawn(probe, ["-v", "error", "-show_entries", "format=duration,size", "-of", "compact", output],
-    { env, stdio: "inherit" });
+  // Size, loudness, glitches, still stretches and flashing. A missing probe must not fail the build.
+  spawn(process.execPath, [join(here, "check.mjs"), output], { env: { ...mediaEnv, FFPROBE: probe }, stdio: "inherit" });
   console.log(`done: ${output}`);
 }
 

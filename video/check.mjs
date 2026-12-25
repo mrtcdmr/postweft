@@ -1,5 +1,5 @@
 // Post-render video quality check: streams, BT.709 color tags, audio loudness (LUFS/peak),
-// single-frame visual glitches, near-black frames, and frozen stretches.
+// single-frame visual glitches, near-black frames, frozen stretches, and flashing that can set off a seizure.
 //   node video/check.mjs <file.mp4> [--json]
 import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
@@ -15,11 +15,59 @@ export function parseLoudness(stderr) {
   };
 }
 
+// More than three flashes within a second over a quarter of the picture are dangerous for people with photosensitive
+// epilepsy (WCAG 2.3.1). A flash is a pair of changes, brighter and darker again: each by a tenth of full brightness or more,
+// with the darker side below 0.8. Only changes that a quarter of the picture makes at the same time count: a fast camera
+// changes every spot too, but one after the other. Returns [{ from, to, area }] in seconds and as a share of the picture.
+export function findFlashing(raw, width, height, fps) {
+  const linear = Float32Array.from({ length: 256 }, (_, v) => (v <= 10 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+  const cols = Math.max(1, Math.floor(width / 10)), spots = cols * Math.max(1, Math.floor(height / 10));
+  const frames = Math.floor(raw.length / (width * height * 3)), near = Math.floor(fps / 50), enough = spots / 4;
+  const at = Array.from({ length: frames }, () => [0, 0]); // how many spots turn darker, brighter in this frame
+  const changes = Array.from({ length: spots }, (_, spot) => {
+    const list = [];
+    let min = 1, max = 0, last = null;
+    for (let frame = 0; frame < frames; frame++) {
+      let light = 0;
+      for (let y = 0; y < 10; y++) {
+        let p = ((frame * height + Math.floor(spot / cols) * 10 + y) * width + (spot % cols) * 10) * 3;
+        for (let x = 0; x < 10; x++, p += 3) light += 0.2126 * linear[raw[p]] + 0.7152 * linear[raw[p + 1]] + 0.0722 * linear[raw[p + 2]];
+      }
+      light /= 100;
+      min = Math.min(min, light); max = Math.max(max, light);
+      const up = last !== 1 && light - min >= 0.1 && min < 0.8 ? 1 : last !== 0 && max - light >= 0.1 && light < 0.8 ? 0 : null;
+      if (up === null) continue;
+      last = up; min = max = light;
+      at[frame][up]++; list.push([frame, up]);
+    }
+    return list;
+  });
+  const together = (frame, up) => { let n = 0; for (let f = Math.max(0, frame - near); f <= Math.min(frames - 1, frame + near); f++) n += at[f][up]; return n >= enough; };
+  const area = new Uint16Array(frames);
+  for (const list of changes) {
+    const turns = [];
+    for (const [frame, up] of list) if (turns.at(-1)?.[1] !== up && together(frame, up)) turns.push([frame, up]);
+    let done = -1; // a frame counts once for this spot
+    for (let i = 6; i < turns.length; i++) {
+      const [first, end] = [turns[i - 6][0], turns[i][0]];
+      if (end - first < fps) for (let f = Math.max(first, done + 1); f <= end; f++) { area[f]++; done = f; }
+    }
+  }
+  const found = [];
+  for (let f = 0; f < frames; f++) {
+    if (area[f] < enough) continue;
+    const last = found.at(-1), share = area[f] / spots;
+    if (last && last.end === f - 1) { last.end = f; last.share = Math.max(last.share, share); }
+    else found.push({ start: f, end: f, share });
+  }
+  return found.map(({ start, end, share }) => ({ from: +(start / fps).toFixed(2), to: +(end / fps).toFixed(2), area: +share.toFixed(2) }));
+}
+
 export function analyzeFrames(raw, width, height, fps) {
   const frameSize = width * height * 3;
   const count = Math.floor(raw.length / frameSize);
   if (count < 2) {
-    return { frameCount: count, glitches: [], blackFrames: 0, frozenFrom: [], hardCuts: [] };
+    return { frameCount: count, glitches: [], blackFrames: 0, frozenFrom: [], hardCuts: [], flashing: [] };
   }
 
   const bx = Math.max(1, Math.floor(width / 10));
@@ -89,7 +137,7 @@ export function analyzeFrames(raw, width, height, fps) {
     if (run === freezeFrames) frozenFrom.push(+((i - freezeFrames + 1) / fps).toFixed(2));
   }
 
-  return { frameCount: count, glitches, blackFrames, frozenFrom, hardCuts };
+  return { frameCount: count, glitches, blackFrames, frozenFrom, hardCuts, flashing: findFlashing(raw, width, height, fps) };
 }
 
 export function checkVideo(filePath, { ffmpeg = process.env.FFMPEG || "ffmpeg", ffprobe = process.env.FFPROBE } = {}) {
@@ -158,7 +206,8 @@ if (process.argv[1] && resolve(process.argv[1]) === resolve(new URL(import.meta.
   const asJson = args.includes("--json");
   const file = args.find((a) => !a.startsWith("--"));
   if (!file) { console.error("Usage: node video/check.mjs <file.mp4> [--json]"); process.exit(1); }
-  const report = checkVideo(file);
+  let report;
+  try { report = checkVideo(file); } catch (e) { console.error(e.message); process.exit(1); }
   if (asJson) {
     console.log(JSON.stringify(report, null, 2));
   } else {
@@ -172,5 +221,6 @@ if (process.argv[1] && resolve(process.argv[1]) === resolve(new URL(import.meta.
     console.log(`frames:   ${report.visual.frameCount} | glitches: ${report.visual.glitches.length} | near-black: ${report.visual.blackFrames} | frozen(>0.5s): ${report.visual.frozenFrom.length}`);
     if (report.visual.glitches.length) console.log(`glitches: ${JSON.stringify(report.visual.glitches)}`);
     if (report.visual.frozenFrom.length) console.log(`frozen:   ${report.visual.frozenFrom.join("s, ")}s`);
+    for (const f of report.visual.flashing) console.log(`FLASHING: ${f.from}-${f.to}s, more than three flashes a second over ${Math.round(f.area * 100)}% of the picture. This can set off a seizure: slow it down, soften it or make it smaller`);
   }
 }
