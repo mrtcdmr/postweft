@@ -5,6 +5,8 @@
 //   - >= 2.0x ("hit"): generates 3 follow-up opening hooks and notifies your phone.
 //   - <= 0.5x ("miss"): proposes ONE concrete lesson (saved as "pending" for your approval) and notifies your phone.
 //   - normal, or unrated while there are fewer than two earlier posts of that kind: silently recorded in state/memory.json.
+// Trial Reels are not measured against normal posts. The openings of one test (queue-add --test) are compared with each
+// other after 72 hours, and your phone hears which one people stayed for. A close race waits for up to a week.
 // Usage:
 //   node bin/analyze-posts.mjs [--dry] [--all] [--no-ai] [--json] [instagram|threads|youtube]
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -15,6 +17,8 @@ import { yt, recentVideos } from "../lib/youtube.mjs";
 import { askJsonObject, brandFacts } from "../lib/ai.mjs";
 import { notify } from "../lib/notify.mjs";
 import { addLesson, readMemory, recordAnalysis, writeMemory } from "../lib/memory.mjs";
+import { readQueue } from "../lib/queue.mjs";
+import { judgeOpenings, openingLesson, openingReport, openingRow, readyTests, TRIAL_METRICS } from "../lib/openings.mjs";
 import { buildHitPrompt, buildMissPrompt, classifyPost, firstLine, instagramShortcode, pickMaturePosts } from "../lib/analyze.mjs";
 
 const dry = process.argv.includes("--dry");
@@ -253,11 +257,36 @@ for (const [platform, enabled, loader] of sources) {
   }
 }
 
+async function trialInsights(post) {
+  for (const metric of TRIAL_METRICS) {
+    try { return flat((await api("instagram", "GET", `/${post.mediaId}/insights`, { metric })).data); }
+    catch (e) { if (metric === TRIAL_METRICS.at(-1)) throw e; } // an older API version does not know the skip rate
+  }
+}
+if ((!only || only === "instagram") && config.instagram && env.INSTAGRAM_TOKEN) {
+  for (const { name, posts, last } of readyTests(readQueue(), mem.tests, now)) {
+    const measured = await Promise.allSettled(posts.map(async (p) => openingRow(p.test.opening, await trialInsights(p))));
+    const lost = measured.filter((m) => m.status === "rejected");
+    for (const m of lost) log("ERROR opening test", name, m.reason.message.split("\n")[0]);
+    if (lost.length && !last) continue; // tried again tomorrow; after a week the others have to do (a deleted Reel)
+    const result = judgeOpenings(measured.filter((m) => m.status === "fulfilled").map((m) => m.value));
+    if (!result.winner && !last) { log("opening test", name, "no clear difference yet"); continue; }
+    if (!dry) {
+      await notify(`Opening test · ${name}`, openingReport(result), 3, result.winner ? "trophy" : "");
+      mem.tests.push({ name, date: new Date(now).toISOString(), ...result });
+      if (result.winner) addLesson(mem, { platform: "instagram", kind: "reel", lesson: openingLesson(result), status: "pending" });
+    }
+    results.push({ platform: "instagram", kind: "opening_test", outcome: result.winner ? "decided" : "close", test: name, ...result });
+    log(dry ? "DRY" : "saved", "opening test", name, result.winner || "no clear difference");
+  }
+}
+
 if (!dry && results.length) writeMemory(mem);
 if (asJson || dry) console.log(JSON.stringify(results, null, 2));
 else if (!results.length) console.log("No new mature posts (72h–14d) to analyze.");
 else {
   for (const r of results) {
+    if (r.test) { console.log(`[instagram] OPENING TEST ${r.test} | ${openingReport(r).replace(/\n+/g, " | ")}`); continue; }
     const than = r.baseline == null ? `${r.value} ${r.metric}, not enough earlier ${r.kind} posts to compare with` : `${r.multiplier}x, ${r.value}/${r.baseline} ${r.metric}`;
     console.log(`[${r.platform}] ${r.outcome.toUpperCase()} (${than}) | ${r.firstLine}`);
   }

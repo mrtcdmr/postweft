@@ -8,10 +8,10 @@ const frame = require("./lib/frame"),
   Y = require("./lib/type"),
   K = require("./lib/say"),
   rig = require("./lib/rig");
-const { film, LANG, W, H } = frame;
+const { film, WORK, W, H } = frame;
 const ROOT = path.join(__dirname, "..");
-const read = (f) => JSON.parse(fs.readFileSync(path.join(ROOT, "build", LANG, f), "utf8"));
-if (!fs.existsSync(path.join(ROOT, "build", LANG, "cues.json")))
+const read = (f) => JSON.parse(fs.readFileSync(path.join(ROOT, "build", WORK, f), "utf8"));
+if (!fs.existsSync(path.join(ROOT, "build", WORK, "cues.json")))
   throw new Error("no timing yet; go through make.py, for example: python3 make.py still 0");
 // an eased radius can pass below zero for a moment; draw nothing instead of stopping
 {

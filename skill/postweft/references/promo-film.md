@@ -65,6 +65,10 @@ This page is a summary. If the `tanitim-videosu` skill is installed next to this
 - **The user looks last.** Before you show a film, write every flaw you found yourself into `review.md` in the film folder, one line each with its second and what you did about it: `- 4.2 s: the stamp is gone after the cut → drawn from the mark on`. The review page refuses a film without this list or with an open line on it.
 - **Draft.** `python3 make.py draft` renders the whole film small and at ten frames a second (on purpose; tell the user) and checks its pace, words, ground and cuts. Fix every `<<` there; a slow film needs more and closer shots, never shaking or random motion. `make.py check` measures the finished film the same way.
 
+## 4c. Several Openings, One Film
+
+The first three seconds decide whether anybody sees the rest, and nobody can tell beforehand which ones work. Make two or three openings of the finished film: `"openings": { "until": "turn", "names": ["question", "object"] }` in `film.json`, `F.opening({ question: …, object: … })` in the picture and `"opening": "object"` at a line of the script. `python3 make.py build --opening all` draws only the first chunks again. Let the openings differ in the idea (a question, an object, a face, a number), not in a colour. Then publish them as a test, see "Opening tests" in SKILL.md.
+
 ## 5. Procedural Sound & Brand Music (`sound/music.py`, `sound/sfx.py`, `sound/brand.py`)
 
 - Build music from the product's world using `sound/instruments.py` (`pizz`, `marimba`, `bell`, `ens`, `whoosh`, `click`, `tick`, `paper`, `metal`, etc.) on a tempo grid aligned to `marks`.

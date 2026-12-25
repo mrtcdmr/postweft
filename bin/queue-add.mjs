@@ -7,6 +7,9 @@
 //   node bin/queue-add.mjs --platform tiktok --video out/my-video.mp4 --caption-file caption.txt   (sent to the app as a draft)
 //   node bin/queue-add.mjs --platform instagram --media work/my-post-slides --caption-file caption.txt   (carousel:
 //        a folder of .jpg/.png/.mp4 files in name order, or a comma-separated list of files)
+//   node bin/queue-add.mjs --platform instagram --video out/film-b.mp4 --caption-file caption.txt --test launch --opening question
+//        (one opening of the same film as a Trial Reel; queue the other openings with the same --test. bin/analyze-posts.mjs
+//        compares them after three days and tells you which one people stayed for)
 // Without --at the next free slot from slots.json is used. --dry prints the result without saving.
 import { readFileSync, existsSync, readdirSync, statSync } from "node:fs";
 import { resolve, join } from "node:path";
@@ -65,7 +68,13 @@ if (platform === "youtube") {
   if ([...title].length > 100) fail(`youtube title is ${[...title].length} characters, the limit is 100: pass a shorter --title`);
   if (/[<>]/.test(title + caption)) fail("youtube does not accept < or > in the title or description");
 }
-let trial;
+let trial, test;
+if (args.test) {
+  if (args.test === true || typeof args.opening !== "string") fail("an opening test needs a name for the test and for the opening: --test launch --opening question");
+  if (args.trial && !["manual", true].includes(args.trial)) fail("an opening test needs --trial manual: with \"auto\" Instagram shows the better ones to followers, and they can no longer be compared");
+  args.trial = "manual";
+  test = { name: args.test, opening: args.opening };
+}
 if (args.trial) {
   if (platform !== "instagram" || kind !== "reel") fail("--trial is only supported for Instagram Reels");
   const raw = args.trial === true ? "manual" : String(args.trial).trim();
@@ -78,7 +87,7 @@ const file = (p) => {
   if (!existsSync(f)) fail("file not found: " + p);
   return f;
 };
-const item = { platform, kind, trial, title, caption, video: file(args.video), image: file(args.image), cover: file(args.cover),
+const item = { platform, kind, trial, test, title, caption, video: file(args.video), image: file(args.image), cover: file(args.cover),
   media: media.length ? media.map(file) : undefined,
   slug: args.slug || (args.video || args.image || args.media)?.split("/").filter(Boolean).pop()?.replace(/\.\w+$/, "") };
 if (kind === "carousel") {

@@ -6,6 +6,7 @@ import { withLock } from "../lib/queue.mjs";
 import { applyReview, capture, evidence, newState, reviewGroup } from "../lib/adaptive.mjs";
 import { research } from "../lib/adaptive-research.mjs";
 import { collect } from "../lib/adaptive-feed.mjs";
+import { openingTable } from "../lib/openings.mjs";
 
 const [command = "report", arg] = process.argv.slice(2);
 const mode = config.adaptive?.mode ?? "manual";
@@ -31,7 +32,7 @@ await withLock(file + ".lock", async () => {
     if (mode !== "manual") {
       const jobs = new Map();
       for (const s of state.samples) {
-        if (![2880,10080].includes(s.step) || now - Date.parse(s.measured) > 7 * 86400000) continue;
+        if (s.test || ![2880,10080].includes(s.step) || now - Date.parse(s.measured) > 7 * 86400000) continue; // bin/analyze-posts.mjs judges opening tests
         if (!state.reviews.some(r => r.group === s.group && r.step === s.step && r.posts.includes(s.key)))
           jobs.set(s.group + "/" + s.step, s);
       }
@@ -59,7 +60,7 @@ await withLock(file + ".lock", async () => {
   const groups = [...new Set(state.samples.map(s => s.group))];
   const timing = Object.fromEntries(groups.map(g => [g, evidence(state, g, 2880, now).times]));
   console.log(JSON.stringify({ mode, lastRun: state.lastRun, lastReview: state.lastReview,
-    active: mode === "manual" ? {} : state.active, timing, recent: state.samples.slice(-12),
+    active: mode === "manual" ? {} : state.active, timing, openings: openingTable(state.samples), recent: state.samples.slice(-12),
     decisions: state.reviews.slice(-10) }, null, 2));
   if (problems.length) process.exitCode = 1;
 });

@@ -196,6 +196,23 @@ For an explicit reschedule use `node bin/queue.mjs move ID YYYY-MM-DDTHH:MM`. Fo
 use `node bin/queue.mjs cancel ID` for that entry. Read back the result. Only pending entries can change.
 
 
+### Opening tests
+
+To find out which of several openings people stay for, publish the versions as Trial Reels of one test (non-followers see
+them, they stay off the profile):
+
+```bash
+node bin/queue-add.mjs --platform instagram --video work/film-tall.mp4 --caption-file caption.txt --test launch --opening question
+node bin/queue-add.mjs --platform instagram --video work/film-tall-object.mp4 --caption-file caption.txt --test launch --opening object
+```
+
+- Same film, same caption, same time of day, one a day. Ask before publishing, as always. The account needs access to
+  Trial Reels, and Meta does not say how it treats several almost equal ones, so stay with two or three.
+- `node bin/analyze-posts.mjs` (daily) compares them when the youngest is three days old: the share of viewers who left in
+  the first three seconds, or the watch time where that number is missing. The user gets one message with the numbers. A
+  difference that chance could explain is not reported as a result; after a week the message says that there is none.
+- The result becomes a `pending` lesson. Publish the better version for everybody only when the user says so.
+
 ## Replies
 
 - `node bin/reply-comments.mjs --dry` and `node bin/reply-dms.mjs --dry` show what would be answered, without sending.

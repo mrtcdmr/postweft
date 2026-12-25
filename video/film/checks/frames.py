@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from config import FILM, LANG, ROOT, SHAPE
+from config import FILM, LANG, ROOT, SHAPE, TAG
 
 FPS, (W, H) = FILM["fps"], FILM["shapes"][SHAPE]
 k = 320 / max(W, H)
@@ -29,7 +29,7 @@ def change(A, s):  # largest change of any block between frames that are s apart
     return np.concatenate(o)
 
 
-files = sorted((ROOT / "build" / f"{LANG}-{SHAPE}" / "chunks").glob("[0-9][0-9][0-9].mp4"))
+files = sorted((ROOT / "build" / f"{LANG}-{SHAPE}{TAG}" / "chunks").glob("[0-9][0-9][0-9].mp4"))
 A = np.concatenate(list(ThreadPoolExecutor(os.cpu_count()).map(rd, files)))
 want = round(FILM["seconds"] * FPS)
 d1, d2 = change(A, 1), change(A, 2)

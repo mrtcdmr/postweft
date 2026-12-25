@@ -1,4 +1,4 @@
-# film.json for the Python side, and the version being made: FILM_LANG and FILM_SHAPE (make.py sets them)
+# film.json for the Python side, and the version being made: FILM_LANG, FILM_SHAPE and FILM_OPENING (make.py sets them)
 import json
 import os
 import re
@@ -8,6 +8,16 @@ ROOT = Path(__file__).resolve().parent
 FILM = json.loads((ROOT / "film.json").read_text(encoding="utf-8"))
 LANG = os.environ.get("FILM_LANG") or FILM["languages"][0]
 SHAPE = os.environ.get("FILM_SHAPE") or next(iter(FILM["shapes"]))
+# "openings": { "until": "turn", "names": ["question", "object"] }: the same film with different first seconds. The first
+# name is the film itself; the others get their own timing, sound and first chunks
+OPENINGS = FILM.get("openings", {}).get("names", [])
+OPENING = os.environ.get("FILM_OPENING") or next(iter(OPENINGS), "")
+if any(not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", o) for o in OPENINGS):
+    raise SystemExit("film.json: the names of the openings are short words in lower case, such as question or big-number")
+if OPENING and OPENING not in OPENINGS:
+    raise SystemExit(f'film.json has no opening "{OPENING}"; it has: {", ".join(OPENINGS)}')
+TAG = f"-{OPENING}" if OPENING and OPENING != OPENINGS[0] else ""
+WORK = ROOT / "build" / (LANG + TAG)  # what is made for this version
 CHUNK = 5  # seconds in one rendered piece of the film
 
 

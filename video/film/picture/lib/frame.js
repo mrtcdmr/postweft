@@ -1,4 +1,4 @@
-// film.json for the drawing side, and the version being drawn: FILM_LANG and FILM_SHAPE (make.py sets them)
+// film.json for the drawing side, and the version being drawn: FILM_LANG, FILM_SHAPE and FILM_OPENING (make.py sets them)
 const film = require("../../film.json");
 const shapes = Object.keys(film.shapes);
 const LANG = process.env.FILM_LANG || film.languages[0],
@@ -7,6 +7,15 @@ const li = film.languages.indexOf(LANG),
   si = shapes.indexOf(SHAPE);
 if (li < 0 || si < 0) throw new Error(`film.json has no version ${LANG}-${SHAPE}`);
 const [W, H] = film.shapes[SHAPE];
+const openings = film.openings?.names || [],
+  OPENING = process.env.FILM_OPENING || openings[0] || "";
+if (OPENING && !openings.includes(OPENING)) throw new Error(`film.json has no opening "${OPENING}"; it has: ${openings.join(", ")}`);
+const WORK = LANG + (OPENING && OPENING !== openings[0] ? "-" + OPENING : ""); // folder of this version in build/
+// what this opening of the film shows or says: opening({ question: ask, object: thing })
+const opening = (o) => {
+  for (const n of openings) if (!(n in o)) throw new Error(`opening({ ${Object.keys(o).join(", ")} }) has nothing for "${n}"`);
+  return o[OPENING];
+};
 const choose =
   (name, list, i) =>
   (...v) => {
@@ -18,4 +27,4 @@ const choose =
 const tx = choose("tx", film.languages, li);
 // a value for each picture shape, in the order of "shapes": pick(wide, tall)
 const pick = choose("pick", shapes, si);
-module.exports = { film, LANG, SHAPE, TALL: H > W, W, H, FPS: film.fps, tx, pick };
+module.exports = { film, LANG, SHAPE, OPENING, WORK, TALL: H > W, W, H, FPS: film.fps, tx, pick, opening };

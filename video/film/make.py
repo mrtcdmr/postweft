@@ -15,8 +15,8 @@
   python3 make.py build                 sound, picture, master, check and cover in one go
   python3 make.py pack                  the source of the film as a ZIP, without packages and finished files
 
-Options: --lang tr|en|all   --shape wide|tall|all   -o FILE (still)   --crop x,y,w,h (still)
-Without options the first language and the first shape of film.json are used."""
+Options: --lang tr|en|all   --shape wide|tall|all   --opening NAME|all   -o FILE (still)   --crop x,y,w,h (still)
+Without options the first language, the first shape and the first opening of film.json are used."""
 
 import argparse
 import os
@@ -32,7 +32,7 @@ ROOT = Path(__file__).resolve().parent
 VENV = ROOT / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 if VENV.exists() and Path(sys.prefix).resolve() != (ROOT / ".venv").resolve():
     sys.exit(subprocess.run([str(VENV), __file__, *sys.argv[1:]]).returncode)
-from config import CHUNK, FILM
+from config import CHUNK, FILM, OPENINGS, at
 
 SEC, FPS = FILM["seconds"], FILM["fps"]
 OUT, PIC = ROOT / "out", ROOT / "picture"
@@ -70,11 +70,14 @@ def spread(times):  # "4..8" stands for every half second from 4 to 8
 
 
 class Version:
-    def __init__(s, lang, shape):
-        s.lang, s.shape, s.name = lang, shape, f"{lang}-{shape}"
-        s.env = dict(FILM_LANG=lang, FILM_SHAPE=shape)
+    def __init__(s, lang, shape, opening=""):
+        s.tag = f"-{opening}" if opening and opening != OPENINGS[0] else ""
+        s.lang, s.shape, s.name = lang, shape, f"{lang}-{shape}{s.tag}"
+        s.env = dict(FILM_LANG=lang, FILM_SHAPE=shape, FILM_OPENING=opening)
         s.file = OUT / f"{FILM['name']}-{s.name}.mp4"
+        s.work = ROOT / "build" / (lang + s.tag)
         s.chunks = ROOT / "build" / s.name / "chunks"
+        s.film = Version(lang, shape, OPENINGS[0]) if s.tag else None  # the version that this one is another opening of
 
     def py(s, f, *a, quiet=False):
         return run(sys.executable, "-B", f, *a, env=s.env, cwd=(ROOT / f).parent, quiet=quiet)
@@ -97,7 +100,7 @@ class Version:
                 print(r, end="")
         s.py(ROOT / "sound/mix.py")
         OUT.mkdir(exist_ok=True)
-        s.py(ROOT / "checks/sound.py", o := OUT / f"{FILM['name']}-{s.lang}-sound.png")
+        s.py(ROOT / "checks/sound.py", o := OUT / f"{FILM['name']}-{s.lang}{s.tag}-sound.png")
         print("look at", o)
 
     def picture(s, only=(), draft=False):
@@ -109,6 +112,8 @@ class Version:
         if not only:
             for f in box.glob("*.mp4"):  # a shorter film must not keep old chunks
                 f.unlink()
+        if s.film and not only:
+            only = range(count - len(s.share(draft)))
 
         def one(n):
             f = box / f"{n:03d}.mp4"
@@ -120,10 +125,24 @@ class Version:
         with ThreadPoolExecutor(int(os.environ.get("FILM_JOBS") or min(8, os.cpu_count() or 4))) as p:
             list(p.map(one, [int(n) for n in only] or range(count)))
 
+    def share(s, draft=False):  # after its opening this is the same film: take the chunks that are there already
+        size = "draft" if draft else "chunks"
+        box, have = (v.chunks.with_name(size) for v in (s, s.film))
+        names = [f"{n:03d}.mp4" for n in range(-(-round(at(FILM["openings"]["until"]) * 1000) // (CHUNK * 1000)), -(-round(SEC * 1000) // (CHUNK * 1000)))]
+        if lack := [n for n in names if not (have / n).exists()]:
+            step = "draft" if draft else "picture"
+            sys.exit(f"{s.film.name} comes first, {s.name} takes {', '.join(lack)} from it: python3 make.py {step}")
+        for n in names:
+            if (box / n).exists() and (box / n).stat().st_mtime == (have / n).stat().st_mtime:
+                continue
+            (box / n).unlink(missing_ok=True)
+            shutil.copy2(have / n, box / n)
+        return names
+
     def draft(s):  # is it full, does it move? Known in seconds, and before the sound is ready
         s.picture(draft=True)
         box, o = s.chunks.with_name("draft"), s.file.with_name(s.file.stem + "-draft.mp4")
-        parts, mix = sorted(box.glob("[0-9][0-9][0-9].mp4")), ROOT / "build" / s.lang / "mix.wav"
+        parts, mix = sorted(box.glob("[0-9][0-9][0-9].mp4")), s.work / "mix.wav"
         (box / "list.txt").write_text("".join(f"file '{f.name}'\n" for f in parts))
         OUT.mkdir(exist_ok=True)
         sound = ["-i", mix, "-c:a", "aac"] if mix.exists() else []
@@ -138,12 +157,24 @@ class Version:
             text = p.submit(run, "node", ROOT / "checks/text.js", step, env=s.env, quiet=True)
             body = p.submit(run, "node", ROOT / "checks/parts.js", env=s.env, quiet=True)
             found = "".join(p.map(lambda j: s.py(ROOT / "checks" / j[0], *j[1:], quiet=True), jobs))
-            print(f"{s.name}\n{found}{body.result()}{text.result()}look at      {sheet}")
+            print(f"{s.name}\n{s.same()}{found}{body.result()}{text.result()}look at      {sheet}")
         if cuts.exists():
             print(f"             {cuts}")
 
+    def same(s):  # is it really the same film once the opening is over? Its chunks after that come from there
+        if not s.film:
+            return ""
+        t = at(FILM["openings"]["until"])
+        times = [t + 1 / FPS, t + 0.2, t + 0.5, t + 1, (t + SEC) / 2, SEC - 0.5]
+        a, b = (run("node", ROOT / "checks/same.js", *times, env=v.env, quiet=True).split() for v in (s.film, s))
+        bad = [f"{q:.2f}" for q, x, y in zip(times, a, b) if x != y]
+        note = f"  << another picture at {', '.join(bad)} s: move \"until\" in film.json" if bad else ""
+        return f"opening      the same film as {s.film.name} from {t:.2f} s on{note}\n"
+
     def master(s):
-        parts, mix = sorted(s.chunks.glob("[0-9][0-9][0-9].mp4")), ROOT / "build" / s.lang / "mix.wav"
+        if s.film:
+            s.share()
+        parts, mix = sorted(s.chunks.glob("[0-9][0-9][0-9].mp4")), s.work / "mix.wav"
         if not parts or not mix.exists():
             sys.exit("nothing to join yet: run sound and picture first")
         OUT.mkdir(exist_ok=True)
@@ -220,34 +251,39 @@ def main():
     p.add_argument("what", nargs="*", help="times for still, chunk numbers for picture, names for music")
     p.add_argument("--lang", default=FILM["languages"][0])
     p.add_argument("--shape", default=next(iter(FILM["shapes"])))
+    p.add_argument("--opening", default=next(iter(OPENINGS), ""))
     p.add_argument("-o")
     p.add_argument("--crop")
     a = p.parse_intermixed_args()
     if a.step in ("setup", "pack"):
         return setup() if a.step == "setup" else pack()
-    if a.o and "all" in (a.lang, a.shape):
+    if a.o and "all" in (a.lang, a.shape, a.opening):
         sys.exit("-o names one file; leave it out to get one still per version")
     langs = FILM["languages"] if a.lang == "all" else [a.lang]
     shapes = list(FILM["shapes"]) if a.shape == "all" else [a.shape]
+    openings = (OPENINGS or [""]) if a.opening == "all" else [a.opening]
     if bad := [v for v in langs + shapes if v not in FILM["languages"] and v not in FILM["shapes"]]:
         sys.exit(f"film.json has no {bad[0]}")
+    if a.opening and a.opening not in [*OPENINGS, "all"]:
+        sys.exit(f"film.json has no opening {a.opening}; it has: {', '.join(OPENINGS) or 'none'}")
     start = time.time()
-    for lang in langs:
-        for i, shape in enumerate(shapes):
-            v = Version(lang, shape)
-            if a.step in ("sound", "build") and i == 0:  # one sound for all shapes of a language
-                v.sound(score=lang == langs[0])  # the languages share the score
-            if a.step == "music" and lang == langs[0] and i == 0:
-                v.py(ROOT / "sound/brand.py", *a.what)
-            if a.step == "still":
-                v.still(spread(a.what) + ([f"--crop={a.crop}"] if a.crop else []), a.o)
-            if a.step == "draft":
-                v.draft()
-            if a.step in ("picture", "build"):
-                v.picture(a.what)
-            for k in ("master", "check", "cover"):
-                if a.step in (k, "build"):
-                    getattr(v, k)()
+    for opening in openings:
+        for lang in langs:
+            for i, shape in enumerate(shapes):
+                v = Version(lang, shape, opening)
+                if a.step in ("sound", "build") and i == 0:  # one sound for all shapes of a language
+                    v.sound(score=lang == langs[0])  # the languages share the score
+                if a.step == "music" and lang == langs[0] and i == 0 and not v.tag:
+                    v.py(ROOT / "sound/brand.py", *a.what)
+                if a.step == "still":
+                    v.still(spread(a.what) + ([f"--crop={a.crop}"] if a.crop else []), a.o)
+                if a.step == "draft":
+                    v.draft()
+                if a.step in ("picture", "build"):
+                    v.picture(a.what)
+                for k in ("master", "check", "cover"):
+                    if a.step in (k, "build"):
+                        getattr(v, k)()
     if a.step != "still":
         print(f"{a.step}: {time.time() - start:.0f} s")
 

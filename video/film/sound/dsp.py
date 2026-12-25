@@ -9,10 +9,11 @@ from scipy.ndimage import minimum_filter1d
 
 SR = 48000
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from config import FILM, LANG, ROOT, at
+from config import FILM, LANG, OPENING, ROOT, TAG, WORK, at
 
-SHARED = ROOT / "build"  # the score is the same in every language
-BUILD = SHARED / LANG
+SHARED = ROOT / "build" / f"score{TAG}" if TAG else ROOT / "build"  # the score is the same in every language
+SHARED.mkdir(parents=True, exist_ok=True)
+BUILD = WORK
 DUR = FILM["seconds"]
 N = int(round(DUR * SR))  # length of the film in samples
 

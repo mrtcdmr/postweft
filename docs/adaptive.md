@@ -21,7 +21,7 @@ Add this section to config.json. Only use the short default for a Shorts-only ch
 }
 ```
 
-On mixed channels omit youtubeKind and tag each video short or long. Tag trailers and external trials with exclude. The collector skips Trial Reels identified in the PostWeft queue. Supply the actual opening when it differs from the title or caption. Set variant to the active decision ID only on posts that used that experiment. Use separate accounts or homes when testing unrelated audiences.
+On mixed channels omit youtubeKind and tag each video short or long. Tag trailers and external trials with exclude. Openings of a test (`queue-add --test`) are collected as a group of their own, "trial", and shown under `openings` in the report, side by side at the same age; they never influence the times or hooks of normal Reels. The collector skips other Trial Reels identified in the PostWeft queue. Supply the actual opening when it differs from the title or caption. Set variant to the active decision ID only on posts that used that experiment. Use separate accounts or homes when testing unrelated audiences.
 
 Run `node bin/adaptive.mjs collect` every five minutes and `node bin/adaptive.mjs review` daily from the repo with the correct environment. For example, add these entries to your scheduler after replacing the paths and making Node and Codex available on PATH.
 

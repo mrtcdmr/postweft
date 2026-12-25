@@ -42,7 +42,21 @@ Gerisi ortak altyapıdır; çoğu filmde dokunmak gerekmez.
 | `voices` | Sesin rengi: `{ "1": { "tone": "warm", "room": "hall", "level": -17 } }` |
 | `mix`, `air` | İsteğe bağlı: düzey eğrileri ve hafif oda sesi (dB) |
 | `loudness`, `max_mb` | Hedef ses düzeyi (LUFS) ve bir videonun en büyük boyutu |
+| `openings` | Aynı filmin farklı açılışları, aşağıda |
 | `ad` | `true`: yazılar ücretli reklamın daha dar güvenli alanına göre denetlenir |
+
+## Farklı açılışlar
+
+```json
+"openings": { "until": "turn", "names": ["question", "object"] }
+```
+
+İlk ad filmin kendisidir. `until` anından sonra bütün açılışlar aynı filmdir, bu yüzden yalnız baştaki parçalar yeniden üretilir.
+
+- Görüntü: `F.opening({ question: ask, object: thing })` o açılışın sahnesini ya da değerini verir.
+- Söz: `script/<dil>.json` satırına `"opening": "object"` yaz; satır yalnız o açılışta vardır.
+- Ses: `music.py` ve `sfx.py` içinde `OPENING` açılışın adıdır.
+- Üretim: `python3 make.py build --opening all`. Dosyaların sonuna açılışın adı gelir (`…-tall-object.mp4`). `check`, `until`dan sonra gerçekten aynı film olup olmadığına da bakar.
 
 ## Karakter
 

@@ -1,6 +1,7 @@
-# script/<language>.json + the marks of film.json -> build/<language>/cues.json, which picture and sound both read
+# script/<language>.json + the marks of film.json -> build/<language>/cues.json, which picture and sound both read.
+# A line with "opening": "question" is only there in that opening of the film
 import json
-from config import FILM, LANG, MARKS, ROOT, at
+from config import FILM, LANG, MARKS, OPENING, OPENINGS, ROOT, WORK, at
 
 PACE = 0.16  # seconds between two words of a line that nobody speaks
 
@@ -30,9 +31,12 @@ def line(l):
 
 
 def main():
-    lines = [line(l) for l in json.loads((ROOT / "script" / f"{LANG}.json").read_text(encoding="utf-8"))]
+    script = json.loads((ROOT / "script" / f"{LANG}.json").read_text(encoding="utf-8"))
+    if lost := [l["id"] for l in script if l.get("opening", OPENING) not in [OPENING, *OPENINGS]]:
+        raise SystemExit(f"script/{LANG}.json: film.json has no such opening for {', '.join(lost)}")
+    lines = [line(l) for l in script if l.get("opening", OPENING) == OPENING]
     lines.sort(key=lambda l: l["t"])
-    out = ROOT / "build" / LANG
+    out = WORK
     out.mkdir(parents=True, exist_ok=True)
     cues = dict(lang=LANG, marks=MARKS, lines=lines)
     (out / "cues.json").write_text(json.dumps(cues, ensure_ascii=False, indent=1), encoding="utf-8")
