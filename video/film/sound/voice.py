@@ -1,6 +1,7 @@
 # narration: cuts the takes into lines, cleans them, brings them to one level and places them in the film
 from scipy.ndimage import maximum_filter1d
 from dsp import *
+from person import lift, recording
 
 CU = cues()
 VOICES = FILM.get("voices", {})  # { "1": { "tone": "warm", "room": "hall", "level": -17 } }
@@ -37,11 +38,11 @@ def deess(x, active, share=66, ratio=5.0, mx=11.0, f0=3900):  # turns the hissy 
 spoken = [l for l in CU["lines"] if "voice" in l]
 dry, active, takes = {}, {}, {}
 for l in spoken:
-    v, f = l["voice"], ROOT / "narration" / LANG / l["take"]
+    v, f = l["voice"], l.get("take") or l["clip"]
     if v not in dry:
         dry[v], active[v] = np.zeros((2, N)), np.zeros(N, bool)
     if f not in takes:
-        takes[f] = rd(f)
+        takes[f] = rd(ROOT / "narration" / LANG / f) if "take" in l else recording(f)
     a, b = l["cut"]
     x = tone(takes[f][int(a * SR) : int(b * SR)].copy(), VOICES.get(v, {}).get("tone"))
     head = l["head"] / l.get("rate", 1)
@@ -49,8 +50,13 @@ for l in spoken:
         x = atempo(x, l["rate"])
     was = lufs(x[int(head * SR) :])
     x *= 10 ** ((VOICES.get(v, {}).get("level", -17) - was + l.get("lift", 0)) / 20)
+    if "clip" in l:
+        x = lift(x, [[int((w[k] - l["t"] + head) * SR) for k in "ab"] for w in l["words"]])
     x = np.tanh(x / 0.62) * 0.62 if np.abs(x).max() > 0.62 else x
-    x = fade(x, 0.012, 0.0035 if l.get("hard") else 0.06)
+    if "clip" in l:  # a pause of natural length: one line fades out while the next fades in, and the room never stops
+        x = fade(x, 0.018, 0.018 if l.get("joined") else 0.09)
+    else:
+        x = fade(x, 0.012, 0.0035 if l.get("hard") else 0.06)
     put(dry[v], pan(x, l.get("pan", 0.0)), l["t"] - head)
     for w in l["words"]:
         active[v][int(w["a"] * SR) : int(w["b"] * SR)] = True
@@ -58,7 +64,8 @@ for l in spoken:
 
 vox, loud = np.zeros((2, N)), {"rate": 120}
 for v, x in dry.items():
-    x = deess(x, active[v]) if active[v].any() else x
+    if active[v].any() and not any("clip" in l for l in spoken if l["voice"] == v):  # person.py has done it already
+        x = deess(x, active[v])
     vox += x
     if VOICES.get(v, {}).get("room") in ROOMS:
         h, much, low = ROOMS[VOICES[v]["room"]]

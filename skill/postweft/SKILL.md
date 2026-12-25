@@ -78,6 +78,8 @@ A user click on **Approve and queue** schedules the shown post. Check the queue 
 
 For **flagship product launch films, trailers, or bespoke multi-scene brand videos** (where the viewer experiences the product's promise with custom procedural music, SFX, 60 fps canvas rendering, phone-readability checks, and redesigned wide+tall layouts), read [references/promo-film.md](references/promo-film.md) and start from `cp -r video/film work/<product>-film` (`python3 make.py setup`, `still`, `sound`, `picture`, `master`, `check`, `cover`, `build`).
 
+For **a recording of somebody who speaks** (“make this video of my friend interesting”, “cut the pauses and add captions”), read [references/recorded-person.md](references/recorded-person.md). The same studio finds old cuts and pauses, edits the recording by its words, cuts the person out of the room when the idea needs it, cleans the voice and adds captions. Nothing is uploaded, and face, voice and speed stay as they are.
+
 For **daily short-form Reels, Shorts, TikToks, and explainers**:
 
 1. Copy a template: `cp -r "$POSTWEFT_HOME/templates/<name>" work/<date>-<slug>` for the brand's own templates (keep

@@ -42,12 +42,16 @@ work = np.mean(s < 0.89) * 100
 print(f"mix: {lufs(X):.1f} LUFS, true peak {true_peak(X):.1f} dBTP, limiter works {work:.0f}% of the time")
 if spoken:
     bg, vv = kw(sum(bed) * db(g)), kw(V * db(g))
+    lev = lambda q, a, b: 10 * np.log10((q[:, int(a * SR) : max(int(b * SR), int(a * SR) + 2400)] ** 2).mean(1).sum() + 1e-12)
     for l in spoken:
         m = np.zeros(N, bool)
         for w in l["words"]:
             m[int(w["a"] * SR) : int(w["b"] * SR)] = True
         p = [10 * np.log10((q[:, m] ** 2).mean(1).sum() + 1e-12) for q in (vv, bg)]
+        each = [(lev(vv, w["a"], w["b"]) - lev(bg, w["a"], w["b"]), w["w"], w["a"]) for w in l["words"]]
+        low = [f"{w} at {a:.2f} ({d:+.0f})" for d, w, a in each if d < 3]  # one word under a drum is enough to lose the sentence
         print(
             f"  {l['id']:8s} voice is {p[0] - p[1]:5.1f} dB above the rest"
             + ("  << hard to follow" if p[0] - p[1] < 8 else "")
+            + (f"  << nearly covered: {', '.join(low)}" if low else "")
         )

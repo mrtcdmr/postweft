@@ -15,6 +15,13 @@
   python3 make.py build                 sound, picture, master, check and cover in one go
   python3 make.py pack                  the source of the film as a ZIP, without packages and finished files
 
+For a film with a recorded person:
+  python3 make.py recording talk.mov    the first look at a video in assets/: old cuts, pauses, noise, a sheet of pictures
+  python3 make.py words talk FILE       where every word is, as lines for the script: FILE is a transcript with word times,
+                                        or a text with a new row wherever the speaker breathes
+  python3 make.py cutout                cuts the person out ("cutout": true); draft, picture and build do it by themselves
+  python3 make.py strip 35.2 36.1       every single picture of the finished film between two seconds
+
 Options: --lang tr|en|all   --shape wide|tall|all   --opening NAME|all   -o FILE (still)   --crop x,y,w,h (still)
 Without options the first language, the first shape and the first opening of film.json are used."""
 
@@ -87,8 +94,19 @@ class Version:
             s.py(ROOT / "clips.py")
         return s.py(ROOT / "timing.py", quiet=quiet)
 
+    def cutout(s, *times):  # the recorded person without the room; a still only needs its own moments
+        if not any(c.get("cutout") for c in FILM.get("clips", {}).values()):
+            return
+        if subprocess.run([sys.executable, "-c", "import cv2, ai_edge_litert"], capture_output=True).returncode:
+            if not VENV.exists():
+                sys.exit("run python3 make.py setup first")
+            print("installing what cutting out needs (once)", flush=True)
+            run(VENV, "-m", "pip", "install", "-q", "--disable-pip-version-check", "opencv-python-headless>=4.10", "ai-edge-litert>=1.3")
+        s.py(ROOT / "cutout.py", *times)
+
     def still(s, times, o):
         s.timing()
+        s.cutout(*[at(t) for t in times if not t.startswith("--")])
         o = Path(o or OUT / f"still-{s.name}.png").absolute()
         o.parent.mkdir(parents=True, exist_ok=True)
         run("node", PIC / "still.js", o, *times, env=s.env)
@@ -107,6 +125,7 @@ class Version:
 
     def picture(s, only=(), draft=False):
         s.timing()
+        s.cutout()
         box, env = (s.chunks.with_name("draft"), {**s.env, "FILM_DRAFT": "1"}) if draft else (s.chunks, s.env)
         box.mkdir(parents=True, exist_ok=True)
         total, size = round(SEC * FPS), CHUNK * FPS
@@ -155,6 +174,8 @@ class Version:
     def look(s, f, every, step, *more):  # runs the checks side by side; prints what they found and which pictures to look at
         sheet, cuts = (f.with_name(f"{f.stem}-{n}.png") for n in ("sheet", "cuts"))
         jobs = [*more, ("sheet.py", f, sheet, every), ("cuts.py", f, cuts), ("pace.py", f)]
+        if (s.work / "speech.json").exists() and (s.work / "vox.npy").exists():
+            jobs.append(("person.py", f))
         with ThreadPoolExecutor(4) as p:
             text = p.submit(run, "node", ROOT / "checks/text.js", step, env=s.env, quiet=True)
             body = p.submit(run, "node", ROOT / "checks/parts.js", env=s.env, quiet=True)
@@ -208,10 +229,16 @@ class Version:
         s.timing()
         s.look(s.file, 1, 0.25, ("frames.py",), ("master.py", s.file))
 
+    def strip(s, a, b):
+        o = OUT / f"strip-{s.name}.png"
+        s.py(ROOT / "checks/sheet.py", s.file, o, 0, at(a), at(b))
+        print(o)
+
     def cover(s):
         from PIL import Image
 
         s.timing()
+        s.cutout()
         OUT.mkdir(exist_ok=True)
         o = s.file.with_name(s.file.stem + "-cover.png")
         run("node", PIC / "still.js", o, "--cover", env=s.env)
@@ -245,12 +272,14 @@ def pack():
         for f in files:
             z.write(f, Path(ROOT.name) / f.relative_to(ROOT))
     print(f"{o}  ({len(files)} files, {o.stat().st_size / 1e6:.1f} MB)")
+    if real := sorted({c["file"] for c in FILM.get("clips", {}).values()}):
+        print(f"  {', '.join(real)} is in it: give it to nobody without the consent of the people who can be seen or heard")
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("step", choices="setup still draft sound music picture master check cover build pack".split())
-    p.add_argument("what", nargs="*", help="times for still, chunk numbers for picture, names for music")
+    p.add_argument("step", choices="setup still draft sound music picture master check cover build pack recording words cutout strip".split())
+    p.add_argument("what", nargs="*", help="times for still and strip, chunk numbers for picture, names for music, a file for recording, a clip and a file for words")
     p.add_argument("--lang", default=FILM["languages"][0])
     p.add_argument("--shape", default=next(iter(FILM["shapes"])))
     p.add_argument("--opening", default=next(iter(OPENINGS), ""))
@@ -259,6 +288,20 @@ def main():
     a = p.parse_intermixed_args()
     if a.step in ("setup", "pack"):
         return setup() if a.step == "setup" else pack()
+    if a.step == "recording":
+        OUT.mkdir(exist_ok=True)
+        for f in a.what or sys.exit("which file? python3 make.py recording talk.mov"):
+            f = next((q for q in (Path(f), ROOT / "assets" / f) if q.exists()), None) or sys.exit(f"assets/{f} is missing")
+            run(sys.executable, "-B", ROOT / "checks/recording.py", f.absolute(), OUT / f"recording-{f.stem}.png")
+        return
+    if a.step == "words":
+        if len(a.what) < 2 or a.what[0] not in FILM.get("clips", {}):
+            sys.exit("which clip of film.json, which file? python3 make.py words talk text.txt")
+        f = Path(a.what[1]).absolute()
+        run(sys.executable, "-B", ROOT / "words.py", f, *a.what[2:], "--clip", a.what[0], env=dict(FILM_LANG=a.lang))
+        return
+    if a.step == "strip" and len(a.what) != 2:
+        sys.exit("from when to when? python3 make.py strip 35.2 36.1")
     if a.o and "all" in (a.lang, a.shape, a.opening):
         sys.exit("-o names one file; leave it out to get one still per version")
     langs = FILM["languages"] if a.lang == "all" else [a.lang]
@@ -281,12 +324,17 @@ def main():
                     v.still(spread(a.what) + ([f"--crop={a.crop}"] if a.crop else []), a.o)
                 if a.step == "draft":
                     v.draft()
+                if a.step == "cutout" and i == 0:
+                    v.timing()
+                    v.cutout()
+                if a.step == "strip":
+                    v.strip(*a.what)
                 if a.step in ("picture", "build"):
                     v.picture(a.what)
                 for k in ("master", "check", "cover"):
                     if a.step in (k, "build"):
                         getattr(v, k)()
-    if a.step != "still":
+    if a.step not in ("still", "strip"):
         print(f"{a.step}: {time.time() - start:.0f} s")
 
 

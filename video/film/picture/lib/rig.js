@@ -99,7 +99,7 @@ function skeleton(name, { bones: list = {}, parts: owned = {} }, second = Number
       if (!p) throw new Error(`${name} has no part "${n}"; it has: ${Object.keys(parts).join(", ")}`);
       if (t < p.from - 1e-6 || t >= p.to || hide.includes(n)) return;
       x.save();
-      const u = p.from > 0 ? M.E.outC(M.inv(p.from, p.from + 0.3, t)) : 1;
+      const u = p.from > 0 ? M.E.outC(M.inv(p.from, p.from + 0.3, t + 1e-6)) : 1;
       if (heard) heard({ who: at.id || name, t, x, part: n, paint: () => paint(u) });
       else paint(u);
       x.restore();

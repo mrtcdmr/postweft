@@ -11,6 +11,9 @@ Run a small brand's Instagram, Threads, YouTube Shorts, TikTok and X with an AI 
   HTML templates (`starter`, `explainer`, `carousel`). Includes visual storytelling helpers (`/_lib/story.js` for camera
   zooms, hand-drawn SVG sketch markers, CC0 Natural Earth maps and route arcs), built-in license-free music and SFX generators (`stamp`, `telex`, `marker`, `whoosh`, `pop`, `shutter`, `cut`),
   voice-over from ElevenLabs, OpenAI, Gemini, Piper, Edge TTS or a local TTS, and word-by-word captions.
+- **[Film studio](skill/postweft/references/promo-film.md).** Launch films drawn frame by frame, with their own score, several openings and checks for
+  pace, readable text and sync. It also edits [a recording of somebody who speaks](skill/postweft/references/recorded-person.md): by its words, with captions
+  and a cleaner voice, in their room or cut out into a drawn world. The recording stays on your machine.
 - **Posting queue with best times.** Each post is a small JSON file. It goes into the next free slot from your own
   "best times" table and is published on time by cron: Instagram (including Trial Reels), Threads and X directly, YouTube Shorts scheduled on
   YouTube, and TikTok as a draft in your TikTok app (TikTok allows direct posting only for audited apps).

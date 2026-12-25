@@ -1,5 +1,5 @@
 // words on screen that follow the script: each one appears when it is spoken, or at the pace set in the script
-const { film, LANG, W } = require("./frame");
+const { film, LANG, W, TALL } = require("./frame");
 const { clamp, lerp, ss, E, rgba } = require("./m");
 const Y = require("./type");
 const { Path2D } = require("@napi-rs/canvas");
@@ -66,6 +66,64 @@ function subtitle(x, t, line, o = {}) {
     }
   });
 }
+// captions(x, t, L, o) — what is being said right now, a few words at a time, for a film in which somebody talks all along.
+// L: all lines, or a list of them; those with a voice or a clip count. o: x, y (middle of the block), size, role, weight,
+// col, hl (colour of the word that is being said), box (colour of a plate behind each row), halo, maxW, most (words at once)
+const cards = new Map();
+function cut(lines, most) {
+  const key = `${most} ${lines.map((l) => l.id + l.t).join(" ")}`;
+  if (cards.has(key)) return cards.get(key);
+  let all = [];
+  for (const l of lines) {
+    const phrases = [[]];
+    l.words.forEach((w, i) => {
+      const p = phrases[phrases.length - 1],
+        next = l.words[i + 1];
+      p.push(w);
+      if (next && (/[.,:;!?…]["'”’»)]*$/.test(w.w) || next.a - w.b > 0.3)) phrases.push([]);
+    });
+    for (const p of phrases) {
+      const n = Math.ceil(p.length / most); // pieces of the same length, so that no word stands alone at the end
+      for (let i = 0; i < n; i++) all.push(p.slice(Math.round((i * p.length) / n), Math.round(((i + 1) * p.length) / n)));
+    }
+  }
+  for (let i = 0; i < all.length - 1; i++) // too short to be read alone
+    if (all[i + 1][0].a - all[i][0].a < 0.5 && all[i + 1][0].a - all[i][all[i].length - 1].b < 0.3 && all[i].length + all[i + 1].length <= most + 1)
+      all.splice(i, 2, [...all[i], ...all[i + 1]]), i--;
+  all = all.map((words, i) => ({ words, from: words[0].a - 0.05, to: Math.min(words[words.length - 1].b + 0.45, all[i + 1] ? all[i + 1][0].a - 0.05 : 1e9) }));
+  cards.set(key, all);
+  return all;
+}
+function captions(x, t, L, o = {}) {
+  const lines = (Array.isArray(L) ? L : Object.values(L)).filter((l) => (l.clip || l.voice) && l.words.length).sort((a, b) => a.t - b.t),
+    size = o.size || 84,
+    f = o.f || Y.font(o.role || "text", size, o.weight || 700),
+    lh = o.lh || size * (o.box ? 1.42 : 1.16),
+    c = cut(lines, o.most || (TALL ? 4 : 7)).find((q) => t >= q.from && t < q.to);
+  if (!c) return;
+  const rows = Y.wrap(c.words, f, o.maxW || W * 0.8),
+    k = lerp(0.94, 1, E.outC(clamp((t - c.from) / 0.14)));
+  captions.on = true; // checks/text.js: these words are meant to stay in one place
+  x.save();
+  x.translate(o.x ?? W / 2, o.y ?? 0);
+  x.scale(k, k);
+  rows.forEach((row, j) => {
+    const { r, W: rw } = Y.wordsLine(row, f),
+      y = (j - (rows.length - 1) / 2) * lh + size * 0.35;
+    if (o.box) {
+      Y.rr(x, -rw / 2 - size * 0.32, y - size * 0.98, rw + size * 0.64, size * 1.32, size * 0.26);
+      x.fillStyle = o.box;
+      x.fill();
+    }
+    for (const w of r) {
+      const now = t >= w.a - 0.04 && t < (c.words[c.words.findIndex((q) => q.a === w.a) + 1]?.a ?? c.to) - 0.04;
+      if (o.halo) Y.text(x, w.w, -rw / 2 + w.x, y, f, o.halo, { stroke: size * 0.18 });
+      Y.text(x, w.w, -rw / 2 + w.x, y, f, (now && o.hl) || o.col || film.colors.ink);
+    }
+  });
+  x.restore();
+  captions.on = false;
+}
 // smooth curve through points, as many short pieces
 function smooth(pts, n = 18) {
   const o = [],
@@ -110,4 +168,4 @@ function poly(pts) {
   };
   return { pts, T, at, path };
 }
-module.exports = { say, subtitle, smooth, poly, clean };
+module.exports = { say, subtitle, captions, smooth, poly, clean };

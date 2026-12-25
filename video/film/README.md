@@ -20,8 +20,9 @@ Bitenler `out/` içine, ara dosyalar `build/` içine yazılır. `…-sheet.png` 
 | `picture/film.js`, `picture/scenes/` | Sahneler ve sıraları |
 | `picture/cover.js` | Kapak |
 | `sound/music.py`, `sound/sfx.py` | Müzik ve efektler |
+| `sound/instruments.py`, `sound/players.py` | Hazır çalgılar ve sesler: ilki temel takım, ikincisi sahne, sokak ve mutfak (klarnet, darbuka, alkış, perde, kırılan vazo…) |
 | `sound/brand.py` | Film dışında kullanılacak müzik: parça, döngü, imza |
-| `narration/<dil>/`, `assets/` | Ses kayıtları; logo, ekran görüntüleri ve gerçek videolar |
+| `narration/<dil>/`, `assets/` | Ses kayıtları; logo, ekran görüntüleri ve gerçek videolar (konuşan bir kişi de olabilir) |
 | `notlar.md` | Fikir, kararlar, iddiaların kaynakları |
 
 Gerisi ortak altyapıdır; çoğu filmde dokunmak gerekmez.
@@ -39,7 +40,7 @@ Gerisi ortak altyapıdır; çoğu filmde dokunmak gerekmez.
 | `sync` | Ses ile görüntünün aynı anda vurması gereken işaretler: basılan, kesilen, çarpan her şey |
 | `tunes` | Bitmiş filmde duyulması gereken ezgiler: `[["tink", "F5 A5 - C6", 0.25]]` (işaret, notalar, aralık) |
 | `silences` | Tam sessizlik aralıkları: `[["dur", "devam"]]` |
-| `voices` | Sesin rengi: `{ "1": { "tone": "warm", "room": "hall", "level": -17 } }` |
+| `voices` | Sesin rengi: `{ "1": { "tone": "warm", "room": "hall", "level": -17 } }`. Kayıtta konuşan kişi için anahtar klibin adıdır; `"hiss": 12` hışırtının en çok kaç dB kısılacağı (0: dokunma) |
 | `mix`, `air` | İsteğe bağlı: düzey eğrileri ve hafif oda sesi (dB) |
 | `loudness`, `max_mb` | Hedef ses düzeyi (LUFS) ve bir videonun en büyük boyutu |
 | `openings` | Aynı filmin farklı açılışları, aşağıda |
@@ -58,6 +59,45 @@ Ekran kaydını ya da telefon çekimini `assets/` içine koy ve gösterilecek b�
 - Ses: `S.add(clip("demo"), at("proof"), -14)` (`sfx.py`).
 - `width` filmde en büyük göründüğü genişlik (piksel). Bölüm bir kez karelere ayrılır (`build/clips/`), dosya ya da bölüm değişince yenilenir. Telefonların HDR çekimi filmin renklerine indirilir.
 - Kayıtta gerçek kişilerin adı, mesajı, numarası görünmesin: örnek hesapla çek.
+
+## Kayıtta konuşan kişi
+
+Kaydı `assets/` içine koy, klip olarak yaz; sözlerin zamanlarını çıkar. Senaryodaki her satır, kaydın hangi sözünün filmde ne zaman duyulacağını söyler. Görüntüyü kurgu planı (`speech.py`) seçer.
+
+```
+python3 make.py recording konusma.mov     # ilk bakış: eski kesmeler, sessiz yerler, gürültü, saniye saniye özet
+python3 make.py words talk metin.txt      # kelime zamanları; dosya bir yazıya dökme çıktısı (JSON) ya da düz metin
+python3 make.py strip 35.2 36.1           # bitmiş filmin iki saniye arasındaki her karesi
+```
+
+`film.json`:
+
+```json
+"clips": { "talk": { "file": "konusma.mov", "cutout": true, "skip": [[7.1, 8.5]], "room": "oda.jpg" } }
+```
+
+| Alan | Anlamı |
+|---|---|
+| `skip` | Görünmemesi gereken aralıklar: eski geçişler, yanmış yazılar, kameraya uzanan el |
+| `cutout` | `true`: kişi arka plandan ayrılsın. Kare başına yaklaşık çeyrek saniye sürer, bir kez yapılır. `"face"`: yalnızca yüzün yeri bulunsun (birkaç saniye). İkisi de bu bilgisayarda çalışır, dışarı bir şey gitmez; ilk seferde iki paket ve 16 MB'lık bir model iner |
+| `room` | İsteğe bağlı: aynı kameradan, kişi yokken aynı yerin resmi (`assets/`). Saç uçlarını biraz inceltir; tam oturmazsa leke bırakır |
+
+`script/<dil>.json`, zamanlar **kaydın** saniyesidir:
+
+```json
+{ "id": "selam", "clip": "talk", "at": "open+0.3", "words": "Merhaba 1.02 1.40|arkadaşlar. 1.40 2.05" },
+{ "id": "bakis", "clip": "talk", "at": 6, "from": 14.2, "to": 15.6 }
+```
+
+İkinci satır sessiz bir çekimdir. İsteğe bağlı: `head`, `tail` (sözden önce ve sonra alınan ses, saniye), `enter` (görüntünün yeni çekime geçtiği an; kesme sözden önceyse), `lift` (dB), `until`.
+
+Sözler kendi hızında akar. Aradaki duraklama kısalır ya da uzar; bu göze batacaksa ya da arada söz atlandıysa görüntü sıçrar. `make.py sound` sıçramaların saniyelerini yazar: `F.jumps`. Orada kes, yaklaş, perde kapat ya da başka bir şey göster.
+
+- `F.talk(x, t, { x: 90, y: 300, w: 900, h: 1100, r: 40 })`: kayıt, olduğu gibi bir çerçevede. Kayıt çerçeveyi her zaman doldurur; `zoom: 1.3` yüze o kadar yaklaşır. `size: 560` yüzü her çekimde aynı boyda tutar, ama kaydın çerçeveyi doldurduğu andaki boyundan küçültemez. `up` yüzün çerçevedeki yüksekliği (0 üst, 1 alt). Yüzün yerini `cutout` bulur.
+- `F.person(x, t, { x: 540, y: 760, size: 330 })`: arka planı olmayan kişi (`"cutout": true`). `x, y` yüzün ortası, `size` yüzün boyu. Sahnenin ışığı için `tint: "#fff1d8"`, `light: 0.3`, arkadan gelen ışık için `rim: "#ffd9a0"` ve `from: [x, y]`, gölge için `shadow`, eğim için `turn`. Kaydın alt kenarını örten bir şey varsa `covered: true`.
+- `F.K.captions(x, t, F.L, { y, size: 84, col, hl, box })`: konuşulanın altyazısı. O an söylenen birkaç kelime durur, söylenen kelime `hl` renginde; `box` arkasındaki levha.
+- Film hızı (`fps`) kaydın hızı ya da iki katı olsun; `recording` hangisinin uyduğunu söyler.
+- `check`: `jumps` açıkta kalan sıçramayı, `lips` dudakla ses arasındaki farkı, `parts` kaydın görünen kenarını söyler.
 
 ## Farklı açılışlar
 

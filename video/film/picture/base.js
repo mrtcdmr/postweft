@@ -7,7 +7,8 @@ const frame = require("./lib/frame"),
   T = require("./lib/tex"),
   Y = require("./lib/type"),
   K = require("./lib/say"),
-  rig = require("./lib/rig");
+  rig = require("./lib/rig"),
+  recorded = require("./lib/person");
 const { film, WORK, W, H } = frame;
 const ROOT = path.join(__dirname, "..");
 const read = (f) => JSON.parse(fs.readFileSync(path.join(ROOT, "build", WORK, f), "utf8"));
@@ -250,6 +251,9 @@ module.exports = {
   past,
   skeleton,
   chain: rig.chain,
+  person: recorded.person,
+  talk: recorded.talk,
+  jumps: recorded.jumps,
   layer,
   blit,
   masked,

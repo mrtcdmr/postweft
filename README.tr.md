@@ -12,6 +12,9 @@ geçiş de yapabilirsin.
   (carousel) ya da tek görselli gönderi üretilir. El çizimi SVG vurgular, kamera yakınlaştırma ve harita rotaları (`/_lib/story.js` + `/_lib/world-110m.json`),
   telifsiz müzik ve ses efekti üreticisi (`stamp`, `telex`, `marker`, `whoosh`, `pop`, `shutter`, `cut`),
   seslendirme (ElevenLabs, OpenAI, Gemini, Piper, Edge TTS ya da yerel program) ve kelime kelime altyazı içerir.
+- **[Film stüdyosu](skill/postweft/references/promo-film.md).** Kare kare çizilen, kendi müziği olan tanıtım filmleri; birkaç farklı açılış ve
+  tempo, okunaklılık, ses-görüntü uyumu denetimleri. [Konuşan birinin kaydını](skill/postweft/references/recorded-person.md) da kurgular: sözlerine göre keser,
+  altyazı ekler, sesini temizler, istersen kişiyi odasından ayırıp çizilmiş bir sahneye koyar. Kayıt bilgisayarından çıkmaz.
 - **En iyi saatlerde paylaşım kuyruğu.** Her paylaşım küçük bir JSON dosyasıdır. Senin "en iyi saatler" tablondaki ilk
   boş zamana yerleşir, cron zamanı gelince yayınlar. Instagram (Deneme Reels dâhil), Threads ve X'e doğrudan, YouTube Shorts'a YouTube'un kendi
   zamanlamasıyla gider; TikTok'ta video uygulamana taslak olarak düşer, açıklamayı yapıştırıp sen paylaşırsın (TikTok
