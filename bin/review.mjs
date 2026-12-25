@@ -43,6 +43,9 @@ function page(drafts, tr) {
     <main><h1>${label("Review posts", "Gönderi önizlemesi")}</h1>${config.demo ? `<p>${label("Account-free demo. Approval adds the post to the demo queue.", "Hesapsız deneme. Onayladığın gönderi deneme kuyruğuna eklenir.")}</p>` : ""}${cards}</main></html>`;
 }
 
+// A form that was sent from this very page. Requests of programs have no origin.
+const own = req => !req.headers.origin || req.headers.origin === "http://" + req.headers.host || req.headers.origin === "https://" + req.headers.host;
+
 async function sendMedia(req, res, path) {
   const size = statSync(path).size;
   const range = req.headers.range;
@@ -63,7 +66,7 @@ async function sendMedia(req, res, path) {
 
 const server = createServer(async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
-  res.setHeader("Referrer-Policy", "no-referrer");
+  res.setHeader("Referrer-Policy", "same-origin"); // with "no-referrer" browsers send the origin "null" and no button works
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; media-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
   try {
@@ -76,9 +79,7 @@ const server = createServer(async (req, res) => {
       }
       const [action, key, value, ...rest] = route.split("/");
       if (!rest.length && action === "approve" && req.method === "POST") {
-        if (req.headers.origin && new URL(req.headers.origin).host !== req.headers.host) {
-          res.writeHead(403); return res.end();
-        }
+        if (!own(req)) { res.writeHead(403); return res.end(); }
         await approveReview(name, key, value);
         res.writeHead(303, { Location: root }); return res.end();
       }

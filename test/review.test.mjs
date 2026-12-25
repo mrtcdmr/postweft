@@ -36,7 +36,10 @@ test("mobile approval freezes media, rejects old previews and queues one platfor
   assert.match(old, /See &lt;test&gt;/);
   assert.match(old, /0\.2 USD/);
   assert.equal((await fetch(new URL("/", base))).status, 404);
-  const post = url => fetch(url, { method: "POST", redirect: "manual" });
+  // Browsers add the origin of the page to a form, or "null" when the page forbids every referrer.
+  const { headers } = await fetch(base);
+  const Origin = headers.get("referrer-policy") === "no-referrer" ? "null" : new URL(base).origin;
+  const post = url => fetch(url, { method: "POST", redirect: "manual", headers: { Origin } });
   writeFileSync(video, "second version");
   stage("threads", "--caption", "New caption", "--video", video);
   assert.equal((await post(action(old))).status, 409);
@@ -47,7 +50,8 @@ test("mobile approval freezes media, rejects old previews and queues one platfor
   const slice = await fetch(media, { headers: { Range: "bytes=0-5" } });
   assert.equal(slice.status, 206); assert.equal(await slice.text(), "second");
   assert.equal((await fetch(approve)).status, 404);
-  assert.equal((await fetch(approve, { method: "POST", headers: { Origin: "https://example.org" } })).status, 403);
+  for (const foreign of ["https://example.org", "null"])
+    assert.equal((await fetch(approve, { method: "POST", headers: { Origin: foreign } })).status, 403);
   assert.deepEqual(readdirSync(queue), []);
   assert.deepEqual((await Promise.all([post(approve), post(approve)])).map(r => r.status), [303, 303]);
   const list = date => JSON.parse(run("queue", ["list", date.slice(0, 10)])).posts;
