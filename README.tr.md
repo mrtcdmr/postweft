@@ -72,7 +72,8 @@ cevaplamadan da yeni sürümü sayfaya koyamaz.
 
 “Cuma ne paylaşacağız?”, “Videoyu cumartesi 11’e taşı” ve “Yalnızca X gönderisini iptal et” diyebilirsin.
 Asistan hesap saat diliminde `node bin/queue.mjs list [YYYY-MM-DD]`, `move ID YYYY-MM-DDTHH:MM` ve `cancel ID`
-komutlarını kullanır. Haftalık değerlendirme için `node bin/insights.mjs --weekly` aynı platform ve biçimdeki
+komutlarını kullanır. Gönderi, gerçekten yayınlanana kadar taşınabilir ya da iptal edilebilir. Bağlantı kopup yanıt kaybolursa
+aynı gönderi iki kez paylaşılmaz: önce platforma çıkıp çıkmadığı sorulur. Haftalık değerlendirme için `node bin/insights.mjs --weekly` aynı platform ve biçimdeki
 gönderilerin ilk satırlarını karşılaştırır. Örnek sayısını verir ve yeterli veri varsa gelecek haftaya bir deneme
 önerir. İsteğe bağlı haftalık telefon bildirimi `examples/crontab.txt` içinde bulunur.
 

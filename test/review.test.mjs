@@ -66,8 +66,10 @@ test("mobile approval freezes media, rejects old previews and queues one platfor
   run("queue", ["move", id, later]);
   assert.deepEqual(list(at), []);
   assert.equal(list(later)[0].id, id);
-  writeFileSync(file, JSON.stringify({ ...item, status: "prepared" }));
-  run("queue", ["cancel", id], 1);
+  for (const sent of [{ status: "published" }, { status: "prepared", sentAt: new Date().toISOString() }]) {
+    writeFileSync(file, JSON.stringify({ ...item, ...sent }));
+    run("queue", ["cancel", id], 1);
+  }
   writeFileSync(file, JSON.stringify(item));
   run("queue", ["cancel", id]);
   assert.equal((await post(approve)).status, 409);

@@ -195,7 +195,9 @@ replacing it. Keep the review media under the data directory until the publisher
 Use `node bin/queue.mjs list [YYYY-MM-DD]` for “what goes out Friday?”. Resolve dates in the displayed
 timezone. Match the platform, time and caption before editing. If several entries match, ask which one.
 For an explicit reschedule use `node bin/queue.mjs move ID YYYY-MM-DDTHH:MM`. For “cancel just X”,
-use `node bin/queue.mjs cancel ID` for that entry. Read back the result. Only pending entries can change.
+use `node bin/queue.mjs cancel ID` for that entry. Read back the result. A post can change until it is sent, also in the
+last 45 minutes, when it already waits at the platform (`prepared`). Use these commands then instead of editing the file:
+YouTube publishes a scheduled video by itself and has to be told. A TikTok draft that has arrived in the app is deleted there.
 
 
 ### Opening tests
@@ -251,6 +253,9 @@ node bin/queue-add.mjs --platform instagram --video work/film-tall-object.mp4 --
   `--days 30`, `--json`). Explain it in plain words; if it suggests better times, propose the `slots.json` change and
   apply it only after the user agrees. Few posts give unreliable numbers: say so instead of drawing big conclusions.
 - `node bin/refresh-tokens.mjs --status` shows when the Threads token expires. A post marked `failed` or `missed` needs the user's decision; do not quietly put it back in the queue.
+- A post goes out once. When the answer of a platform gets lost, the publisher first asks what became of the post. While a
+  platform does not answer at all, the post waits up to three hours (`Post is waiting` on the phone) and is not `failed`.
+  So never queue a post again because it seems stuck: look at `node bin/queue.mjs list` and `logs/publish.log` first.
 
 ## Updating PostWeft
 

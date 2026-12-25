@@ -2,51 +2,134 @@
 // Publishes due posts from the queue. Run it every 5 minutes from cron (see examples/crontab.txt).
 // Videos are uploaded and processed 45 minutes early, images 10 minutes early, then published on time.
 // A post more than 3 hours late is marked "missed" instead of being published late. Three failures -> "failed".
+// When a platform does not answer at all, that is no failure of the post: it is tried again until it is 3 hours late.
+// A post goes out once. The answer to a request can get lost although the post is out, so before anything is sent again
+// the platform is asked what became of the first request.
 // YouTube: the Short is uploaded 45 minutes early as private with a publish time, and YouTube publishes it on time.
 // TikTok: at the planned time the video is sent to the TikTok app's inbox as a draft and you get a phone notification
 // with the caption; you finish and post it in the app (direct posting needs an audited TikTok app).
 import { config, logger } from "../lib/config.mjs";
 import { readQueue, saveItem, withQueueItem } from "../lib/queue.mjs";
 import { fromLocal } from "../lib/time.mjs";
-import { publicUrl, cleanup } from "../lib/media.mjs";
-import { createContainer, waitReady, publishContainer } from "../lib/meta.mjs";
+import { prepareAnew, publicUrl, removeCopies } from "../lib/media.mjs";
+import { containerState, createContainer, newestPosts, processed, publishContainer } from "../lib/meta.mjs";
+import { noAnswer, whyNot } from "../lib/net.mjs";
 import { threadsText } from "../lib/text.mjs";
 import { notify } from "../lib/notify.mjs";
-import { uploadShort } from "../lib/youtube.mjs";
+import { uploadShort, yt } from "../lib/youtube.mjs";
 import { uploadToInbox, inboxStatus } from "../lib/tiktok.mjs";
 import { X_API, xAccessToken } from "../lib/x.mjs";
 import { xTextProblem } from "../lib/x-text.mjs";
 
 const log = logger("publish");
-const now = Date.now();
+const now = Date.now(), MIN = 60e3;
+const LABEL = { instagram: "Instagram", threads: "Threads", youtube: "YouTube", tiktok: "TikTok", x: "X" };
 if (config.demo === true) { console.log("Account-free demo queue. Publishing is disabled."); process.exit(0); }
 
-async function youtubeStep(item, due) {
-  if (item.status !== "prepared" && now >= due - 45 * 60e3) {
-    const publishAt = due > now + 3 * 60e3 ? new Date(due).toISOString() : null; // late or on time: public right away
-    const r = await uploadShort(item.video, { title: item.title || (item.caption || "").split("\n")[0], description: item.caption || "", publishAt });
-    Object.assign(item, { mediaId: r.id, link: r.link, status: publishAt ? "prepared" : "published", ...(publishAt ? {} : { publishedAt: new Date().toISOString() }) });
-    saveItem(item); log(publishAt ? "prepared" : "published", item._file, r.link);
+const captionOf = (item) => (item.platform === "threads" ? threadsText(item.caption || "") : item.caption || "");
+
+function published(item, { id, link } = {}) {
+  removeCopies(item);
+  for (const k of ["error", "tries", "waiting", "sentAt", "ready", "session"]) delete item[k];
+  Object.assign(item, { status: "published", link: link || item.link, mediaId: id || item.mediaId, publishedAt: new Date().toISOString() });
+  saveItem(item);
+  log("published", item.platform + (item.trial ? ` trial:${item.trial}` : ""), item.link || item.mediaId || "(link unknown)");
+}
+
+// ---- Instagram and Threads: the platform fetches and processes the media (the container), then the container is published.
+
+async function createStep(item) {
+  removeCopies(item); // of an attempt that failed
+  const [video, image, ...media] = [item.video, item.image, ...(item.media || [])].map((f) => (f ? publicUrl(f) : null));
+  const cover = item.cover && item.platform === "instagram" ? publicUrl(item.cover) : null;
+  item.uploaded = [video, image, cover, ...media].map((m) => m?.name).filter(Boolean);
+  item.container = await createContainer(item.platform, item.kind, {
+    caption: captionOf(item), videoUrl: video?.url, imageUrl: image?.url, coverUrl: cover?.url, topicTag: item.topicTag ?? config.threads?.topicTag,
+    items: media.map((m) => m.url), trial: item.trial,
+  });
+  item.status = "prepared"; delete item.ready; saveItem(item);
+}
+
+// The request to publish was sent, but no answer came. Is the post out? Returns it, or null when it is not.
+async function whatBecameOf(item) {
+  const text = (s) => String(s || "").replace(/\s+/g, " ").trim();
+  const others = new Set(readQueue().map((x) => x.mediaId));
+  const out = (await newestPosts(item.platform, item.kind)).find((p) => p.at >= Date.parse(item.sentAt) - MIN && !others.has(p.id)
+    && (item.kind === "story" || text(p.text) === text(captionOf(item))));
+  if (out) return out;
+  const { code } = await containerState(item.platform, item.container).catch((e) => { if (noAnswer(e)) throw e; return { code: "UNKNOWN" }; });
+  if (code === "PUBLISHED") return {}; // out, but not in the list (a Trial Reel, for example)
+  delete item.sentAt;
+  if (code === "IN_PROGRESS") delete item.ready;
+  else if (code !== "FINISHED") prepareAnew(item);
+  return null;
+}
+
+async function containerStep(item, due) {
+  if (item.sentAt) {
+    const out = await whatBecameOf(item);
+    if (out) return published(item, out);
   }
-  if (item.status === "prepared" && now >= due) {
-    Object.assign(item, { status: "published", publishedAt: new Date().toISOString() });
-    saveItem(item); log("published", "youtube", item.link);
+  if (await markMissed(item, due)) return;
+  const hasVideo = item.video || (item.media || []).some((f) => /\.(mp4|mov|m4v|webm)$/i.test(f));
+  const early = hasVideo ? 45 * MIN : item.image || item.media ? 10 * MIN : 0;
+  if (item.status !== "prepared" && now >= due - early) await createStep(item);
+  if (item.status === "prepared" && !item.ready) {
+    const { code, detail } = await processed(item.platform, item.container, 16); // up to four minutes; other posts wait too
+    if (code === "IN_PROGRESS") { log("still processing", item._file); return; }
+    if (code === "ERROR" || code === "EXPIRED") { prepareAnew(item); throw new Error(`processing failed: ${detail}`); }
+    item.ready = true; saveItem(item); log("prepared", item._file);
+  }
+  if (item.status === "prepared" && Date.now() >= due) {
+    item.sentAt = new Date().toISOString(); saveItem(item);
+    published(item, await publishContainer(item.platform, item.container));
   }
 }
+
+// ---- YouTube
+
+async function youtubeStep(item, due) {
+  if (item.status !== "prepared") {
+    const publishAt = due > now + 3 * MIN ? new Date(due).toISOString() : null; // late or on time: public right away
+    const r = tooLate(due) && !item.session ? null : await uploadShort(item.video, {
+      title: item.title || (item.caption || "").split("\n")[0], description: item.caption || "", publishAt,
+      session: item.session, started: (session) => { item.session = session; saveItem(item); }, onlyAsk: tooLate(due) });
+    if (!r) return markMissed(item, due);
+    Object.assign(item, { mediaId: r.id, link: r.link });
+    if (r.privacy !== "private" || config.youtube?.privacy === "private") return published(item);
+    for (const k of ["session", "error", "tries", "waiting"]) delete item[k];
+    item.status = "prepared"; saveItem(item); log("prepared", item._file, r.link);
+  }
+  if (now < due) return;
+  // YouTube publishes by itself. Has it?
+  const { status } = (await yt("GET", "/videos", { part: "status", id: item.mediaId })).items?.[0] || {};
+  if (status && status.privacyStatus !== "private") return published(item);
+  const reason = !status ? "the video is no longer there" : status.rejectionReason || status.failureReason;
+  if (reason || now > due + 30 * MIN)
+    throw Object.assign(new Error(`YouTube has not published it: ${reason || "the video is still private"}. ${item.link}`), { final: true });
+  log("not public yet", item._file);
+}
+
+// ---- TikTok
 
 async function tiktokStep(item, due) {
   if (now < due) return;
-  let st;
   if (item.status !== "prepared") {
-    const r = await uploadToInbox(item.video);
-    Object.assign(item, { publishId: r.publishId, status: "prepared" }); saveItem(item); // never upload twice
+    const arrived = item.publishId && !/PROCESSING/.test(await inboxStatus(item.publishId, 3).catch((e) => { if (noAnswer(e)) throw e; return "PROCESSING"; }));
+    if (!arrived) {
+      if (await markMissed(item, due)) return;
+      await uploadToInbox(item.video, { started: (id) => { item.publishId = id; saveItem(item); } });
+    }
+    item.status = "prepared"; saveItem(item); // never upload twice
   }
-  st = await inboxStatus(item.publishId, item.tries ? 2 : 8);
+  const st = await inboxStatus(item.publishId, item.tries ? 2 : 8);
   if (st === "PROCESSING_UPLOAD") { log("tiktok still processing", item._file); return; }
-  Object.assign(item, { status: "published", inbox: true, link: "TikTok app inbox (draft)", publishedAt: new Date().toISOString() });
-  saveItem(item); log("published", "tiktok inbox", item._file);
+  item.inbox = true;
+  published(item, { link: "TikTok app inbox (draft)" });
   await notify("TikTok draft is ready", `Open TikTok, tap the notification and post it. Caption to paste:\n\n${item.caption || ""}`, 4, "movie_camera");
 }
+
+// ---- X
 
 async function xStep(item) {
   if (!config.x) throw new Error("X is not enabled in config.json");
@@ -77,70 +160,59 @@ async function xStep(item) {
   log("published", "x", postLink);
 }
 
+// ---- What all of them share
+
+const tooLate = (due) => now > due + 3 * 3600e3;
+const about = (item) => `${LABEL[item.platform] || item.platform}, ${item.at.slice(11, 16)}: ${captionOf(item).split("\n")[0].slice(0, 80) || item.kind}\n${item._file}`;
+
 async function markMissed(item, due) {
-  if (now <= due + 3 * 3600e3 || (item.status === "prepared" && ["youtube", "tiktok"].includes(item.platform))) return false;
-  item.status = "missed";
+  if (!tooLate(due)) return false;
+  item.status = "missed"; removeCopies(item);
   saveItem(item);
   log("MISSED", item._file);
-  await notify("Post missed", `${item.platform}: ${item._file}\nIt was not published on time.`, 4, "warning");
+  await notify("Post missed", `${about(item)}\n\nIt was not published on time.${item.error ? " " + item.error.slice(0, 300) : ""}`, 4, "warning");
   return true;
 }
 
-async function publishError(item, e) {
-  const uncertain = item.platform === "x" && item.status === "publishing";
+async function publishError(item, e, due) {
+  const uncertain = item.platform === "x" && item.status === "publishing", silent = !uncertain && noAnswer(e);
+  item.error = uncertain ? "X publication could not be confirmed. Check the X account before requeueing."
+    : silent ? `${LABEL[item.platform]} did not answer (${whyNot(e)})` : e.message;
+  if (silent) {
+    log("ERROR", item._file, item.error, "- again on the next run");
+    if (now > due + 10 * MIN && !item.waiting)
+      item.waiting = await notify("Post is waiting", `${about(item)}\n\n${item.error}. It is tried again every few minutes and goes out as soon as it works, up to three hours late.`, 3, "hourglass");
+    saveItem(item);
+    return;
+  }
   item.tries = (item.tries || 0) + 1;
-  item.error = uncertain ? "X publication could not be confirmed. Check the X account before requeueing." : e.message;
-  if (uncertain || item.tries >= 3) {
-    item.status = "failed";
-  } else if (item.status === "prepared" && /container|creation/i.test(e.message)) {
-    item.status = "pending"; // container expired: prepare again next run
+  if (uncertain || e.final || item.tries >= 3) {
+    // Meta sometimes reports an error although the post is out.
+    const out = item.sentAt && !e.final ? await whatBecameOf(item).catch(() => null) : null;
+    if (out) return published(item, out);
+    item.status = "failed"; removeCopies(item);
   }
   saveItem(item);
   log("ERROR", item._file, item.error);
-  if (item.status === "failed") await notify("Post failed", `${item._file}\n${item.error.slice(0, 300)}`, 4, "warning");
+  if (item.status === "failed") await notify("Post failed", `${about(item)}\n\n${item.error.slice(0, 300)}`, 4, "warning");
 }
+
+const STEP = {
+  instagram: containerStep, threads: containerStep, youtube: youtubeStep, tiktok: tiktokStep,
+  x: async (item, due) => { if (!(await markMissed(item, due)) && (item.status || "pending") === "pending" && now >= due) await xStep(item); },
+};
 
 async function processItem(item) {
   if (!["pending", "prepared"].includes(item.status || "pending")) return;
   const due = fromLocal(item.at).getTime();
-  const hasVideo = item.video || (item.media || []).some((f) => /\.(mp4|mov|m4v|webm)$/i.test(f));
-  const early = hasVideo ? 45 * 60e3 : item.image || item.media ? 10 * 60e3 : 0;
-  try {
-    if (await markMissed(item, due)) return;
-    if (item.platform === "x") {
-      if ((item.status || "pending") === "pending" && now >= due) await xStep(item);
-      return;
-    }
-    if (item.platform === "youtube") { await youtubeStep(item, due); return; }
-    if (item.platform === "tiktok") { await tiktokStep(item, due); return; }
-    if (item.status !== "prepared" && now >= due - early) {
-      const caption = item.platform === "threads" ? threadsText(item.caption || "") : item.caption || "";
-      const video = item.video ? publicUrl(item.video) : null;
-      const image = item.image ? publicUrl(item.image) : null;
-      const cover = item.cover && item.platform === "instagram" ? publicUrl(item.cover) : null;
-      const media = (item.media || []).map((f) => publicUrl(f));
-      item.uploaded = [video?.name, image?.name, cover?.name, ...media.map((m) => m.name)].filter(Boolean);
-      item.container = await createContainer(item.platform, item.kind, {
-        caption, videoUrl: video?.url, imageUrl: image?.url, coverUrl: cover?.url, topicTag: item.topicTag ?? config.threads?.topicTag,
-        items: media.map((m) => m.url), trial: item.trial,
-      });
-      if (video || image || media.length) await waitReady(item.platform, item.container);
-      item.status = "prepared"; saveItem(item); log("prepared", item._file);
-    }
-    if (item.status === "prepared" && now >= due) {
-      const r = await publishContainer(item.platform, item.container);
-      for (const n of item.uploaded || []) cleanup(n);
-      Object.assign(item, { status: "published", link: r.link, mediaId: r.id, publishedAt: new Date().toISOString() });
-      saveItem(item); log("published", item.platform + (item.trial ? ` trial:${item.trial}` : ""), r.link || r.id);
-    }
-  } catch (e) {
-    await publishError(item, e);
-  }
+  try { await (STEP[item.platform] || containerStep)(item, due); }
+  catch (e) { await publishError(item, e, due); }
 }
 
-for (const snapshot of readQueue()) {
-  if (!["pending", "prepared"].includes(snapshot.status || "pending")) continue;
-  if (now < fromLocal(snapshot.at).getTime() - 45 * 60e3) continue;
-  try { await withQueueItem(snapshot._file, processItem); }
+// Preparing a video can take minutes. What only has to be sent goes first.
+const quick = (x) => x.ready || (x.status === "prepared" && ["youtube", "tiktok"].includes(x.platform)) || !(x.video || x.image || x.media);
+const waiting = readQueue().filter((x) => ["pending", "prepared"].includes(x.status || "pending") && now >= fromLocal(x.at).getTime() - 45 * MIN);
+for (const { _file } of [...waiting.filter(quick), ...waiting.filter((x) => !quick(x))]) {
+  try { await withQueueItem(_file, processItem); }
   catch (e) { if (!["EBUSY", "ENOENT"].includes(e.code)) throw e; }
 }
