@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // 72-hour "Hit / Miss" performance learning loop (official APIs only).
-// Checks mature posts (72 hours – 14 days old) on Instagram, Threads and YouTube against the account's own median:
+// Checks mature posts (72 hours – 14 days old) on Instagram, Threads and YouTube against the account's own median for the
+// same kind of post (photos with photos, Reels with Reels). A run takes every post that has become mature, up to 10 per platform:
 //   - >= 2.0x ("hit"): generates 3 follow-up opening hooks and notifies your phone.
 //   - <= 0.5x ("miss"): proposes ONE concrete lesson (saved as "pending" for your approval) and notifies your phone.
-//   - normal: silently records the baseline in state/memory.json.
+//   - normal, or unrated while there are fewer than two earlier posts of that kind: silently recorded in state/memory.json.
 // Usage:
 //   node bin/analyze-posts.mjs [--dry] [--all] [--no-ai] [--json] [instagram|threads|youtube]
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -87,17 +88,19 @@ async function fetchYoutube() {
   const { videos } = await recentVideos(30);
   const published = videos.filter((v) => Date.parse(v.at) <= Date.now());
   if (!published.length) return [];
-  const stats = (await yt("GET", "/videos", { part: "statistics", id: published.map((v) => v.id).join(",") })).items || [];
+  const stats = (await yt("GET", "/videos", { part: "statistics,contentDetails", id: published.map((v) => v.id).join(",") })).items || [];
   return published.map((v) => {
-    const st = stats.find((x) => x.id === v.id)?.statistics || {};
+    const { statistics: st = {}, contentDetails } = stats.find((x) => x.id === v.id) || {};
+    const [, h, m, s] = /^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/.exec(contentDetails?.duration) || [];
+    const long = (h || 0) * 3600 + (m || 0) * 60 + Number(s || 0) > 180; // a Short lasts three minutes at most
     return {
       platform: "youtube",
       id: v.id,
       at: v.at,
-      kind: "short",
+      kind: long ? "long" : "short",
       firstLine: firstLine(v.title),
       text: String(v.title || "").slice(0, 600),
-      link: `https://youtube.com/shorts/${v.id}`,
+      link: long ? `https://youtu.be/${v.id}` : `https://youtube.com/shorts/${v.id}`,
       views: st.viewCount == null ? 0 : Number(st.viewCount),
       likes: Number(st.likeCount || 0),
       comments: Number(st.commentCount || 0),
@@ -122,6 +125,7 @@ async function measure(post) {
 }
 
 const mem = readMemory();
+const known = [...mem.analyses]; // what this run has measured counts for the posts after it
 const results = [];
 const now = Date.now();
 const sources = [
@@ -145,17 +149,11 @@ for (const [platform, enabled, loader] of sources) {
     log("ERROR read", platform, e.message.split("\n")[0]);
     continue;
   }
-  const picked = pickMaturePosts(posts, mem.analyses, { now, limit: all ? 10 : 1 });
-  const batch = Array.isArray(picked) ? picked : picked ? [picked] : [];
+  const batch = pickMaturePosts(posts, mem.analyses, { now, limit: all ? 50 : 10 });
   if (!batch.length) {
     log(platform, "no new mature posts");
     continue;
   }
-
-  const localIgEngagement = platform === "instagram"
-    ? posts.filter((x) => !batch.some((b) => b.id === x.id) && now - Date.parse(x.at) >= 72 * 3_600_000 && !["story", "trial_reel"].includes(x.kind))
-      .map((x) => (x.likes || 0) + (x.comments || 0))
-    : [];
 
   for (const candidate of batch) {
     let measured;
@@ -166,20 +164,11 @@ for (const [platform, enabled, loader] of sources) {
       continue;
     }
 
-    const pastValues = mem.analyses
-      .filter((a) => a.platform === platform && a.metric === measured.metric && a.id !== measured.id)
-      .map((a) => a.value)
-      .slice(-30);
-    const pool = pastValues.length >= 2
-      ? pastValues
-      : (platform === "instagram" && measured.metric === "engagement" ? localIgEngagement : pastValues);
-
-    const opts = measured.metric === "engagement"
-      ? { defaultBaseline: 5, floors: { hit: 4, baseline: 3 } }
-      : platform === "threads"
-        ? { defaultBaseline: 40, floors: { hit: 20, baseline: 10 } }
-        : { defaultBaseline: 300, floors: { hit: 20, baseline: 10 } };
-    const cls = classifyPost(measured, pool, opts);
+    const same = (x) => x.platform === platform && x.kind === measured.kind && x.id !== measured.id;
+    let pool = known.filter((a) => same(a) && a.metric === measured.metric).map((a) => a.value).slice(-30);
+    if (pool.length < 2 && platform === "instagram" && measured.metric === "engagement") // likes and comments come with the list
+      pool = posts.filter((x) => same(x) && now - Date.parse(x.at) >= 72 * 3_600_000).map((x) => (x.likes || 0) + (x.comments || 0));
+    const cls = classifyPost(measured, pool, { floors: measured.metric === "engagement" ? { hit: 4, baseline: 3 } : { hit: 20, baseline: 10 } });
 
     const entry = {
       id: measured.id,
@@ -213,8 +202,8 @@ for (const [platform, enabled, loader] of sources) {
         log("ERROR ai-hit", platform, e.message.slice(0, 160));
       }
     } else if (!noAi && cls.outcome === "miss") {
-      const recentHits = mem.analyses
-        .filter((a) => a.outcome === "hit")
+      const recentHits = known
+        .filter((a) => same(a) && a.outcome === "hit")
         .slice(-5)
         .map((a) => ({ platform: a.platform, kind: a.kind, firstLine: a.firstLine, value: a.value, baseline: a.baseline }));
       const existingLessons = mem.lessons.slice(-10).map((d) => d.lesson);
@@ -257,9 +246,10 @@ for (const [platform, enabled, loader] of sources) {
       }
     }
 
+    known.push(entry);
     if (!dry) recordAnalysis(mem, entry);
     results.push(entry);
-    log(dry ? "DRY" : "saved", platform, measured.id, cls.outcome, `${measured.value}/${cls.baseline} (${cls.multiplier}x)`, JSON.stringify(measured.firstLine.slice(0, 50)));
+    log(dry ? "DRY" : "saved", platform, measured.id, cls.outcome, cls.baseline == null ? `${measured.value}, first ${measured.kind} posts` : `${measured.value}/${cls.baseline} (${cls.multiplier}x)`, JSON.stringify(measured.firstLine.slice(0, 50)));
   }
 }
 
@@ -268,6 +258,7 @@ if (asJson || dry) console.log(JSON.stringify(results, null, 2));
 else if (!results.length) console.log("No new mature posts (72h–14d) to analyze.");
 else {
   for (const r of results) {
-    console.log(`[${r.platform}] ${r.outcome.toUpperCase()} (${r.multiplier}x, ${r.value}/${r.baseline} ${r.metric}) | ${r.firstLine}`);
+    const than = r.baseline == null ? `${r.value} ${r.metric}, not enough earlier ${r.kind} posts to compare with` : `${r.multiplier}x, ${r.value}/${r.baseline} ${r.metric}`;
+    console.log(`[${r.platform}] ${r.outcome.toUpperCase()} (${than}) | ${r.firstLine}`);
   }
 }

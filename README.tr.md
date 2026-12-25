@@ -116,7 +116,7 @@ Gereken her şey, komutlar ve kendi şablonunu yapma: [README.md](README.md).
 
 ## Öğrenme döngüsü, anahtar kelimeli DM ve yayın öncesi kontrol
 
-- **72 saatlik analiz ve ortak hafıza:** `node bin/analyze-posts.mjs [--dry] [--all]` 3–14 günlük gönderileri hesabın kendi ortanca performansıyla karşılaştırır. 2 kat ve üstü tutan gönderilere 3 yeni açılış önerir, yarısında kalanlar için `node bin/memory.mjs` üzerinden senin onayını bekleyen tek bir somut ders kaydeder.
+- **72 saatlik analiz ve ortak hafıza:** `node bin/analyze-posts.mjs [--dry] [--all]` 3–14 günlük gönderileri hesabın aynı türdeki gönderilerinin ortancasıyla karşılaştırır (fotoğrafı fotoğrafla, Reels'i Reels'le). 2 kat ve üstü tutan gönderilere 3 yeni açılış önerir, yarısında kalanlar için `node bin/memory.mjs` üzerinden senin onayını bekleyen tek bir somut ders kaydeder.
 - **Niş sıra dışı tarayıcı:** `$POSTWEFT_HOME/niche-accounts.json` içine eklediğin herkese açık profesyonel Instagram hesaplarını resmî Business Discovery API ile tarar (`node bin/scan-niche.mjs [--dry]`), ortancasının 3 katı üstüne çıkan Reels örneklerinden kopyalamadan özgün kanca kalıpları ve konu fikirleri çıkarır.
 - **Instagram izin denetimi:** `node bin/refresh-tokens.mjs --permissions` mevcut anahtarın hangi izinlere sahip olduğunu; istatistik, niş tarama ve özel DM API'lerinin hazır olup olmadığını gösterir. DM konuşmaları için gerekirse `.env` içine ayrı `INSTAGRAM_DM_TOKEN` eklenebilir.
 - **Yorumda anahtar kelimeye özel DM:** `$POSTWEFT_HOME/keyword-dm-rules.json` (örnek: `config/keyword-dm-rules.example.json`) tanımlandığında `bin/reply-comments.mjs` eşleşen yorumlara resmî Özel Yanıt API'siyle DM ve kısa yorum cevabı gönderir; aynı kişiye bekleme süresi (varsayılan 7 gün) boyunca tekrar DM atmaz.

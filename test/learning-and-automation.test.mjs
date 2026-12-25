@@ -139,6 +139,7 @@ test("72-hour analysis logic: mature selection and hit/miss/normal classificatio
   assert.equal(classifyPost({ value: 500 }, [100, 120, 140, 160, 180]).outcome, "hit");
   assert.equal(classifyPost({ value: 40 }, [100, 120, 140, 160, 180]).outcome, "miss");
   assert.equal(classifyPost({ value: 150 }, [100, 120, 140, 160, 180]).outcome, "normal");
+  assert.equal(classifyPost({ value: 500 }, [100]).outcome, "unrated");
   // Floor protects low-volume accounts from false hits
   assert.equal(classifyPost({ value: 15 }, [4, 5, 6], { floors: { hit: 20, baseline: 10 } }).outcome, "normal");
 });
@@ -197,8 +198,8 @@ test("72-hour analysis CLI end-to-end: hit hooks, miss pending lesson, IG insigh
       topics: [],
       lessons: [],
       analyses: [
-        { platform: "threads", id: "old1", metric: "views", value: 90, outcome: "normal" },
-        { platform: "threads", id: "old2", metric: "views", value: 110, outcome: "normal" },
+        { platform: "threads", id: "old1", kind: "text", metric: "views", value: 90, outcome: "normal" },
+        { platform: "threads", id: "old2", kind: "text", metric: "views", value: 110, outcome: "normal" },
       ],
     }, join(dir, "state/memory.json"));
 
@@ -217,6 +218,43 @@ test("72-hour analysis CLI end-to-end: hit hooks, miss pending lesson, IG insigh
     assert.equal(pendingLessons(saved)[0].lesson, "Use daylight in product photos");
     const ntfyCalls = requests.filter((r) => r.path === "/ntfy");
     assert.equal(ntfyCalls.length, 2);
+  });
+});
+
+test("72-hour analysis compares a post only with earlier posts of its own kind and keeps up with several posts a day", async () => {
+  const at = (hours) => new Date(Date.now() - hours * 3_600_000).toISOString();
+  const post = (id, hours, type, views) => ({ id, views, caption: id, timestamp: at(hours), permalink: `https://instagram.com/p/${id}/`, like_count: 1, comments_count: 0,
+    media_type: type === "REELS" ? "VIDEO" : type, media_product_type: type === "REELS" ? "REELS" : "FEED" });
+  // two posts a day; photos of this account get about 300 views, Reels about 1000
+  const media = [post("photo-1", 240, "IMAGE", 300), post("reel-1", 239, "REELS", 1000), post("photo-2", 216, "IMAGE", 310), post("reel-2", 215, "REELS", 2600),
+    post("photo-3", 192, "IMAGE", 290), post("photo-4", 168, "IMAGE", 90), post("carousel-1", 167, "CAROUSEL_ALBUM", 40), post("reel-3", 80, "REELS", 900)];
+  await withMockServer(({ url, res }) => {
+    const id = url.pathname.split("/")[1];
+    res.setHeader("Content-Type", "application/json");
+    if (url.pathname === "/178400/media") return res.end(JSON.stringify({ data: media.toReversed().map(({ views, ...m }) => m) }));
+    if (url.pathname.endsWith("/insights")) return res.end(JSON.stringify({ data: [{ name: "views", values: [{ value: media.find((m) => m.id === id).views }] }] }));
+    res.end(JSON.stringify({ ok: true }));
+  }, async (baseUrl, requests) => {
+    const dir = mkdtempSync(join(tmpdir(), "pw-kind-"));
+    writeFileSync(join(dir, "ai.mjs"), `import { appendFileSync, readFileSync } from "node:fs";
+      const s = readFileSync(0, "utf8"); appendFileSync(${JSON.stringify(join(dir, "asked.txt"))}, s);
+      console.log(JSON.stringify(s.includes("Outperforming") ? { summary: "x", hooks: ["a", "b", "c"] } : { lesson: "One subject per photo", metric: "" }));`);
+    writeFileSync(join(dir, "config.json"), JSON.stringify({ timezone: "UTC", instagram: { userId: "178400", apiBase: baseUrl }, ai: { provider: "command", command: `${process.execPath} ${join(dir, "ai.mjs")}` },
+      notify: { ntfyServer: `${baseUrl}/ntfy`, ntfyTopic: "valid-long-random-topic-name-1234" } }));
+    writeFileSync(join(dir, "brand.md"), "Demo Coffee.\n");
+    writeFileSync(join(dir, ".env"), "INSTAGRAM_TOKEN=ig-t\n", { mode: 0o600 });
+    mkdirSync(join(dir, "state"));
+    const reel = (id, value, outcome = "normal") => ({ platform: "instagram", kind: "reel", metric: "views", id, value, outcome, firstLine: "Hit reel" });
+    writeMemory({ analyses: [reel("r1", 1000), reel("r2", 1100), reel("r3", 3000, "hit")] }, join(dir, "state/memory.json"));
+    const rows = JSON.parse(await runNode(["bin/analyze-posts.mjs", "--json"], dir));
+    assert.deepEqual(rows.map((r) => [r.id, r.outcome, r.baseline]), [
+      ["photo-1", "unrated", null], ["reel-1", "normal", 1100], ["photo-2", "unrated", null], ["reel-2", "hit", 1050],
+      ["photo-3", "normal", 305], ["photo-4", "miss", 300], ["carousel-1", "unrated", null], ["reel-3", "normal", 1100],
+    ]);
+    assert.equal(requests.filter((r) => r.path === "/ntfy").length, 2, "one hit and one miss, nothing about the photos that are as good as always");
+    const lesson = readFileSync(join(dir, "asked.txt"), "utf8").split("Underperforming post")[1];
+    assert.doesNotMatch(lesson, /Hit reel/, "a photo is not told to be like a Reel");
+    assert.deepEqual(JSON.parse(await runNode(["bin/analyze-posts.mjs", "--json"], dir)), []);
   });
 });
 
