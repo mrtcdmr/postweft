@@ -48,6 +48,7 @@ Derive the film's material, light, palette (3–5 colors, saving one accent colo
 - **Single stills first:** Render key moments side-by-side (`python3 make.py still 0.5 3 8.7 13 --shape tall`), inspect visually, critique ruthlessly, and iterate at least three times *before* rendering all chunks.
 - **Vertical is redesigned, not cropped:** Use `F.pick(wide, tall)` and `F.tx(...)` so vertical (`9:16`) re-lays out scenes cleanly inside the safe zone (10%–80% vertical, 12% right margin clear of Reels/Shorts/TikTok UI). If the vertical cut will also run as a **paid social ad**, keep text inside `14%–65%` vertically so ad captions and CTA buttons never cover it.
 - **Pre-bake real physics:** Never hand-animate falling, stacking, or colliding objects. Pre-compute positions/angles once with a 2D physics library (e.g. `planck`) into a JSON file and read by frame `t`, logging contact timestamps for SFX.
+- **Real footage:** A screen recording or a phone video belongs in the film when it proves something a drawing cannot. Name the part in `film.json` → `clips` and show it with `F.clip(x, "demo", t - F.at("proof"), X, Y, w, h, { r: 40 })`: inside a drawn phone, under a drawn hand, or as the whole picture. Its sound comes with `clip("demo")` in `sfx.py`. Record with sample data; no real names, messages or numbers.
 - **Store badges:** Use `F.badges(x, ["app-store.svg", "google-play.svg"], { y, h })` to render unmodified store badges side-by-side at matching height.
 
 ## 4b. A Full Frame That Moves

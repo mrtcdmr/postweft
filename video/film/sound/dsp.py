@@ -57,6 +57,16 @@ def rd(f):
     ).astype(np.float64)
 
 
+def clip(name):  # the sound of a video from film.json "clips", from the same second as its picture: S.add(clip("demo"), at("proof"), -14)
+    c = FILM["clips"][name]
+    f, a = ROOT / "assets" / c["file"], float(c.get("from", 0))
+    q = ["ffmpeg", "-v", "error", "-ss", str(a), "-i", str(f), *(["-t", str(float(c["to"]) - a)] if "to" in c else [])]
+    r = subprocess.run([*q, "-vn", "-f", "f32le", "-ac", "2", "-ar", str(SR), "-"], capture_output=True)
+    if r.returncode or not r.stdout:
+        sys.exit(f"clip {name}: {c['file']} has no sound")
+    return fade(np.frombuffer(r.stdout, np.float32).reshape(-1, 2).T.astype(np.float64), 0.02, 0.05)
+
+
 def sos(kind, fc, order=2):
     return signal.butter(order, np.array(fc) / (SR / 2), kind, output="sos")
 

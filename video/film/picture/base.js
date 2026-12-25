@@ -1,7 +1,7 @@
 // everything a scene needs in one object: const F = require("../base")
 const fs = require("fs"),
   path = require("path");
-const { createCanvas, loadImage, Path2D } = require("@napi-rs/canvas");
+const { createCanvas, loadImage, Image, Path2D } = require("@napi-rs/canvas");
 const frame = require("./lib/frame"),
   M = require("./lib/m"),
   T = require("./lib/tex"),
@@ -61,6 +61,39 @@ async function load() {
         [img[f].width, img[f].height] = [img[f].width * k, img[f].height * k];
       }
     }
+}
+// a real video from film.json "clips" (clips.py takes it apart): F.clip(x, "demo", t - F.at("proof"), 90, 300, 900, 1200, { r: 40 })
+// u: seconds since it began; before that its first picture stands still, after its end the last one.
+// o: fit "cover" fills the frame, "contain" shows all of it; r round corners; speed; loop
+const clips = {},
+  shown = new Map(); // the last pictures, because a slow video shows each of them more than once
+function clip(x, name, u, X, Y, w, h, { fit = "cover", r = 0, speed = 1, loop = false } = {}) {
+  if (!film.clips?.[name]) throw new Error(`film.json has no clip "${name}"; it has: ${Object.keys(film.clips || {}).join(", ") || "none"}`);
+  const box = path.join(ROOT, "build/clips", name),
+    c = (clips[name] ||= JSON.parse(fs.readFileSync(path.join(box, "clip.json"), "utf8")));
+  let n = Math.floor(u * speed * c.fps + 1e-6);
+  n = loop ? ((n % c.count) + c.count) % c.count : M.clamp(n, 0, c.count - 1);
+  const f = path.join(box, `${String(n).padStart(5, "0")}.jpg`);
+  let i = shown.get(f);
+  if (!i) {
+    i = new Image();
+    i.src = fs.readFileSync(f);
+    shown.set(f, i);
+    if (shown.size > 6) shown.delete(shown.keys().next().value);
+  }
+  const k = (fit === "contain" ? Math.min : Math.max)(w / c.w, h / c.h),
+    [sw, sh] = fit === "contain" ? [c.w, c.h] : [w / k, h / k],
+    [dw, dh] = fit === "contain" ? [c.w * k, c.h * k] : [w, h],
+    [dx, dy] = [X + (w - dw) / 2, Y + (h - dh) / 2];
+  x.save();
+  x.imageSmoothingQuality = "high";
+  if (r) {
+    x.beginPath();
+    x.roundRect(dx, dy, dw, dh, r);
+    x.clip();
+  }
+  x.drawImage(i, (c.w - sw) / 2, (c.h - sh) / 2, sw, sh, dx, dy, dw, dh);
+  x.restore();
 }
 // a vector logo from assets/: its paths, to colour, fill in part or move one by one
 const svgs = {};
@@ -206,6 +239,7 @@ module.exports = {
   env,
   img,
   load,
+  clip,
   svg,
   logo,
   badges,

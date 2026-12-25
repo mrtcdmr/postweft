@@ -83,6 +83,8 @@ class Version:
         return run(sys.executable, "-B", f, *a, env=s.env, cwd=(ROOT / f).parent, quiet=quiet)
 
     def timing(s, quiet=True):
+        if FILM.get("clips"):
+            s.py(ROOT / "clips.py")
         return s.py(ROOT / "timing.py", quiet=quiet)
 
     def still(s, times, o):

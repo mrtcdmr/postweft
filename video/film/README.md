@@ -21,7 +21,7 @@ Bitenler `out/` içine, ara dosyalar `build/` içine yazılır. `…-sheet.png` 
 | `picture/cover.js` | Kapak |
 | `sound/music.py`, `sound/sfx.py` | Müzik ve efektler |
 | `sound/brand.py` | Film dışında kullanılacak müzik: parça, döngü, imza |
-| `narration/<dil>/`, `assets/` | Ses kayıtları; logo ve ekran görüntüleri |
+| `narration/<dil>/`, `assets/` | Ses kayıtları; logo, ekran görüntüleri ve gerçek videolar |
 | `notlar.md` | Fikir, kararlar, iddiaların kaynakları |
 
 Gerisi ortak altyapıdır; çoğu filmde dokunmak gerekmez.
@@ -43,7 +43,21 @@ Gerisi ortak altyapıdır; çoğu filmde dokunmak gerekmez.
 | `mix`, `air` | İsteğe bağlı: düzey eğrileri ve hafif oda sesi (dB) |
 | `loudness`, `max_mb` | Hedef ses düzeyi (LUFS) ve bir videonun en büyük boyutu |
 | `openings` | Aynı filmin farklı açılışları, aşağıda |
+| `clips` | Film içinde gösterilen gerçek videolar, aşağıda |
 | `ad` | `true`: yazılar ücretli reklamın daha dar güvenli alanına göre denetlenir |
+
+## Gerçek video
+
+Ekran kaydını ya da telefon çekimini `assets/` içine koy ve gösterilecek bölümünü yaz:
+
+```json
+"clips": { "demo": { "file": "demo.mp4", "from": 3.2, "to": 8, "width": 900 } }
+```
+
+- Görüntü: `F.clip(x, "demo", t - F.at("proof"), 90, 300, 900, 1200, { r: 40 })`. Üçüncü değer videonun başından beri geçen saniyedir; `fit: "contain"` hepsini gösterir, `speed` ve `loop` da var. Çizilmiş bir telefonun içine, elin altına ya da bütün resme konabilir.
+- Ses: `S.add(clip("demo"), at("proof"), -14)` (`sfx.py`).
+- `width` filmde en büyük göründüğü genişlik (piksel). Bölüm bir kez karelere ayrılır (`build/clips/`), dosya ya da bölüm değişince yenilenir. Telefonların HDR çekimi filmin renklerine indirilir.
+- Kayıtta gerçek kişilerin adı, mesajı, numarası görünmesin: örnek hesapla çek.
 
 ## Farklı açılışlar
 
