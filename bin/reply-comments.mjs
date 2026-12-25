@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 import { config, logger, loadState, statePath } from "../lib/config.mjs";
 import { api, apiList, FB_PAGE, IG_USER, IG_DM_TOKEN } from "../lib/meta.mjs";
 import { addressed, sendAnswer } from "../lib/answer.mjs";
-import { ask } from "../lib/phone.mjs";
+import { ask, sentAnswers } from "../lib/phone.mjs";
 import { noAnswer } from "../lib/net.mjs";
 import { askJson, brandFacts } from "../lib/ai.mjs";
 import { yt, ytList, recentVideos } from "../lib/youtube.mjs";
@@ -137,6 +137,13 @@ async function fetchYoutube() {
   });
 }
 
+// Our own answers count as seen as well. Every other message of ours was written by hand and settles what stands before it.
+async function reply(c, text) {
+  const sent = await sendAnswer(c, text);
+  if (sent?.id) state.seen[sent.id] = Date.now();
+  state.count++;
+}
+
 // The message for a person. With a suggestion that passes the checks, one tap on the phone sends it (lib/phone.mjs).
 function tellPerson(title, c, reason, text, { sendable = true, ...how } = {}) {
   const { platform, to, name, mention, link } = c;
@@ -147,6 +154,7 @@ function tellPerson(title, c, reason, text, { sendable = true, ...how } = {}) {
 async function run() {
   state = loadState("comments", { seen: {}, first: true });
   state.counts ||= {}; state.turn ||= 0;
+  Object.assign(state.seen, sentAnswers());
   if (state.day !== today()) Object.assign(state, { day: today(), count: 0 });
 
   const fresh = [];
@@ -198,8 +206,7 @@ async function answer(fresh) {
       try {
         if (onCooldown) {
           if (rule.cooldownReply) {
-            await sendAnswer(c, rule.cooldownReply);
-            state.count++;
+            await reply(c, rule.cooldownReply);
           }
           log("instagram", "keyword-dm", rule.name, "cooldown");
         } else {
@@ -214,8 +221,7 @@ async function answer(fresh) {
           markCooldown(dmState, rule.name, c.user);
           dmDirty = true;
           if (rule.commentReply) {
-            await sendAnswer(c, rule.commentReply);
-            state.count++;
+            await reply(c, rule.commentReply);
           }
           log("instagram", "keyword-dm", rule.name, "sent", JSON.stringify(mask(c.text).slice(0, 60)));
         }
@@ -264,7 +270,7 @@ async function answer(fresh) {
     log(c.platform, d.decision, JSON.stringify(mask(c.text).slice(0, 80)), "->", JSON.stringify(text), d.reason || "");
     if (dry) { console.log(`[${c.platform}] ${d.decision} | ${mask(c.text).slice(0, 100)} -> ${text} | ${d.reason || ""}`); continue; }
     if (d.decision === "reply") {
-      try { await sendAnswer(c, text); state.count++; }
+      try { await reply(c, text); }
       catch (e) { // without an answer from the platform the reply may be there all the same
         log("ERROR reply", e.message);
         await tellPerson("Comment reply failed", c, noAnswer(e) ? "The platform did not answer. Look whether the reply is there." : e.message.slice(0, 200), text, { sendable: !noAnswer(e), priority: 4, tag: "warning" });

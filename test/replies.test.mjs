@@ -64,8 +64,9 @@ const answers = {
     if (edge !== "comments") return;
     if (method === "POST") {
       if (!c) return { error: { message: "An answer belongs to a comment" } };
-      (c.replies ||= []).push({ id: "own-" + Math.random(), message: body.message, from: { id: "page", name: "Brand" }, created_time: new Date().toISOString() });
-      return { id: "own" };
+      const own = "own-" + Math.random();
+      (c.replies ||= []).push({ id: own, message: body.message, from: { id: "page", name: "Brand" }, created_time: new Date().toISOString() });
+      return { id: own };
     }
     const p = page(post ? [...post.comments].sort(newest("created_time")) : c.replies, q);
     return graph({ ...p, data: p.data.map(show) });
@@ -92,8 +93,9 @@ const answers = {
     if (path === "/comments") {
       const parent = threads.find((t) => t.id === body.snippet.parentId);
       if (!parent) return { error: { message: "parentId must be a top-level comment" } };
-      parent.replies.push({ id: "own-" + Math.random(), channel: "brand", text: body.snippet.textOriginal, at: new Date().toISOString() });
-      return { id: "own" };
+      const own = "own-" + Math.random();
+      parent.replies.push({ id: own, channel: "brand", text: body.snippet.textOriginal, at: new Date().toISOString() });
+      return { id: own };
     }
   },
 };
@@ -118,10 +120,11 @@ globalThis.fetch = async (url, init = {}) => {
 // The fake "AI" answers everything, passes complaints on to a person and can be switched off.
 const AI = `
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
+const prompt = readFileSync(0, "utf8");
 if (existsSync(process.env.POSTWEFT_HOME + "/ai-off")) process.exit(1);
 if (existsSync(process.env.POSTWEFT_HOME + "/ai-slow")) await new Promise((r) => setTimeout(r, 1500));
 if (existsSync(process.env.POSTWEFT_HOME + "/ai-babbles")) { console.log("Sorry, I cannot help with that."); process.exit(0); }
-const prompt = readFileSync(0, "utf8"), rows = JSON.parse(/\\\`\\\`\\\`json\\n([\\s\\S]*?)\\n\\\`\\\`\\\`/.exec(prompt)[1]);
+const rows = JSON.parse(/\\\`\\\`\\\`json\\n([\\s\\S]*?)\\n\\\`\\\`\\\`/.exec(prompt)[1]);
 writeFileSync(process.env.POSTWEFT_HOME + "/asked.json", JSON.stringify(rows));
 console.log(JSON.stringify(rows.map((r) => {
   const text = r.comment ?? r.messages.at(-1).text;
@@ -419,4 +422,34 @@ test("Facebook: comments on a Page and what people write below our answers get a
   s.put("world.json", { ...s.read("world.json"), pressed: [{ topic: new URL(told.actions[0].url).pathname.slice(1), body: told.actions[0].body }] });
   s.run("bin/phone-answers.mjs"); s.run("bin/phone-answers.mjs");
   assert.deepEqual(sent().slice(2), [["/c2/comments", "Sorry about that! Please send us your order number by message."]]);
+});
+
+test("nobody is forgotten when more people wait below one comment than one run answers", async (t) => {
+  const talk = [["ada", "Open today?"], ["brand", "Yes"], ...Array.from({ length: 20 }, (_, i) => ["friend" + i, "Question " + i]), ["ada", "Until when?"]]
+    .map(([who, text], i) => ({ id: "m" + i, who, text, at: ago(300 - i) }));
+  const thread = (show) => { const [top, ...replies] = talk.map(show); return { ...top, replies }; };
+  const world = (show) => ({ posts: [{ id: "p", text: "Post", link: "https://p", comments: [thread(show)] }] }), many = { replies: { comments: { dailyLimit: 200, perThread: 99 } } };
+  const all = {
+    instagram: setup(t, world((m) => ({ id: m.id, text: m.text, username: m.who, timestamp: m.at })), { ...instagram, ...many }),
+    facebook: setup(t, world((m) => ({ id: m.id, message: m.text, from: m.who === "brand" ? { id: "page", name: "Brand" } : { id: m.who, name: m.who }, created_time: m.at })), { facebook: { pageId: "page", apiBase: "https://facebook.example" }, ...many }),
+    youtube: setup(t, { videos: [{ id: "v", title: "Short", at: ago(400), threads: [thread((m) => ({ id: m.id, channel: m.who, text: m.text, at: m.at }))] }] }, { youtube: {}, ...many }),
+  };
+  await Promise.all(Object.values(all).map(async (s) => { for (let i = 0; i < 3; i++) await s.start("bin/reply-comments.mjs"); }));
+  const wanted = [...talk.slice(2, -1).map((m) => `@${m.who} Answer to ${m.text}`), "Answer to Until when?"].sort();
+  for (const [platform, s] of Object.entries(all))
+    assert.deepEqual(s.calls(platform, (c) => c.method === "POST").map((c) => c.query.message ?? c.body.message ?? c.body.snippet.textOriginal).sort(), wanted, platform);
+});
+
+test("an answer sent from the phone leaves the others in the thread waiting for theirs", (t) => {
+  const s = setup(t, { posts: [{ id: "post", text: "New roast", at: ago(90), link: "https://www.instagram.com/p/abc/", comments: [
+    { ...by("ayla", "c1", 40, "Is the lid included?"), replies: [by("brand", "r1", 30, "Yes"), by("ayla", "r2", 20, "Mine is broken")] }] }] }, instagram);
+  s.run("bin/phone-answers.mjs"); // from now on the messages have a button
+  s.run("bin/reply-comments.mjs");
+  const w = s.read("world.json");
+  w.posts[0].comments[0].replies.push(by("bo", "r3", 1, "Do you ship?")); // before the owner taps on "Send"
+  s.put("world.json", w);
+  tap(s, messages(s)[0], "Send");
+  s.run("bin/phone-answers.mjs");
+  for (let i = 0; i < 2; i++) s.run("bin/reply-comments.mjs");
+  assert.deepEqual(s.calls("instagram", (c) => c.method === "POST").map((c) => c.query.message), ["Sorry about that! Please send us your order number by message.", "@bo Answer to Do you ship?"]);
 });

@@ -237,6 +237,8 @@ node bin/queue-add.mjs --platform instagram --video work/film-tall-object.mp4 --
 - `node bin/reply-comments.mjs --dry` and `node bin/reply-dms.mjs --dry` show what would be answered, without sending.
 - Questions below our own answers are answered too. After three answers in one thread (`replies.comments.perThread`) the
   user is told instead.
+- An answer the user writes in the app counts: one that begins with a name settles the question of that person, any other one
+  everything above it. The rest stays open for the next run.
 - The 100 newest posts of each platform are looked after (`replies.comments.posts`): the newest 15 in every run, an older
   one as soon as its number of comments changes. Threads does not tell that number, so older posts there are read in turn.
 - When comments or messages cannot be read three times in a row (usually an expired sign-in), the user gets one message, and

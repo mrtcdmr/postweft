@@ -4,7 +4,7 @@
 // buttons. As long as no button waits, a run does not even go online.
 import { config, logger, statePath } from "../lib/config.mjs";
 import { sendAnswer } from "../lib/answer.mjs";
-import { ask, awake, open, pressed, take } from "../lib/phone.mjs";
+import { ask, awake, open, pressed, rememberSent, take } from "../lib/phone.mjs";
 import { noAnswer, whyNot } from "../lib/net.mjs";
 import { withLock, withQueueItem, saveItem } from "../lib/queue.mjs";
 import { toLocal } from "../lib/time.mjs";
@@ -15,7 +15,10 @@ const quoted = (s) => `"${s}"`;
 const DO = {
   async answer(t) {
     if (Date.now() > t.until) return ["Too late to answer", `${t.dm ? "Instagram only allows an answer within 24 hours of the last message." : "The suggestion is more than a week old."} Nothing was sent.`, 3, "hourglass"];
-    try { await sendAnswer(t, t.text); } catch (e) {
+    try {
+      const sent = await sendAnswer(t, t.text);
+      if (sent?.id) rememberSent(sent.id);
+    } catch (e) {
       log("ERROR send", t.platform, e.message);
       if (noAnswer(e)) return ["Answer not confirmed", `${whyNot(e)}. Look whether it is there before you write it again:\n\n${t.text}`, 4, "warning"];
       return ["Answer could not be sent", `${e.message.slice(0, 300)}\n\n${t.text}`, 4, "warning"];
