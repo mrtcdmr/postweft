@@ -189,3 +189,60 @@ test("the first real run only remembers what is already there", (t) => {
   s.run("bin/reply-comments.mjs");
   assert.deepEqual(answered(s), ["new"]);
 });
+
+const own = (id, minutes, text = "Yes, we do.") => ({ id, text, username: "brand", timestamp: ago(minutes) });
+const by = (user, id, minutes, text) => ({ id, text, username: user, timestamp: ago(minutes) });
+
+test("Instagram: a second question under our answer is answered in the same thread, once", (t) => {
+  const thread = (id, user, ...replies) => ({ ...by(user, id, 300, "Do you ship?"), replies });
+  const comments = [
+    thread("same", "ayla", own("o1", 200), by("ayla", "q1", 30, "How long does it take?")),
+    thread("other", "ayla", own("o2", 200), by("mert", "q2", 29, "And to Izmir?")),
+    thread("by-hand", "ayla", own("o3", 200), by("ayla", "q3", 40, "Is it free?"), own("o4", 20, "It is.")),
+    thread("chatter", "ayla", by("mert", "q4", 28, "They do, I asked.")),
+    thread("angry", "ayla", own("o5", 200), by("ayla", "q5", 27, "It arrived broken")),
+    thread("endless", "ayla", own("o6", 90), by("ayla", "a", 80, "And?"), own("o7", 70), by("ayla", "b", 60, "And?"), own("o8", 50), by("ayla", "c", 26, "And?")),
+  ];
+  const s = setup(t, { posts: [{ id: "post", text: "New roast", at: ago(700), comments }] }, instagram);
+  s.put("state/comments.json", { seen: { chatter: Date.now() }, first: false });
+  for (let i = 0; i < 2; i++) assert.equal(s.run("bin/reply-comments.mjs").status, 0);
+  const sent = s.calls("instagram", (c) => c.method === "POST");
+  assert.deepEqual(sent.map((c) => [c.path, c.query.message]), [
+    ["/same/replies", "Answer to How long does it take?"], // the API only takes the top-level comment
+    ["/other/replies", "@mert Answer to And to Izmir?"], // without a mention only the writer of the comment is told
+  ]);
+  const phone = s.calls("phone").map((c) => c.body.message);
+  assert.equal(phone.length, 2, "the complaint and the endless thread go to a person, once");
+  assert.ok(phone.some((m) => /arrived broken/.test(m)) && phone.some((m) => /And\?/.test(m)));
+});
+
+test("the AI sees what was said before in the thread", (t) => {
+  const s = setup(t, { posts: [{ id: "post", text: "New roast", at: ago(700), comments: [
+    { ...by("ayla", "c1", 300, "Do you ship?"), replies: [own("o1", 200), by("ayla", "q1", 31, "Great."), by("ayla", "q2", 30, "How long does it take?")] }] }] }, instagram);
+  s.run("bin/reply-comments.mjs");
+  assert.deepEqual(s.read("asked.json"), [{ id: "0", platform: "instagram", post: "New roast", comment: "Great.\nHow long does it take?",
+    thread: [{ who: "them", text: "Do you ship?" }, { who: "us", text: "Yes, we do." }] }]);
+});
+
+test("YouTube: a second question is found even behind the five replies that come with a thread", (t) => {
+  const say = (channel, id, minutes, text) => ({ id, channel, text, at: ago(minutes) });
+  const replies = [say("brand", "o1", 200, "Yes."), ...[1, 2, 3, 4].map((i) => say("guest", "g" + i, 190 - i, "Nice")), say("brand", "o2", 100, "Thanks!"), say("ayla", "q1", 30, "How long does it take?")];
+  const s = setup(t, { videos: [{ id: "video", title: "New roast", at: ago(700), threads: [{ ...say("ayla", "thread", 300, "Do you ship?"), replies }] }] }, { youtube: {} });
+  for (let i = 0; i < 2; i++) assert.equal(s.run("bin/reply-comments.mjs").status, 0);
+  assert.deepEqual(s.calls("youtube", (c) => c.method === "POST").map((c) => c.body.snippet), [{ parentId: "thread", textOriginal: "Answer to How long does it take?" }]);
+});
+
+test("Threads: questions below the first level are answered where they were asked", (t) => {
+  const under = (to, r) => ({ ...r, replied_to: { id: to } });
+  const replies = [
+    under("post", by("ayla", "c1", 300, "Do you ship?")), under("c1", own("o1", 200)), under("o1", by("ayla", "q1", 30, "How long does it take?")),
+    under("post", by("mert", "c2", 290, "Nice")), under("c2", by("ayla", "x1", 25, "Right?")), // two readers among themselves
+    under("post", by("deniz", "c3", 280, "Open today?")), under("c3", own("o2", 270)),
+    under("post", by("ece", "c4", 20, "Decaf too?")),
+  ];
+  const s = setup(t, { posts: [{ id: "post", text: "New roast", at: ago(700) }], replies }, { threads: { apiBase: "https://threads.example" } });
+  s.put("state/comments.json", { seen: { c2: Date.now() }, first: false });
+  for (let i = 0; i < 2; i++) assert.equal(s.run("bin/reply-comments.mjs").status, 0);
+  assert.deepEqual(s.calls("threads", (c) => c.method === "POST" && c.path === "/me/threads").map((c) => [c.query.reply_to_id, c.query.text]),
+    [["q1", "Answer to How long does it take?"], ["c4", "Answer to Decaf too?"]]);
+});

@@ -238,8 +238,8 @@ OpenAI/Gemini/Edge TTS (`voice`) and `command`.
 | `node bin/queue-add.mjs --platform instagram --video x.mp4 --caption-file x.txt [--at 2026-12-01T19:00] [--dry]` | add a post (next best slot if no `--at`) |
 | `node bin/queue-add.mjs --platform instagram --video x.mp4 --caption-file x.txt --trial [manual\|auto]` | add an Instagram Trial Reel (tested on non-followers first) |
 | `node bin/publish-queue.mjs` | publish what is due (cron, every 5 min) |
-| `node bin/reply-comments.mjs [--dry]` | answer comments on your own recent posts |
-| `node bin/reply-dms.mjs [--dry]` | answer Instagram DMs (needs messaging permission) |
+| `node bin/reply-comments.mjs [--dry]` | answer comments on your own recent posts, and questions below your own answers (15 per run, the rest next time) |
+| `node bin/reply-dms.mjs [--dry]` | answer Instagram DMs (needs messaging permission; 10 conversations per run, the rest next time) |
 | `node bin/summary.mjs [--print]` | last/next 24 hours to your phone |
 | `node bin/queue-add.mjs --platform instagram --media <dir>-slides --caption-file x.txt` | add a carousel |
 | `node bin/connect.mjs youtube\|tiktok\|x` | connect an account (the refresh token goes into `.env`) |

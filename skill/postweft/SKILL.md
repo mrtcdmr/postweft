@@ -195,6 +195,8 @@ use `node bin/queue.mjs cancel ID` for that entry. Read back the result. Only pe
 ## Replies
 
 - `node bin/reply-comments.mjs --dry` and `node bin/reply-dms.mjs --dry` show what would be answered, without sending.
+- Questions below our own answers are answered too. After three answers in one thread (`replies.comments.perThread`) the
+  user is told instead.
 - **Keyword-triggered Instagram Private Replies:** optional rules in `$POSTWEFT_HOME/keyword-dm-rules.json` (copy `config/keyword-dm-rules.example.json`) let `reply-comments.mjs` send an official Instagram Private Reply DM (`POST /{ig-user-id}/messages` with `comment_id`) + short public reply with a per-user cooldown (default 7 days). If a main publishing token cannot see DM threads, set an optional `INSTAGRAM_DM_TOKEN` in `.env`.
 - The AI that writes the replies is set in `config.json` → `ai.provider` (`claude`, `codex`, `gemini` or `command`).
   It follows `prompts/comment-reply.md` and `prompts/dm-reply.md`, plus `brand.md`. When the user disagrees with an
