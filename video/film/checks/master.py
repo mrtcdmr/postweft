@@ -41,11 +41,23 @@ print("hiss         " + (f"<< at {noisy}: an instrument that got wrong notes, or
 w, h = (320, 180) if v["width"] > v["height"] else (180, 320)
 
 
-def onset(t, r=0.12):  # the strongest rise of sound near t
-    seg = np.abs(a[:, max(0, int((t - r) * SR) - 480) : int((t + r) * SR)]).max(0)
+def rises(x, t, r=0.12):  # every rise of sound near t: [(its jump in level, how clear it is, second), ...]
+    i = max(0, int((t - r) * SR) - 480)
+    seg = np.abs(x[:, i : int((t + r) * SR)]).max(0)
     e = np.array([seg[k : k + 96].max() for k in range(0, len(seg) - 96, 48)])
-    q = np.array([e[k + 3] / (e[max(0, k - 9) : k + 1].max() + 0.004) for k in range(10, len(e) - 3)])
-    return t - r - 0.01 + (q.argmax() + 12) * 48 / SR, q.max()
+    o = []
+    for k in range(10, len(e) - 3):
+        low = e[max(0, k - 9) : k + 1].max()
+        o.append((e[k : k + 12].max() - low, e[k + 3] / (low + 0.004), (i + (k + 2) * 48) / SR))
+    return [h for k, h in enumerate(o) if h[1] == max(g[1] for g in o[max(0, k - 20) : k + 21])]
+
+
+def onset(t):  # the hit near t; a beat of the score may stand right next to it, and the effects alone tell them apart
+    own, clear = BUILD / "sfx.npy", lambda hits: [h for h in hits if h[1] >= 1.6]
+    mine = clear(rises(np.load(own, mmap_mode="r"), t)) if own.exists() else []
+    near, hits = max(mine)[2] if mine else t, rises(a, t) or [(0, 0, t)]
+    hit = min(clear(hits), key=lambda h: abs(h[2] - near)) if clear(hits) else max(hits, key=lambda h: h[1])
+    return hit[2], hit[1]
 
 
 def jump(t, r=0.12):  # the strongest change of picture near t

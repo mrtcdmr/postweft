@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, copyFileSync, writeFileSync, readFileSync, rmSync } from "node:fs";
+import { cpSync, mkdtempSync, mkdirSync, copyFileSync, writeFileSync, readFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -122,6 +122,29 @@ test("video/film cut check shows both sides of every cut at 60 fps", (t) => {
     assert.equal(run.status, 0, run.stderr);
     assert.match(run.stdout, /cuts\s+4:/);
     assert.ok(readFileSync(sheet).length > 0);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("video/film sync check measures the hit, not the note of the score right next to it", (t) => {
+  const python = [process.env.PYTHON, join(process.cwd(), ".venv/bin/python"), "python3"].filter(Boolean).find((p) => spawnSync(p, ["-c", "import numpy, scipy"], { stdio: "ignore" }).status === 0);
+  if (!python || spawnSync("ffmpeg", ["-version"], { stdio: "ignore" }).status !== 0) return t.skip("needs ffmpeg, and Python with numpy and scipy (set PYTHON)");
+  const dir = mkdtempSync(join(tmpdir(), "postweft-sync-"));
+  try {
+    cpSync("video/film", dir, { recursive: true });
+    writeFileSync(join(dir, "film.json"), JSON.stringify({ name: "x", languages: ["en"], shapes: { tall: [36, 64] }, fps: 50, seconds: 4, marks: { hit: 2 }, sync: ["hit"] }));
+    // a knock exactly on the mark, and 60 ms before it a note of the score that comes out of silence and so stands out more
+    const sound = `import numpy as np, sys; sys.path.insert(0, "sound"); from dsp import *
+BUILD.mkdir(parents=True, exist_ok=True); t = np.arange(N) / SR
+def tone(at, f, level, fall): u = np.clip(t - at, 0, None); return np.where(t >= at, level * np.sin(2 * np.pi * f * u) * np.exp(-fall * u), 0)
+sfx, music = np.stack([tone(2, 900, 0.5, 30)] * 2), np.stack([tone(1.94, 440, 0.3, 3)] * 2)
+np.save(BUILD / "sfx.npy", sfx.astype(np.float32)); wav(BUILD / "mix.wav", sfx + music)`;
+    const run = (cmd, args) => { const r = spawnSync(cmd, args, { cwd: dir, encoding: "utf8" }); assert.equal(r.status, 0, r.stderr); return r.stdout; };
+    run(python, ["-B", "-c", sound]);
+    run("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "color=black:s=36x64:r=50:d=2", "-f", "lavfi", "-i", "color=white:s=36x64:r=50:d=2", "-i", "build/en/mix.wav", "-filter_complex", "[0][1]concat=n=2[v]", "-map", "[v]", "-map", "2", "-pix_fmt", "yuv420p", "film.mp4"]);
+    const [, off] = /hit at 2\.000: sound ([+-]\d+) ms/.exec(run(python, ["-B", "checks/master.py", join(dir, "film.mp4")]));
+    assert.ok(Math.abs(off) <= 5, `the knock is on the mark, but the check says ${off} ms`);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
