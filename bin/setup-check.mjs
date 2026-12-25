@@ -119,7 +119,13 @@ if (cfg) {
   if (!topic) maybe("phone notifications", "no ntfy topic: comments the AI is unsure about will only be in the logs");
   else if (topic === "pick-a-long-random-name-here") todo("notify.ntfyTopic", "still the public example name; use a long random one");
   else if (topic.length < 16) todo("notify.ntfyTopic", "too short; anyone who guesses it can read the notifications");
-  else ok("phone notifications (ntfy)");
+  else {
+    ok("phone notifications (ntfy)");
+    let heard = false;
+    try { heard = Date.now() - statSync(join(HOME, "state/phone/topic")).mtimeMs < 10 * 60e3; } catch { /* the job has never run */ }
+    if (heard) ok("buttons in the phone messages (bin/phone-answers.mjs is running)");
+    else if (hasPlatforms) maybe("buttons in the phone messages", "add the phone-answers line from examples/crontab.txt; suggested answers can then be sent with one tap");
+  }
 
   // reply AI
   const ai = cfg.ai?.provider || "claude";

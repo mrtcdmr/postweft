@@ -12,7 +12,10 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { config, logger, loadState, statePath } from "../lib/config.mjs";
-import { api, apiList, IG_USER, IG_DM_TOKEN, waitReady } from "../lib/meta.mjs";
+import { api, apiList, IG_USER, IG_DM_TOKEN } from "../lib/meta.mjs";
+import { addressed, sendAnswer } from "../lib/answer.mjs";
+import { ask } from "../lib/phone.mjs";
+import { noAnswer } from "../lib/net.mjs";
 import { askJson, brandFacts } from "../lib/ai.mjs";
 import { yt, ytList, recentVideos } from "../lib/youtube.mjs";
 import { openInThread, openInTree } from "../lib/conversation.mjs";
@@ -37,6 +40,7 @@ const only = process.argv.slice(2).find((a) => ["instagram", "threads", "youtube
 const log = logger("comments");
 const opt = config.replies?.comments || {};
 const LABEL = { instagram: "Instagram", threads: "Threads", youtube: "YouTube" };
+const safe = (text) => safeReply(text, { max: 300, allowed: config.brand?.allowedLinks || [] });
 let state;
 const save = () => { if (!dry) writeFileSync(statePath("comments"), JSON.stringify(state)); };
 
@@ -54,7 +58,7 @@ async function readPosts(platform, posts, read) {
   const out = [], errors = [];
   for (const p of now) { // one post that cannot be read must not hide the others
     try {
-      for (const q of await read(p)) out.push({ ...q, platform, post: p.text || "", key: key(p) });
+      for (const q of await read(p)) out.push({ link: p.link, ...q, platform, post: p.text || "", key: key(p) });
       if (p.count !== undefined) counted.set(key(p), p.count);
     } catch (e) { errors.push(e); log("ERROR read", platform, p.id, e.message); }
   }
@@ -71,10 +75,10 @@ function remember(fresh) {
 
 async function fetchInstagram() {
   const me = (await api("instagram", "GET", `/${IG_USER}`, { fields: "username" })).username;
-  const media = await apiList("instagram", `/${IG_USER}/media`, { fields: "id,caption,timestamp,comments_count", limit: Math.min(POSTS, 100) }, { pages: Math.ceil(POSTS / 100) });
+  const media = await apiList("instagram", `/${IG_USER}/media`, { fields: "id,caption,timestamp,comments_count,permalink", limit: Math.min(POSTS, 100) }, { pages: Math.ceil(POSTS / 100) });
   const fields = "id,text,username,timestamp";
   const message = (c) => ({ id: c.id, user: c.username || c.id, name: c.username, text: c.text, at: c.timestamp, mine: c.username === me });
-  return readPosts("instagram", media.map((m) => ({ id: m.id, text: m.caption, count: m.comments_count, empty: m.comments_count === 0 })), async (m) => {
+  return readPosts("instagram", media.map((m) => ({ id: m.id, text: m.caption, link: m.permalink, count: m.comments_count, empty: m.comments_count === 0 })), async (m) => {
     const out = [];
     for (const c of await apiList("instagram", `/${m.id}/comments`, { fields: `${fields},replies.limit(50){${fields}}`, limit: 50 })) {
       const replies = c.replies?.paging?.next ? await apiList("instagram", `/${c.id}/replies`, { fields, limit: 50 }) : c.replies?.data || [];
@@ -89,8 +93,10 @@ async function fetchThreads() {
   const posts = await apiList("threads", "/me/threads", { fields: "id,text,timestamp", limit: Math.min(POSTS, 100) }, { pages: Math.ceil(POSTS / 100) });
   return readPosts("threads", posts.map(({ id, text }) => ({ id, text })), async (p) => {
     // "replies" would only return the first level; "conversation" has the answers to our answers as well
-    const rs = await apiList("threads", `/${p.id}/conversation`, { fields: "id,text,username,timestamp,replied_to", limit: 50 });
-    return openInTree(p.id, rs.map((r) => ({ id: r.id, user: r.username || r.id, text: r.text, at: r.timestamp, mine: r.username === me, to: r.replied_to?.id })), state.seen);
+    const rs = await apiList("threads", `/${p.id}/conversation`, { fields: "id,text,username,timestamp,replied_to,permalink", limit: 50 });
+    const link = new Map(rs.map((r) => [r.id, r.permalink]));
+    return openInTree(p.id, rs.map((r) => ({ id: r.id, user: r.username || r.id, text: r.text, at: r.timestamp, mine: r.username === me, to: r.replied_to?.id })), state.seen)
+      .map((q) => ({ ...q, link: link.get(q.id) }));
   });
 }
 
@@ -107,20 +113,18 @@ async function fetchYoutube() {
     for (const t of await ytList("/commentThreads", { part: "snippet,replies", videoId: v.id, maxResults: 100, order: "time", textFormat: "plainText" })) {
       let replies = t.replies?.comments || []; // at most five of them come with the thread
       if (t.snippet.totalReplyCount > replies.length) replies = await ytList("/comments", { part: "snippet", parentId: t.id, maxResults: 100, textFormat: "plainText" });
-      out.push(...openInThread({ ...message(t.snippet.topLevelComment), id: t.id }, replies.map(message), state.seen));
+      out.push(...openInThread({ ...message(t.snippet.topLevelComment), id: t.id }, replies.map(message), state.seen)
+        .map((q) => ({ ...q, link: `https://www.youtube.com/watch?v=${v.id}&lc=${q.id}` })));
     }
     return out;
   });
 }
 
-async function sendReply(c, text) {
-  // Below somebody else's comment only a mention tells the person that the answer is for them.
-  if (c.mention && c.name) text = `@${c.name.replace(/^@/, "")} ${text}`;
-  if (c.platform === "youtube") return yt("POST", "/comments", { part: "snippet" }, { snippet: { parentId: c.to, textOriginal: text } });
-  if (c.platform === "instagram") return api("instagram", "POST", `/${c.to}/replies`, { message: text });
-  const cont = (await api("threads", "POST", "/me/threads", { media_type: "TEXT", text, reply_to_id: c.to })).id;
-  await waitReady("threads", cont, 8).catch(() => {});
-  return api("threads", "POST", "/me/threads_publish", { creation_id: cont });
+// The message for a person. With a suggestion that passes the checks, one tap on the phone sends it (lib/phone.mjs).
+function tellPerson(title, c, reason, text, { sendable = true, ...how } = {}) {
+  const { platform, to, name, mention, link } = c;
+  return ask(title, [`"${mask(c.text).slice(0, 300)}"`, reason, text && `Suggested answer:\n${addressed(c, text)}`].filter(Boolean).join("\n\n"),
+    { ...how, link, label: "Send", until: Date.now() + 7 * 86400e3, todo: text && sendable && safe(text) ? { do: "answer", platform, to, name, mention, text, link } : null });
 }
 
 async function run() {
@@ -177,7 +181,7 @@ async function answer(fresh) {
       try {
         if (onCooldown) {
           if (rule.cooldownReply) {
-            await sendReply(c, rule.cooldownReply);
+            await sendAnswer(c, rule.cooldownReply);
             state.count++;
           }
           log("instagram", "keyword-dm", rule.name, "cooldown");
@@ -193,7 +197,7 @@ async function answer(fresh) {
           markCooldown(dmState, rule.name, c.user);
           dmDirty = true;
           if (rule.commentReply) {
-            await sendReply(c, rule.commentReply);
+            await sendAnswer(c, rule.commentReply);
             state.count++;
           }
           log("instagram", "keyword-dm", rule.name, "sent", JSON.stringify(mask(c.text).slice(0, 60)));
@@ -231,7 +235,7 @@ async function answer(fresh) {
   for (const [i, c] of fresh.slice(0, 15).entries()) {
     const d = decisions.find((x) => String(x.id) === String(i)) || { decision: "notify", reason: "no decision" };
     const text = String(d.reply || "").trim();
-    if (d.decision === "reply" && (!safeReply(text, { max: 300, allowed: config.brand?.allowedLinks || [] }) || state.count >= (opt.dailyLimit ?? 40)))
+    if (d.decision === "reply" && (!safe(text) || state.count >= (opt.dailyLimit ?? 40)))
       Object.assign(d, { decision: "notify", reason: (d.reason || "") + " (reply failed the checks or the daily limit)" });
     if (d.decision === "reply" && c.ours >= (opt.perThread ?? 3))
       Object.assign(d, { decision: "notify", reason: (d.reason || "") + ` (we have already answered ${c.ours} times in this thread)` });
@@ -243,10 +247,13 @@ async function answer(fresh) {
     log(c.platform, d.decision, JSON.stringify(mask(c.text).slice(0, 80)), "->", JSON.stringify(text), d.reason || "");
     if (dry) { console.log(`[${c.platform}] ${d.decision} | ${mask(c.text).slice(0, 100)} -> ${text} | ${d.reason || ""}`); continue; }
     if (d.decision === "reply") {
-      try { await sendReply(c, text); state.count++; }
-      catch (e) { log("ERROR reply", e.message); await notify("Comment reply failed", `"${mask(c.text).slice(0, 200)}"\n\nPlanned reply: ${text}`, 4, "warning"); }
+      try { await sendAnswer(c, text); state.count++; }
+      catch (e) { // without an answer from the platform the reply may be there all the same
+        log("ERROR reply", e.message);
+        await tellPerson("Comment reply failed", c, noAnswer(e) ? "The platform did not answer. Look whether the reply is there." : e.message.slice(0, 200), text, { sendable: !noAnswer(e), priority: 4, tag: "warning" });
+      }
     } else if (d.decision === "notify") {
-      await notify(`New ${c.platform} comment for you`, `"${mask(c.text).slice(0, 300)}"\n\n${d.reason || ""}`, 3);
+      await tellPerson(`New ${LABEL[c.platform]} comment for you`, c, d.reason, text);
     }
     done(c); save();
   }

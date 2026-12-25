@@ -10,7 +10,10 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { config, logger, loadState, statePath } from "../lib/config.mjs";
-import { api, apiList, IG_USER, IG_DM_TOKEN } from "../lib/meta.mjs";
+import { apiList, IG_USER, IG_DM_TOKEN } from "../lib/meta.mjs";
+import { sendAnswer } from "../lib/answer.mjs";
+import { ask } from "../lib/phone.mjs";
+import { noAnswer } from "../lib/net.mjs";
 import { askJson, brandFacts } from "../lib/ai.mjs";
 import { mask, safeReply } from "../lib/text.mjs";
 import { notify, reading } from "../lib/notify.mjs";
@@ -22,8 +25,17 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const dry = process.argv.includes("--dry");
 const log = logger("dms");
 const opt = config.replies?.dms || {};
+const safe = (text) => safeReply(text, { allowed: config.brand?.allowedLinks || [] });
 let state;
 const save = () => { if (!dry) writeFileSync(statePath("dms"), JSON.stringify(state)); };
+
+// The message for a person. With a suggestion that passes the checks, one tap on the phone sends it (lib/phone.mjs),
+// as long as Meta's 24 hours are not over.
+function tellPerson(title, p, reason, text, { sendable = true, ...how } = {}) {
+  const link = "https://www.instagram.com/direct/inbox/";
+  return ask(title, [`"${p.history.at(-1).text.slice(0, 300)}"`, reason, text && `Suggested answer:\n${text}`].filter(Boolean).join("\n\n"),
+    { ...how, link, label: "Send", until: Date.parse(p.at) + 24 * 3600e3 - 5 * 60e3, todo: text && sendable && safe(text) ? { do: "answer", platform: "instagram", dm: true, to: p.to, text, link } : null });
+}
 
 async function run() {
   state = loadState("dms", { seen: {}, first: true });
@@ -82,7 +94,7 @@ async function run() {
   for (const p of pending.slice(0, 10)) {
     const d = decisions.find((x) => x.id === p.key) || { decision: "notify", reason: "no decision" };
     const text = String(d.reply || "").trim();
-    if (d.decision === "reply" && (!safeReply(text, { allowed: config.brand?.allowedLinks || [] }) || state.count >= (opt.dailyLimit ?? 40) || (state.perConv[p.key] || 0) >= (opt.perConversation ?? 6)))
+    if (d.decision === "reply" && (!safe(text) || state.count >= (opt.dailyLimit ?? 40) || (state.perConv[p.key] || 0) >= (opt.perConversation ?? 6)))
       Object.assign(d, { decision: "notify", reason: (d.reason || "") + " (reply failed the checks or a limit)" });
     if (d.decision === "reply" && guard) {
       // Second opinion: complaints, business offers and safety topics always go to a person.
@@ -94,14 +106,14 @@ async function run() {
     if (dry) { console.log(`${d.decision} | ${lastText.slice(0, 100)} -> ${text} | ${d.reason || ""}`); continue; }
     if (d.decision === "reply") {
       try {
-        await api("instagram", "POST", config.instagram?.messagesPath || `/${IG_USER}/messages`, {}, { recipient: { id: p.to }, message: { text } }, { token: IG_DM_TOKEN });
+        await sendAnswer({ platform: "instagram", dm: true, to: p.to }, text);
         state.count++; state.perConv[p.key] = (state.perConv[p.key] || 0) + 1;
       } catch (e) {
         log("ERROR send", e.message);
-        await notify("DM reply failed", `"${lastText.slice(0, 200)}"\n\nPlanned reply: ${text}`, 4, "warning");
+        await tellPerson("DM reply failed", p, noAnswer(e) ? "Instagram did not answer. Look whether the reply is there." : e.message.slice(0, 200), text, { sendable: !noAnswer(e), priority: 4, tag: "warning" });
       }
     } else if (d.decision === "notify") {
-      await notify("Instagram message for you", `"${lastText.slice(0, 300)}"\n\n${d.reason || ""}`, 3);
+      await tellPerson("Instagram message for you", p, d.reason, text);
     }
     done(p.ids); save();
   }

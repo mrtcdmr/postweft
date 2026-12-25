@@ -75,6 +75,7 @@ globalThis.fetch = async (url, init = {}) => {
   const u = new URL(url), method = init.method || "GET", headers = new Headers(init.headers), text = typeof init.body === "string" ? init.body : "";
   const body = text.startsWith("{") ? JSON.parse(text) : null, w = load(), call = method + " " + u.host + u.pathname;
   appendFileSync(dir + "/calls.jsonl", JSON.stringify({ call, query: Object.fromEntries(u.searchParams), body }) + "\\n");
+  if (u.host === "ntfy.example" && method === "GET") return new Response((w.pressed || []).map((message) => JSON.stringify({ event: "message", message }) + "\\n").join(""));
   if (u.host === "ntfy.example") return Response.json({}, { status: w.offline ? 500 : 200 });
   if (w.offline) throw new TypeError("fetch failed", { cause: { code: "ENOTFOUND" } });
   if (u.host === "oauth2.googleapis.com") return Response.json({ access_token: "test", expires_in: 3600 });
@@ -115,7 +116,7 @@ function setup(t, world = {}) {
   return { home, read, run, calls, world: world_,
     add: (name, item) => put(`queue/${name}.json`, { status: "pending", caption: "Hello there", ...item, ...Object.fromEntries(["video", "image"].filter((k) => item[k]).map((k) => [k, join(home, item[k])])) }),
     item: (name) => read(`queue/${name}.json`), later: (minutes) => { const w = read("world.json"); put("world.json", { ...w, minutes: w.minutes + minutes }); return run(); },
-    phone: () => calls("ntfy").map((c) => c.body), media: () => readdirSync(join(home, "media")) };
+    phone: () => calls("POST ntfy").map((c) => c.body), media: () => readdirSync(join(home, "media")) };
 }
 
 for (const [platform, publish, extra] of [["instagram", "POST instagram.example/brand/media_publish", { kind: "image", image: "photo.jpg" }], ["threads", "POST threads.example/me/threads_publish", { kind: "text" }]])
@@ -297,6 +298,34 @@ test("a post can be stopped or moved until it is sent, also when it already wait
   s.world({ offline: false });
   assert.match(queue("cancel", "lost.json"), /stays private/);
   assert.equal(s.read("world.json").videos.find((v) => v.title === "lost").publishAt, undefined);
+});
+
+test("a missed or failed post goes out after all with one tap, but not one that may be out already", (t) => {
+  const s = setup(t, { offline: true });
+  s.run("bin/phone-answers.mjs");
+  s.add("a", { platform: "instagram", kind: "image", image: "photo.jpg", at: at(-1) });
+  s.add("yt", { platform: "youtube", kind: "video", video: "video.mp4", title: "A short", at: at(-1) });
+  s.later(200);
+  s.world({ offline: false });
+  s.run("bin/phone-answers.mjs");
+  s.later(1); // nobody hears a message that is sent during an outage; the next one comes with the summary
+  assert.deepEqual([s.item("a").status, s.item("yt").status], ["missed", "missed"]);
+
+  s.add("b", { platform: "threads", kind: "text", at: at(-200) });
+  s.world({ minutes: 0 });
+  s.run("bin/phone-answers.mjs"); s.run();
+  const message = s.phone().findLast((p) => p.title === "Post missed");
+  assert.deepEqual(message.actions.map((x) => x.label), ["Publish now"]);
+  s.world({ pressed: [message.actions[0].body] });
+  s.run("bin/phone-answers.mjs"); s.run(); s.run("bin/phone-answers.mjs"); s.run();
+  assert.deepEqual([s.item("b").status, s.read("world.json").threads.posts.length], ["published", 1]);
+  assert.equal(s.phone().filter((p) => p.title === "It goes out now").length, 1);
+
+  s.world({ locked: true });
+  s.add("c", { platform: "youtube", kind: "video", video: "video.mp4", title: "A short", at: at(2) });
+  s.run(); s.world({ minutes: 40 }); s.run("bin/phone-answers.mjs"); s.run();
+  const failed = s.phone().findLast((p) => p.title === "Post failed");
+  assert.deepEqual(failed.actions.map((x) => x.label), ["Open"], "the video is there; sending it again would make a second one");
 });
 
 test("queue files of the version before go on", (t) => {

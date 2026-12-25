@@ -230,7 +230,10 @@ node bin/queue-add.mjs --platform instagram --video work/film-tall-object.mp4 --
 - The AI that writes the replies is set in `config.json` → `ai.provider` (`claude`, `codex`, `gemini` or `command`).
   It follows `prompts/comment-reply.md` and `prompts/dm-reply.md`, plus `brand.md`. When the user disagrees with an
   answer, fix the rule or the brand facts there, then run the dry run again.
-- Items the AI is unsure about are sent to the user's phone (ntfy). Complaints, legal and privacy topics are never
+- Items the AI is unsure about are sent to the user's phone (ntfy), with a suggested answer where one is possible. While
+  `bin/phone-answers.mjs` runs from cron, the message has a **Send** button: one tap sends exactly the text it shows, once.
+  **Open** leads to the post, to answer by hand. The same way a missed or failed post can go out after all. The button only
+  carries a random code that works once; the texts stay on this machine. Complaints, legal and privacy topics are never
   answered automatically. With `"ai": { "triage": true }`, Gemini Decision 2 double-checks every planned reply and
   sends likely complaints, business offers and safety topics to the phone instead (`docs/gemini.md`).
 

@@ -49,6 +49,8 @@ Total followers → Most active times. Until they know, the example windows work
 - Which AI writes the replies (`ai.provider`): `claude` if Claude Code is logged in on this machine (default), `codex`,
   `gemini` (needs `GEMINI_API_KEY`) or `command`. Ask if they want automatic replies at all; if not, set
   `replyToComments: false` and skip the DM job in cron.
+- What the AI does not answer itself comes to the phone with a suggested answer. With the `bin/phone-answers.mjs` line from
+  `examples/crontab.txt` one tap on **Send** sends it. Without that job the messages come without the button.
 - Voice-over (`voice.provider`): none, ElevenLabs, OpenAI, Gemini, Piper, Edge TTS or a local program. ElevenLabs,
   OpenAI and Gemini need a key in `.env`. For offline Piper, choose a voice for the user's language, check its model card, run
   `bash video/install-piper.sh <voice>` and set `voice.provider` to `piper` and `voice.model` to that voice name.

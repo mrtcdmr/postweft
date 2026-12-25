@@ -16,6 +16,7 @@ import { containerState, createContainer, newestPosts, processed, publishContain
 import { noAnswer, whyNot } from "../lib/net.mjs";
 import { threadsText } from "../lib/text.mjs";
 import { notify } from "../lib/notify.mjs";
+import { ask } from "../lib/phone.mjs";
 import { uploadShort, yt } from "../lib/youtube.mjs";
 import { uploadToInbox, inboxStatus } from "../lib/tiktok.mjs";
 import { X_API, xAccessToken } from "../lib/x.mjs";
@@ -165,12 +166,15 @@ async function xStep(item) {
 const tooLate = (due) => now > due + 3 * 3600e3;
 const about = (item) => `${LABEL[item.platform] || item.platform}, ${item.at.slice(11, 16)}: ${captionOf(item).split("\n")[0].slice(0, 80) || item.kind}\n${item._file}`;
 
+// A button on the phone that puts the post back into the queue
+const again = (item, label) => ({ label, todo: { do: "post", file: item._file }, until: Date.now() + 2 * 86400e3 });
+
 async function markMissed(item, due) {
   if (!tooLate(due)) return false;
   item.status = "missed"; removeCopies(item);
   saveItem(item);
   log("MISSED", item._file);
-  await notify("Post missed", `${about(item)}\n\nIt was not published on time.${item.error ? " " + item.error.slice(0, 300) : ""}`, 4, "warning");
+  await ask("Post missed", `${about(item)}\n\nIt was not published on time.${item.error ? " " + item.error.slice(0, 300) : ""}`, { priority: 4, tag: "warning", ...again(item, "Publish now") });
   return true;
 }
 
@@ -194,7 +198,8 @@ async function publishError(item, e, due) {
   }
   saveItem(item);
   log("ERROR", item._file, item.error);
-  if (item.status === "failed") await notify("Post failed", `${about(item)}\n\n${item.error.slice(0, 300)}`, 4, "warning");
+  if (item.status === "failed")
+    await ask("Post failed", `${about(item)}\n\n${item.error.slice(0, 300)}`, { priority: 4, tag: "warning", link: item.link, ...(uncertain || e.final ? {} : again(item, "Try again")) });
 }
 
 const STEP = {

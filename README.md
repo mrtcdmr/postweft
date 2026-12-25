@@ -19,7 +19,7 @@ Run a small brand's Instagram, Threads, YouTube Shorts, TikTok and X with an AI 
   YouTube, and TikTok as a draft in your TikTok app (TikTok allows direct posting only for audited apps).
 - **Replies with judgment & keyword DMs.** An AI of your choice (Claude, Codex, Gemini or any command) answers comments on your
   own Instagram, Threads and YouTube posts and Instagram DMs. Optional keyword rules trigger official Instagram Private Reply DMs
-  with per-user cooldowns. Complaints, offers and anything unclear are sent to your phone instead (with automatic iOS APNs chunking and action buttons).
+  with per-user cooldowns. Complaints, offers and anything unclear are sent to your phone instead, with a suggested answer that one tap sends (iOS and Android, no public server needed).
 - **Statistics & learning loop.** Best posts, results per format, best days and hours, a 72-hour hit/miss performance review
   that proposes lessons for your approval in a shared memory store, an optional official Business Discovery niche outlier scanner,
   Instagram token permission auditing, and a two-step pre-publish copy verification gate.
@@ -100,6 +100,7 @@ video/build.sh ──> work/my-video.mp4 ──> bin/queue-add.mjs ──> ~/.co
                                                     bin/publish-queue.mjs ──> Instagram / Threads API
 
 cron ──> bin/reply-comments.mjs, bin/reply-dms.mjs ──> AI (claude | codex | gemini | command) ──> reply via API, or ntfy
+cron ──> bin/phone-answers.mjs <── one tap on "Send" in the ntfy message <── your phone
 cron ──> bin/summary.mjs ──> daily summary to your phone
 ```
 
@@ -249,6 +250,7 @@ OpenAI/Gemini/Edge TTS (`voice`) and `command`.
 | `node bin/queue.mjs list [date]` / `move ID TIME` / `cancel ID` | what is scheduled; a post can be moved or cancelled until it is sent |
 | `node bin/reply-comments.mjs [--dry]` | answer comments on your own 100 newest posts, and questions below your own answers (15 per run, the rest next time) |
 | `node bin/reply-dms.mjs [--dry]` | answer Instagram DMs (needs messaging permission; 10 conversations per run, the rest next time) |
+| `node bin/phone-answers.mjs` | does what the buttons in the phone messages say: send a suggested answer, publish a missed post (cron, every minute) |
 | `node bin/summary.mjs [--print]` | last/next 24 hours to your phone |
 | `node bin/queue-add.mjs --platform instagram --media <dir>-slides --caption-file x.txt` | add a carousel |
 | `node bin/connect.mjs youtube\|tiktok\|x` | connect an account (the refresh token goes into `.env`) |

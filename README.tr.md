@@ -22,7 +22,8 @@ geçiş de yapabilirsin.
 - **Düşünerek cevap ve anahtar kelimeli özel DM.** Seçtiğin yapay zekâ (Claude, Codex, Gemini ya da herhangi bir komut) kendi gönderilerine
   gelen Instagram, Threads ve YouTube yorumlarına ve Instagram DM'lerine cevap verir. İsteğe bağlı anahtar kelime kuralları resmî Instagram
   Özel Yanıt (Private Replies) API'siyle kişiye özel DM ve kısa yorum cevabı gönderir (kişi başı bekleme süreli). Şikâyet, iş
-  teklifi ve emin olmadığı her şey telefonuna bildirim olarak gelir (uzun bildirimler iPhone 4 KB sınırı için kendiliğinden bölünür).
+  teklifi ve emin olmadığı her şey telefonuna gelir; bildirimde önerilen cevap ve onu tek dokunuşla gönderen bir düğme bulunur (iOS ve
+  Android, dışarıya açık bir sunucu gerekmez).
 - **İstatistik ve öğrenme döngüsü.** En iyi gönderiler, türlere göre sonuçlar ve en iyi gün/saatlere ek olarak 72 saatlik
   "tuttu / tutmadı" performans analizi, kullanıcı onaylı ortak öğrenme hafızası (`bin/memory.mjs`), resmî Business Discovery API ile
   niş sıra dışı Reels tarayıcı (`bin/scan-niche.mjs`), Instagram izin denetimi (`bin/refresh-tokens.mjs --permissions`) ve
