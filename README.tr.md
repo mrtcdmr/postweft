@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-Küçük bir markanın Instagram, Threads, YouTube Shorts, TikTok ve X hesaplarını bir yapay zekâ asistanıyla yönetmek için ücretsiz ve açık kaynak
+Küçük bir markanın Instagram, Threads, Facebook sayfası, YouTube Shorts, TikTok ve X hesaplarını bir yapay zekâ asistanıyla yönetmek için ücretsiz ve açık kaynak
 (MIT) bir araç seti. **Claude Code, OpenAI Codex ve Google Antigravity / Gemini CLI** ile çalışır; aralarında
 geçiş de yapabilirsin.
 
@@ -16,12 +16,12 @@ geçiş de yapabilirsin.
   tempo, okunaklılık, ses-görüntü uyumu denetimleri. [Konuşan birinin kaydını](skill/postweft/references/recorded-person.md) da kurgular: sözlerine göre keser,
   altyazı ekler, sesini temizler, istersen kişiyi odasından ayırıp çizilmiş bir sahneye koyar. Kayıt bilgisayarından çıkmaz.
 - **En iyi saatlerde paylaşım kuyruğu.** Her paylaşım küçük bir JSON dosyasıdır. Senin "en iyi saatler" tablondaki ilk
-  boş zamana yerleşir, cron zamanı gelince yayınlar. Instagram (Deneme Reels dâhil), Threads ve X'e doğrudan, YouTube Shorts'a YouTube'un kendi
+  boş zamana yerleşir, cron zamanı gelince yayınlar. Instagram (Deneme Reels dâhil), Threads, Facebook sayfan ve X'e doğrudan, YouTube Shorts'a YouTube'un kendi
   zamanlamasıyla gider; TikTok'ta video uygulamana taslak olarak düşer, açıklamayı yapıştırıp sen paylaşırsın (TikTok
   doğrudan paylaşıma sadece inceleme yaptığı uygulamalarda izin veriyor). Görsellere görmeyenler için açıklama metni eklenir;
   yapay ses ya da gerçek sanılabilecek yapay görsel içeren gönderiye platformların istediği "yapay zekâ bilgisi" etiketi konur.
 - **Düşünerek cevap ve anahtar kelimeli özel DM.** Seçtiğin yapay zekâ (Claude, Codex, Gemini ya da herhangi bir komut) kendi gönderilerine
-  gelen Instagram, Threads ve YouTube yorumlarına ve Instagram DM'lerine cevap verir. İsteğe bağlı anahtar kelime kuralları resmî Instagram
+  gelen Instagram, Threads, Facebook sayfası ve YouTube yorumlarına ve Instagram DM'lerine cevap verir. İsteğe bağlı anahtar kelime kuralları resmî Instagram
   Özel Yanıt (Private Replies) API'siyle kişiye özel DM ve kısa yorum cevabı gönderir (kişi başı bekleme süreli). Şikâyet, iş
   teklifi ve emin olmadığı her şey telefonuna gelir; bildirimde önerilen cevap ve onu tek dokunuşla gönderen bir düğme bulunur (iOS ve
   Android, dışarıya açık bir sunucu gerekmez).
@@ -33,7 +33,7 @@ geçiş de yapabilirsin.
   çalışma düzenini yükler: planla, yaz, videoyu üret, sana göster, sadece sen "evet" deyince yayınla. Ortak
   `HANDOFF.md` devir notu sayesinde hafta ortasında asistan değiştirebilirsin (ör. birinin kotası bitince).
 
-Paylaşım ve hesap yönetimi **resmî** sistemlerle çalışır: Instagram Graph API, Threads API, YouTube Data API, TikTok Content Posting API ve X API v2. Tarayıcı otomasyonu, veri kazıma, otomatik takip ve
+Paylaşım ve hesap yönetimi **resmî** sistemlerle çalışır: Instagram Graph API, Threads API, Facebook Pages API, YouTube Data API, TikTok Content Posting API ve X API v2. Tarayıcı otomasyonu, veri kazıma, otomatik takip ve
 yabancıların gönderilerine yorum yoktur. Bunlar hesap kapattırır ve spam'dir.
 
 > v0.1.0 ilk erken sürüm. Kod, gerçek bir markanın hesaplarını her gün yöneten bir düzenden çıkarıldı ve markadan bağımsız

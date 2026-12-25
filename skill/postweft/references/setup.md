@@ -26,8 +26,8 @@ test, build, or retry that calls the provider. Setup and credentials alone do no
 - Brand name, the language posts and replies should be in, and the city or time zone (`timezone`, IANA name such as
   `Europe/Istanbul`).
 - The brand's own website domain for `allowedLinks` (or none: `[]`).
-- Which platforms: Instagram, Threads, YouTube Shorts, TikTok, X. Remove the section of a platform they do not use from
-  `config.json` (and its `slots.json` part). Suggest starting with one or two and adding the rest later. If they want to
+- Which platforms: Instagram, Threads, a Facebook Page, YouTube Shorts, TikTok, X. Remove the section of a platform they do
+  not use from `config.json` (and its `slots.json` part). Suggest starting with one or two and adding the rest later. If they want to
   produce videos and carousels first without connecting accounts yet, remove all platform sections: `setup-check.mjs`
   supports this content-only mode.
 
@@ -93,6 +93,13 @@ button names.
 - **Threads:** in the same or a new app add the Threads use case with `threads_basic`, `threads_content_publish`,
   `threads_read_replies`, `threads_manage_replies`, `threads_manage_insights` (statistics), then create a long-lived
   token.
+- **Facebook Page:** the same app works. Take the **Page access token** of this Page from `me/accounts`, as for Instagram, with
+  `pages_manage_posts` added, and for answering comments `pages_read_user_content` and `pages_manage_engagement`. A new
+  permission only counts for a token that is made after it. The id next to the token goes into `facebook.pageId`. If
+  `INSTAGRAM_TOKEN` already is the token of this Page, replace it and leave `FACEBOOK_PAGE_TOKEN` empty; otherwise the user
+  puts the token there. Their own Page needs no app review. But when the app has a Development/Live switch, it has to be on
+  Live: only people with a role in the app can see what an app in development mode posts. Look at the first post while signed
+  out.
 - The Threads token lasts 60 days. `node bin/refresh-tokens.mjs` renews it (from the second day on) and the weekly
   cron line in `examples/crontab.txt` keeps it alive; if renewing fails the user gets a phone notification.
 - **YouTube:** at console.cloud.google.com create a project, enable "YouTube Data API v3", set up the OAuth consent
@@ -123,11 +130,11 @@ button names.
   with read-only requests. For X it checks local settings and the presence of the refresh token.
 
 ## 6. Media hosting
-Instagram and Threads download each video or image from a public URL (YouTube and TikTok do not need this). Ask what
+Instagram and Threads download each video or image from a public URL (the other platforms do not need this). Ask what
 they have:
 - a website on the same machine → `media.mode: "dir"` with that folder and its public URL;
 - a storage bucket (S3, R2, ...) → `media.mode: "command"` with an upload command that prints the URL;
-- nothing → explain that this is needed before videos or images can be posted, and that text posts on Threads work
+- nothing → explain that this is needed before videos or images can be posted there, and that text posts on Threads work
   without it.
 
 ## 7. Test and finish

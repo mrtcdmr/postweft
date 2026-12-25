@@ -1,5 +1,5 @@
 const $ = id => document.getElementById(id);
-const names = { instagram: "Instagram", threads: "Threads", youtube: "YouTube", tiktok: "TikTok", x: "X" };
+const names = { instagram: "Instagram", threads: "Threads", facebook: "Facebook", youtube: "YouTube", tiktok: "TikTok", x: "X" };
 const el = (tag, text, props = {}) => Object.assign(document.createElement(tag), { textContent: text, ...props });
 const design = $("design");
 const viewport = $("viewport");

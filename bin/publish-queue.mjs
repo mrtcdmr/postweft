@@ -5,6 +5,7 @@
 // When a platform does not answer at all, that is no failure of the post: it is tried again until it is 3 hours late.
 // A post goes out once. The answer to a request can get lost although the post is out, so before anything is sent again
 // the platform is asked what became of the first request.
+// Facebook: the files go up early and stay invisible. A Reel appears a few minutes after its time, when Facebook has processed it.
 // YouTube: the Short is uploaded 45 minutes early as private with a publish time, and YouTube publishes it on time.
 // TikTok: at the planned time the video is sent to the TikTok app's inbox as a draft and you get a phone notification
 // with the caption; you finish and post it in the app (direct posting needs an audited TikTok app).
@@ -12,7 +13,7 @@ import { config, logger } from "../lib/config.mjs";
 import { readQueue, saveItem, withQueueItem } from "../lib/queue.mjs";
 import { fromLocal } from "../lib/time.mjs";
 import { prepareAnew, publicUrl, removeCopies } from "../lib/media.mjs";
-import { containerState, createContainer, newestPosts, processed, publishContainer } from "../lib/meta.mjs";
+import { containerState, createContainer, labelPost, newestPosts, processed, publishContainer } from "../lib/meta.mjs";
 import { noAnswer, whyNot } from "../lib/net.mjs";
 import { threadsText } from "../lib/text.mjs";
 import { notify } from "../lib/notify.mjs";
@@ -24,24 +25,25 @@ import { xTextProblem } from "../lib/x-text.mjs";
 
 const log = logger("publish");
 const now = Date.now(), MIN = 60e3;
-const LABEL = { instagram: "Instagram", threads: "Threads", youtube: "YouTube", tiktok: "TikTok", x: "X" };
+const LABEL = { instagram: "Instagram", threads: "Threads", facebook: "Facebook", youtube: "YouTube", tiktok: "TikTok", x: "X" };
 if (config.demo === true) { console.log("Account-free demo queue. Publishing is disabled."); process.exit(0); }
 
 const captionOf = (item) => (item.platform === "threads" ? threadsText(item.caption || "") : item.caption || "");
 
 function published(item, { id, link } = {}) {
   removeCopies(item);
-  for (const k of ["error", "tries", "waiting", "sentAt", "ready", "session"]) delete item[k];
+  for (const k of ["error", "tries", "waiting", "sentAt", "ready", "accepted", "session"]) delete item[k];
   Object.assign(item, { status: "published", link: link || item.link, mediaId: id || item.mediaId, publishedAt: new Date().toISOString() });
   saveItem(item);
   log("published", item.platform + (item.trial ? ` trial:${item.trial}` : ""), item.link || item.mediaId || "(link unknown)");
 }
 
-// ---- Instagram and Threads: the platform fetches and processes the media (the container), then the container is published.
+// ---- Instagram, Threads and Facebook: the platform gets and processes the media (the container), then the container is published.
 
 async function createStep(item) {
   removeCopies(item); // of an attempt that failed
-  const [video, image, ...media] = [item.video, item.image, ...(item.media || [])].map((f) => (f ? publicUrl(f) : null));
+  const open = item.platform === "facebook" ? (url) => ({ url }) : publicUrl; // Facebook takes the file itself
+  const [video, image, ...media] = [item.video, item.image, ...(item.media || [])].map((f) => (f ? open(f) : null));
   const cover = item.cover && item.platform === "instagram" ? publicUrl(item.cover) : null;
   item.uploaded = [video, image, cover, ...media].map((m) => m?.name).filter(Boolean);
   item.container = await createContainer(item.platform, item.kind, {
@@ -58,15 +60,25 @@ async function whatBecameOf(item) {
   const out = (await newestPosts(item.platform, item.kind)).find((p) => p.at >= Date.parse(item.sentAt) - MIN && !others.has(p.id)
     && (item.kind === "story" || text(p.text) === text(captionOf(item))));
   if (out) return out;
-  const { code } = await containerState(item.platform, item.container).catch((e) => { if (noAnswer(e)) throw e; return { code: "UNKNOWN" }; });
-  if (code === "PUBLISHED") return {}; // out, but not in the list (a Trial Reel, for example)
+  const { code, id, link } = await containerState(item.platform, item.container).catch((e) => { if (noAnswer(e)) throw e; return { code: "UNKNOWN" }; });
+  if (code === "PUBLISHED") return { id, link }; // out, but not in the list (a Trial Reel, for example)
   delete item.sentAt;
   if (code === "IN_PROGRESS") delete item.ready;
   else if (code !== "FINISHED") prepareAnew(item);
   return null;
 }
 
+// Facebook has accepted a Reel and publishes it by itself. Has it?
+async function reelStep(item, due) {
+  const { code, detail, id, link } = await processed(item.platform, item.container, 5); // about a minute; the next run asks again
+  if (code === "PUBLISHED") return published(item, { id, link });
+  if (code === "ERROR" || code === "EXPIRED") { prepareAnew(item); throw new Error(`processing failed: ${detail}`); }
+  if (Date.now() > due + 60 * MIN) throw Object.assign(new Error(`Facebook has not published it: the Reel is still being processed. ${link}`), { final: true });
+  log("not public yet", item._file);
+}
+
 async function containerStep(item, due) {
+  if (item.accepted) return reelStep(item, due);
   if (item.sentAt) {
     const out = await whatBecameOf(item);
     if (out) return published(item, out);
@@ -76,14 +88,28 @@ async function containerStep(item, due) {
   const early = hasVideo ? 45 * MIN : item.image || item.media ? 10 * MIN : 0;
   if (item.status !== "prepared" && now >= due - early) await createStep(item);
   if (item.status === "prepared" && !item.ready) {
-    const { code, detail } = await processed(item.platform, item.container, 16); // up to four minutes; other posts wait too
+    const { code, detail, id, link } = await processed(item.platform, item.container, 16); // up to four minutes; other posts wait too
     if (code === "IN_PROGRESS") { log("still processing", item._file); return; }
+    if (code === "PUBLISHED") return published(item, { id, link }); // the request whose answer got lost has arrived
     if (code === "ERROR" || code === "EXPIRED") { prepareAnew(item); throw new Error(`processing failed: ${detail}`); }
     item.ready = true; saveItem(item); log("prepared", item._file);
   }
   if (item.status === "prepared" && Date.now() >= due) {
     item.sentAt = new Date().toISOString(); saveItem(item);
-    published(item, await publishContainer(item.platform, item.container));
+    const out = await publishContainer(item.platform, item.container, { caption: captionOf(item), aiLabel: item.aiLabel });
+    if (out) return published(item, out);
+    item.accepted = true; saveItem(item);
+    await reelStep(item, due);
+  }
+}
+
+// Facebook takes the AI label on pictures and texts only after they are out.
+async function labelStep(item) {
+  if (item.platform !== "facebook" || !item.aiLabel || item.kind === "reel") return;
+  try { await labelPost(item.mediaId); log("labelled", item._file); }
+  catch (e) {
+    log("ERROR label", item._file, e.message);
+    await ask("AI label is missing", `${about(item)}\n\nThe post is out, but Facebook did not take the AI label (${(noAnswer(e) ? whyNot(e) : e.message).slice(0, 200)}). Switch it on in the post itself.`, { priority: 4, tag: "warning", link: item.link });
   }
 }
 
@@ -204,7 +230,7 @@ async function publishError(item, e, due) {
 }
 
 const STEP = {
-  instagram: containerStep, threads: containerStep, youtube: youtubeStep, tiktok: tiktokStep,
+  instagram: containerStep, threads: containerStep, facebook: containerStep, youtube: youtubeStep, tiktok: tiktokStep,
   x: async (item, due) => { if (!(await markMissed(item, due)) && (item.status || "pending") === "pending" && now >= due) await xStep(item); },
 };
 
@@ -213,6 +239,7 @@ async function processItem(item) {
   const due = fromLocal(item.at).getTime();
   try { await (STEP[item.platform] || containerStep)(item, due); }
   catch (e) { await publishError(item, e, due); }
+  if (item.status === "published") await labelStep(item);
 }
 
 // Preparing a video can take minutes. What only has to be sent goes first.

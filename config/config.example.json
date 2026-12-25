@@ -25,6 +25,12 @@
     "replyToComments": true
   },
 
+  "facebook": {
+    "pageId": "100000000000000",
+    "apiBase": "https://graph.facebook.com/v27.0",
+    "replyToComments": true
+  },
+
   "youtube": {
     "categoryId": "22",
     "madeForKids": false,

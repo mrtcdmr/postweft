@@ -1,6 +1,6 @@
 ---
 name: postweft
-description: Run a brand's Instagram, Threads, YouTube Shorts, TikTok and X with the PostWeft toolkit - plan a week of posts, make short vertical videos and carousels from HTML templates (music, voice-over, word-by-word captions), queue posts at the best times, answer comments and DMs, and read post statistics through the official APIs. Use when the user asks to set it up, plan content, make a video/reel/carousel, schedule or check posts, write captions, review replies, or see how posts did.
+description: Run a brand's Instagram, Threads, Facebook Page, YouTube Shorts, TikTok and X with the PostWeft toolkit - plan a week of posts, make short vertical videos and carousels from HTML templates (music, voice-over, word-by-word captions), queue posts at the best times, answer comments and DMs, and read post statistics through the official APIs. Use when the user asks to set it up, plan content, make a video/reel/carousel, schedule or check posts, write captions, review replies, or see how posts did.
 ---
 
 # PostWeft
@@ -155,6 +155,7 @@ node bin/queue-add.mjs --platform instagram --video work/<dir>.mp4 --cover work/
 node bin/queue-add.mjs --platform instagram --video work/<dir>.mp4 --cover work/<dir>.jpg --caption-file work/<dir>.txt --trial manual
 node bin/queue-add.mjs --platform threads --caption-file work/<dir>-threads.txt
 node bin/queue-add.mjs --platform instagram --media work/<dir>-slides --caption-file work/<dir>.txt --alt-file work/<dir>-alt.txt
+node bin/queue-add.mjs --platform facebook --video work/<dir>.mp4 --caption-file work/<dir>-fb.txt
 node bin/queue-add.mjs --platform youtube --video work/<dir>.mp4 --title "<max 100 chars>" --caption-file work/<dir>-yt.txt
 node bin/queue-add.mjs --platform tiktok --video work/<dir>.mp4 --caption-file work/<dir>-tiktok.txt
 node bin/queue-add.mjs --platform x --caption-file work/<dir>-x.txt --dry
@@ -163,21 +164,22 @@ node bin/queue-add.mjs --platform x --caption-file work/<dir>-x.txt --dry
 The same video can go to every platform; write the caption for each one. Instagram Trial Reels: pass `--trial manual`
 (non-followers only until the user shares it in the app) or `--trial auto` (Instagram shares it to followers if it
 performs well); useful for testing hooks without cluttering the profile grid (needs an eligible account, typically
-1,000+ followers). YouTube: the title is what people see,
+1,000+ followers). A Facebook Page takes Reels of 3 to 90 seconds, pictures (`--image`, `--media`) and texts; a Reel appears a
+few minutes after its time, because Facebook processes it first. YouTube: the title is what people see,
 the description can be longer. TikTok: the video arrives in the TikTok app as a draft at the planned time and the user
 gets a phone notification with the caption; they paste it and post. Tell the user this when you queue a TikTok post.
 X supports text posts with optional links. Preview the exact text, local time and estimated X API charge with
 `--dry` and ask the user to approve the post and its charge. After approval, pass the previewed time with `--at` and omit `--dry`.
 The published link appears in the daily summary.
 
-**AI label.** Instagram, Threads, YouTube and TikTok want a label on every post with an AI voice, photo or video that people
+**AI label.** Instagram, Threads, Facebook, YouTube and TikTok want a label on every post with an AI voice, photo or video that people
 could take for real; a spoken AI voice-over counts. Instagram no longer recommends posts that lack it, and the label itself
 costs no reach. For videos and slides built with PostWeft's templates `queue-add` finds this out and switches the label on.
 For everything else (a film from `video/film/`, a file the user sends) you decide: `--ai-label yes` or `--ai-label no`. Ask
 the user when you do not know where a voice or picture comes from. Drawn or animated pictures, the built-in music and a
 recording of a person need no label. TikTok drafts: the user switches it on in the app; the message on the phone says so.
 
-**Alt text.** Pictures on Instagram and Threads get a text for people who cannot see them: `--alt "..."` for one,
+**Alt text.** Pictures on Instagram, Threads and Facebook get a text for people who cannot see them: `--alt "..."` for one,
 `--alt-file` with one line per slide for a carousel. Say what is there and repeat the words on the picture, in the language
 of the post, without "picture of" and without hashtags.
 
@@ -262,6 +264,8 @@ node bin/queue-add.mjs --platform instagram --video work/film-tall-object.mp4 --
 - **Shared learning memory:** `node bin/memory.mjs` shows hooks, topics, and lessons. Lessons stay `pending` until the user approves (`node bin/memory.mjs approve <id>`) or rejects (`node bin/memory.mjs reject <id>`) them. Never approve a lesson without asking the user.
 - **Niche outlier scan:** `node bin/scan-niche.mjs [--dry]` reads public Instagram Business/Creator accounts listed in `$POSTWEFT_HOME/niche-accounts.json` via the official Business Discovery API, spots `>= 3x` outlier Reels, and stores original, brand-adapted hook patterns and topic ideas in memory.
 - **Instagram token permissions:** `node bin/refresh-tokens.mjs --permissions` audits granted/missing Meta scopes and reports readiness for Insights, Business Discovery, and Messaging/Private Replies.
+- The numbers cover Instagram, Threads and YouTube. PostWeft does not read the statistics of a Facebook Page, TikTok or X; say so
+  when the user asks how a post did there.
 - For a weekly report, run `node bin/insights.mjs --weekly`. Explain the suggested experiment in the user’s language,
   including the sample sizes and metric. If comparable posts are scarce, propose collecting examples first.
 - Run `node bin/summary.mjs --print` for the last and next 24 hours (including expiring Threads token and pending lesson reminders; long summaries split automatically for iOS APNs). Logs are in `logs/publish.log`, `logs/comments.log`

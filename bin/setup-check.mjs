@@ -26,7 +26,7 @@ const hasBin = (bin, args = ["--version"]) => spawnSync(bin, args, { stdio: "ign
 // files
 const cfgFile = join(HOME, "config.json");
 const cfg = readJson(cfgFile);
-const hasPlatforms = Boolean(cfg && (cfg.instagram || cfg.threads || cfg.youtube || cfg.tiktok || cfg.x));
+const hasPlatforms = Boolean(cfg && (cfg.instagram || cfg.threads || cfg.facebook || cfg.youtube || cfg.tiktok || cfg.x));
 const voiceProvider = cfg?.voice?.provider || "none";
 const voiceKey = { elevenlabs: "ELEVENLABS_API_KEY", openai: "OPENAI_API_KEY", gemini: "GEMINI_API_KEY" }[voiceProvider];
 
@@ -66,7 +66,7 @@ if (cfg) {
 
   // platforms
   const ig = cfg.instagram, th = cfg.threads;
-  if (!hasPlatforms) maybe("platforms", 'content-only mode (no platform connected; add "instagram", "threads", "youtube", "tiktok" or "x" to config.json when ready to publish)');
+  if (!hasPlatforms) maybe("platforms", 'content-only mode (no platform connected; add "instagram", "threads", "facebook", "youtube", "tiktok" or "x" to config.json when ready to publish)');
   if (ig) {
     if (!ig.userId || ig.userId === "17840000000000000") todo("instagram.userId", "set the Instagram account id (see references/setup.md)");
     else ok("instagram.userId");
@@ -82,6 +82,14 @@ if (cfg) {
       else if (left != null && left < 14) todo("THREADS_TOKEN", `expires in ${left} day(s); run node bin/refresh-tokens.mjs`);
       else ok(`THREADS_TOKEN is set${left != null ? ` (expires in ${left} days)` : " (add the weekly refresh-tokens cron line so it does not expire)"}`);
     }
+  }
+
+  if (cfg.facebook) {
+    if (!cfg.facebook.pageId || cfg.facebook.pageId === "100000000000000") todo("facebook.pageId", "set the id of the Facebook Page (see references/setup.md)");
+    else ok("facebook.pageId");
+    if (env.FACEBOOK_PAGE_TOKEN) ok("FACEBOOK_PAGE_TOKEN is set");
+    else if (env.INSTAGRAM_TOKEN) ok("Facebook uses INSTAGRAM_TOKEN (fine when that is the Page access token of this Page; --online checks it)");
+    else todo("FACEBOOK_PAGE_TOKEN", `the user pastes it into ${envFile} (never into the chat)`);
   }
 
   if (cfg.youtube) {
@@ -105,7 +113,7 @@ if (cfg) {
     if (slots && !slots.x) maybe("X posting times", "add an x section to slots.json or pass --at for each post");
   }
 
-  // media hosting (Instagram and Threads only; YouTube and TikTok upload straight from disk)
+  // media hosting (Instagram and Threads only; the others upload straight from disk)
   const m = cfg.media || {};
   if (!ig && !th) { /* not needed */ }
   else if (m.mode === "dir" && (!m.dir || m.dir === "/var/www/html/media" || /example\.com/.test(m.publicBaseUrl || "")))
@@ -129,7 +137,7 @@ if (cfg) {
 
   // reply AI
   const ai = cfg.ai?.provider || "claude";
-  const hasReplyPlatform = Boolean(ig || th || cfg.youtube);
+  const hasReplyPlatform = Boolean(ig || th || cfg.facebook || cfg.youtube);
   if (!hasPlatforms) maybe("reply AI", "unused in content-only mode (only needed once a platform is connected)");
   else if (!hasReplyPlatform) maybe("reply AI", "unused for the configured platform(s)");
   else {
@@ -196,17 +204,19 @@ if (online) {
 
 // tokens (read-only calls)
 if (online && cfg) {
-  const check = async (name, url, token) => {
+  const check = async (name, url, token, id) => {
     if (!token) return;
     try {
       const r = await fetch(url, { headers: { Authorization: "Bearer " + token }, signal: AbortSignal.timeout(20000) });
       const j = await r.json();
       if (j.error) todo(`${name} token`, `rejected: ${j.error.message}`);
-      else ok(`${name} token works (account: ${j.username || j.id})`);
+      else if (id && String(j.id) !== String(id)) todo(`${name} token`, `belongs to "${j.name || j.id}", not to the Page ${id}: use the Page access token that me/accounts gives for this Page`);
+      else ok(`${name} token works (account: ${j.username || j.name || j.id})`);
     } catch (e) { todo(`${name} token`, `could not check: ${e.message}`); }
   };
   if (cfg.instagram?.userId) await check("Instagram", `${cfg.instagram.apiBase || "https://graph.facebook.com/v23.0"}/${cfg.instagram.userId}?fields=username`, env.INSTAGRAM_TOKEN);
   if (cfg.threads) await check("Threads", `${cfg.threads.apiBase || "https://graph.threads.net/v1.0"}/me?fields=username`, env.THREADS_TOKEN);
+  if (cfg.facebook?.pageId) await check("Facebook", `${cfg.facebook.apiBase || "https://graph.facebook.com/v27.0"}/me?fields=id,name`, env.FACEBOOK_PAGE_TOKEN || env.INSTAGRAM_TOKEN, cfg.facebook.pageId);
   if (cfg.youtube && env.YOUTUBE_REFRESH_TOKEN) {
     try {
       const { yt } = await import("../lib/youtube.mjs");

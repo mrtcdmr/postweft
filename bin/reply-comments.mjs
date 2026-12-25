@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// Answers comments on YOUR OWN Instagram, Threads and YouTube posts (official APIs only). The 100 newest posts of each
+// Answers comments on YOUR OWN Instagram, Threads, Facebook Page and YouTube posts (official APIs only). The 100 newest posts of each
 // platform are looked after (replies.comments.posts), because Reels and Shorts still get questions weeks later.
 // The AI chosen in config.json ("ai") decides for each new comment: "reply" (writes the answer), "skip" (spam, emoji only...) or "notify" (you look at it).
 // Rules: prompts/comment-reply.md + your brand facts file. Run every 20 minutes from cron.
-//   node bin/reply-comments.mjs [--dry] [instagram|threads|youtube]
+//   node bin/reply-comments.mjs [--dry] [instagram|threads|facebook|youtube]
 // --dry shows the decisions without replying. The first real run only marks existing comments as seen.
 // One run answers up to 15 comments. Only those count as seen; the rest stays new and is answered by the next run.
 // Questions below our own answers count as new comments too. After 3 answers in one thread (replies.comments.perThread)
@@ -12,7 +12,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { config, logger, loadState, statePath } from "../lib/config.mjs";
-import { api, apiList, IG_USER, IG_DM_TOKEN } from "../lib/meta.mjs";
+import { api, apiList, FB_PAGE, IG_USER, IG_DM_TOKEN } from "../lib/meta.mjs";
 import { addressed, sendAnswer } from "../lib/answer.mjs";
 import { ask } from "../lib/phone.mjs";
 import { noAnswer } from "../lib/net.mjs";
@@ -36,10 +36,10 @@ import {
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const dry = process.argv.includes("--dry");
-const only = process.argv.slice(2).find((a) => ["instagram", "threads", "youtube"].includes(a));
+const only = process.argv.slice(2).find((a) => ["instagram", "threads", "facebook", "youtube"].includes(a));
 const log = logger("comments");
 const opt = config.replies?.comments || {};
-const LABEL = { instagram: "Instagram", threads: "Threads", youtube: "YouTube" };
+const LABEL = { instagram: "Instagram", threads: "Threads", facebook: "Facebook", youtube: "YouTube" };
 const safe = (text) => safeReply(text, { max: 300, allowed: config.brand?.allowedLinks || [] });
 let state;
 const save = () => { if (!dry) writeFileSync(statePath("comments"), JSON.stringify(state)); };
@@ -100,6 +100,23 @@ async function fetchThreads() {
   });
 }
 
+async function fetchFacebook() {
+  const fields = "id,message,from,created_time,permalink_url";
+  const message = (c) => ({ id: c.id, user: c.from?.id || c.id, name: c.from?.name, text: c.message, at: c.created_time, mine: c.from?.id === FB_PAGE });
+  // filter(stream) counts the replies below comments as well
+  const posts = await apiList("facebook", `/${FB_PAGE}/published_posts`, { fields: "id,message,permalink_url,comments.filter(stream).limit(0).summary(true)", limit: 25 }, { pages: Math.ceil(POSTS / 25) });
+  const count = (p) => p.comments?.summary?.total_count;
+  return readPosts("facebook", posts.slice(0, POSTS).map((p) => ({ id: p.id, text: p.message, link: p.permalink_url, count: count(p), empty: count(p) === 0 })), async (p) => {
+    const out = [];
+    for (const c of await apiList("facebook", `/${p.id}/comments`, { fields: `${fields},comments.limit(50){${fields}}`, order: "reverse_chronological", limit: 50 })) {
+      const replies = c.comments?.paging?.next ? await apiList("facebook", `/${c.id}/comments`, { fields, limit: 50 }) : c.comments?.data || [];
+      const link = new Map([c, ...replies].map((m) => [m.id, m.permalink_url]));
+      out.push(...openInThread(message(c), replies.map(message), state.seen).map((q) => ({ ...q, link: link.get(q.id) || p.link })));
+    }
+    return out;
+  });
+}
+
 async function fetchYoutube() {
   const { channel, videos } = await recentVideos(POSTS);
   const count = {}; // a video without a number has its comments turned off
@@ -133,7 +150,7 @@ async function run() {
   if (state.day !== today()) Object.assign(state, { day: today(), count: 0 });
 
   const fresh = [];
-  for (const [p, fn] of [["instagram", fetchInstagram], ["threads", fetchThreads], ["youtube", fetchYoutube]]) {
+  for (const [p, fn] of [["instagram", fetchInstagram], ["threads", fetchThreads], ["facebook", fetchFacebook], ["youtube", fetchYoutube]]) {
     if (only && p !== only) continue;
     if (!config[p] || config[p].replyToComments === false) continue;
     try {

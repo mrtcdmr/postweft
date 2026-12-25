@@ -56,6 +56,20 @@ const answers = {
     if (edge === "replies") return graph(page(w.replies.filter((r) => r.replied_to.id === id).sort(newest("timestamp")), q));
     if (edge === "conversation") return graph(page(w.replies.filter((r) => (r.post || w.posts[0].id) === id).sort(newest("timestamp")), q));
   },
+  facebook(w, method, path, q, body) {
+    if (q.get("order") && q.get("order") !== "reverse_chronological") return { error: { message: "unknown order" } };
+    const all = w.posts.flatMap((p) => p.comments), show = ({ replies, ...c }) => ({ ...c, permalink_url: "https://facebook.example/" + c.id, ...(replies?.length ? { comments: graph(page(replies, new URLSearchParams("limit=50"))) } : {}) });
+    if (path === "/page/published_posts") return graph(page(w.posts.map((p) => ({ id: p.id, message: p.text, permalink_url: p.link, comments: { data: [], summary: { total_count: p.comments.length + p.comments.flatMap((c) => c.replies || []).length } } })), q, 25));
+    const [, id, edge] = path.split("/"), post = w.posts.find((x) => x.id === id), c = all.find((x) => x.id === id);
+    if (edge !== "comments") return;
+    if (method === "POST") {
+      if (!c) return { error: { message: "An answer belongs to a comment" } };
+      (c.replies ||= []).push({ id: "own-" + Math.random(), message: body.message, from: { id: "page", name: "Brand" }, created_time: new Date().toISOString() });
+      return { id: "own" };
+    }
+    const p = page(post ? [...post.comments].sort(newest("created_time")) : c.replies, q);
+    return graph({ ...p, data: p.data.map(show) });
+  },
   youtube(w, method, path, q, body) {
     const comment = (c) => ({ id: c.id, snippet: { authorChannelId: { value: c.channel }, authorDisplayName: "@" + c.channel, textOriginal: c.text, publishedAt: c.at } });
     if (path === "/channels") return { items: [{ id: "brand", contentDetails: { relatedPlaylists: { uploads: "uploads" } } }] };
@@ -125,7 +139,7 @@ function setup(t, world, config = {}) {
   put("ai.mjs", AI);
   put("world.json", world);
   put("brand.md", "A small demo shop.");
-  put(".env", ["INSTAGRAM_TOKEN", "THREADS_TOKEN", "YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET", "YOUTUBE_REFRESH_TOKEN"].map((k) => k + "=test\n").join(""));
+  put(".env", ["INSTAGRAM_TOKEN", "THREADS_TOKEN", "FACEBOOK_PAGE_TOKEN", "YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET", "YOUTUBE_REFRESH_TOKEN"].map((k) => k + "=test\n").join(""));
   put("config.json", { timezone: "UTC", brand: { language: "English" }, notify: { ntfyServer: "https://ntfy.example/", ntfyTopic: "a-long-random-test-topic" },
     ai: { provider: "command", command: `${process.execPath} ${join(home, "ai.mjs")}` }, replies: { comments: { dailyLimit: 200 }, dms: { dailyLimit: 200 } }, ...config });
   put("state/comments.json", { seen: {}, first: false });
@@ -382,4 +396,27 @@ test("the phone never offers to send what the checks refuse, and says so when an
   s.run("bin/phone-answers.mjs");
   assert.equal(messages(s).at(-1).title, "Too late to answer");
   assert.equal(s.calls("instagram", (c) => c.path === "/brand/messages").length, 1);
+});
+
+test("Facebook: comments on a Page and what people write below our answers get answered in the right place", (t) => {
+  const from = (id) => ({ id, name: id[0].toUpperCase() + id.slice(1) + " Example" });
+  const comment = (id, who, message, minutes, replies) => ({ id, from: from(who), message, created_time: ago(minutes), ...(replies ? { replies } : {}) });
+  const chat = Array.from({ length: 55 }, (_, i) => comment("m" + i, "friend" + i, "Hello " + i, 900 - i));
+  const s = setup(t, { posts: [
+    { id: "p1", text: "New beans", link: "https://facebook.example/p1", comments: [comment("c1", "ada", "Open on Sunday?", 50), comment("c2", "bo", "It arrived broken", 40)] },
+    { id: "p2", text: "Old post", link: "https://facebook.example/p2", comments: [] },
+    { id: "p3", text: "Busy post", link: "https://facebook.example/p3", comments: [comment("c3", "dee", "Which one is it?", 1000, [...chat, comment("r3", "page", "The dark roast.", 60), comment("r4", "cem", "Do you ship?", 30)])] },
+  ] }, { facebook: { pageId: "page", apiBase: "https://facebook.example" } });
+  s.run("bin/phone-answers.mjs");
+  const run = () => { const r = s.run("bin/reply-comments.mjs", "facebook"); assert.equal(r.status, 0, r.stderr); };
+  const sent = () => s.calls("facebook", (c) => c.method === "POST").map((c) => [c.path, c.body.message]);
+  run(); run();
+  assert.deepEqual(sent(), [["/c1/comments", "Answer to Open on Sunday?"], ["/c3/comments", "@Cem Example Answer to Do you ship?"]]);
+  assert.equal(s.calls("facebook", (c) => c.path === "/p2/comments").length, 0, "a post without comments is not read");
+  const [told] = s.calls("phone", (c) => c.method === "POST").map((c) => c.body);
+  assert.equal(told.title, "New Facebook comment for you");
+  assert.deepEqual(told.actions.map((a) => [a.label, a.url]).at(-1), ["Open", "https://facebook.example/c2"]);
+  s.put("world.json", { ...s.read("world.json"), pressed: [{ topic: new URL(told.actions[0].url).pathname.slice(1), body: told.actions[0].body }] });
+  s.run("bin/phone-answers.mjs"); s.run("bin/phone-answers.mjs");
+  assert.deepEqual(sent().slice(2), [["/c2/comments", "Sorry about that! Please send us your order number by message."]]);
 });

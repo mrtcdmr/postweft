@@ -21,6 +21,15 @@ Limits change; when a publish fails with a limit error, believe the error and up
 - The first hashtag becomes the post's topic, so do not put hashtags in the text: set `threads.topicTag` instead.
 - The API has daily limits for posts and replies; check them with `GET /me/threads_publishing_limit`.
 
+## Facebook Page
+- Only a Page: Facebook's API does not post to personal profiles.
+- Reels: 9:16, at least 540x960, **3 to 90 seconds** (the queue script checks), at most 30 a day. Facebook processes a Reel after
+  the request, so it appears a few minutes after its time. The cover is Facebook's choice (`--cover` is for Instagram).
+- Pictures: one, or 2-10 together (no videos among them). Several are shown side by side as a collage, not to swipe through, so
+  a carousel that tells a story step by step works better as a Reel here.
+- Text: the first web address in it gets a preview. Facebook refuses the post when it cannot open that address.
+- No stories.
+
 ## YouTube Shorts
 - Vertical 9:16 video up to 3 minutes becomes a Short by itself. Same MP4 as the reel works.
 - Title: max 100 characters, no `<` or `>` (the queue script checks). Description: max 5,000 bytes. Up to 3 hashtags
@@ -45,9 +54,11 @@ Limits change; when a publish fails with a limit error, believe the error and up
 - No other brands' names, logos or music you do not own. The built-in music generator makes license-free music.
 - Do not post people's photos, names or private messages without their permission.
 - Accessibility: captions on every video with speech, and alt text for images (`--alt`, `--alt-file`): up to 1,000 characters
-  per picture. Instagram takes it for photos and the photos of a carousel, not for Reels and stories; Threads also for videos.
+  per picture. Instagram takes it for photos and the photos of a carousel, not for Reels and stories; Threads also for videos;
+  Facebook for pictures.
 - AI label (`--ai-label yes`): needed when an AI voice, photo, video or song could be taken for real. That includes a Reel with
   an AI voice-over. Not needed for drawings, animation, obvious effects and small corrections. Since December 2026 Instagram
-  leaves posts without a needed label out of its recommendations, and an account that keeps doing it as a whole. YouTube
+  leaves posts without a needed label out of its recommendations, and an account that keeps doing it as a whole. On a Facebook
+  Page a Reel gets the label with the post, pictures and texts right after it. YouTube
   also wants it for music made with AI, but not for scripts, captions or a copy of your own voice. TikTok: the switch
   "AI-generated content" in the app; it cannot be removed after posting.
