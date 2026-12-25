@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, mkdirSync, copyFileSync, writeFileSync, readFileSync, rmSync } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -130,4 +131,42 @@ test("video/film text.js groups per-letter draws and splits disjoint warning spa
   const src = readFileSync(join(process.cwd(), "video/film/checks/text.js"), "utf8");
   assert.match(src, /function groupWords\(/);
   assert.match(src, /t - q\.to <= STEP \* 1\.5/);
+  // letters 60 wide at size 100, one after the other; the space between two words is 28 wide
+  const groupWords = new Function(`${/function groupWords\(list\) \{[\s\S]*?\n\}/.exec(src)[0]}\nreturn groupWords;`)();
+  const row = (text, y) => [...text].reduce((r, s) => {
+    if (s !== " ") r.list.push({ s, x: r.x, x1: r.x + 60, y0: y - 80, y, w: 60, px: 100, k: 36, line: false });
+    return { ...r, x: r.x + (s === " " ? 28 : 60) };
+  }, { x: 0, list: [] }).list;
+  const found = groupWords([...row("bu bir satır", 100), ...row("ikinci", 260)]);
+  assert.deepEqual(found.map((p) => p.s), ["bu bir satır", "ikinci"]);
+});
+
+test("video/film places every letter where the kerned word has it", () => {
+  const dir = mkdtempSync(join(tmpdir(), "postweft-letters-"));
+  try {
+    const put = (path, text) => {
+      mkdirSync(join(dir, path, ".."), { recursive: true });
+      writeFileSync(join(dir, path), text);
+    };
+    // a canvas that only measures: every letter has a width, and the pair "Yo" stands 6 closer
+    put("node_modules/@napi-rs/canvas/index.js", `
+      const wide = { Y: 70, o: 60, l: 30, c: 55, u: 60 };
+      const width = (s) => [...s].reduce((sum, c, i) => sum + wide[c] - (c === "o" && s[i - 1] === "Y" ? 6 : 0), 0);
+      const context = { measureText: (s) => ({ width: width(s) }) };
+      module.exports = { GlobalFonts: {}, Path2D: class {}, createCanvas: () => ({ getContext: () => context }) };
+    `);
+    put("node_modules/opentype.js/index.js", "module.exports = {};");
+    put("film.json", JSON.stringify({ languages: ["en"], shapes: { tall: [1080, 1920] }, fps: 60, fonts: {} }));
+    mkdirSync(join(dir, "picture/lib"), { recursive: true });
+    for (const f of ["type.js", "frame.js"]) copyFileSync(join(process.cwd(), "video/film/picture/lib", f), join(dir, "picture/lib", f));
+    const { glyphs } = createRequire(import.meta.url)(join(dir, "picture/lib/type.js"));
+    const plain = glyphs("Yolcu", "100px test");
+    assert.deepEqual(plain.g.map((q) => q.x), [0, 64, 124, 154, 209]);
+    assert.equal(plain.W, 269, "the letters end where the word ends");
+    const spaced = glyphs("Yolcu", "100px test", 10);
+    assert.deepEqual(spaced.g.map((q) => q.x), [0, 74, 144, 184, 249]);
+    assert.equal(spaced.W, 309);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

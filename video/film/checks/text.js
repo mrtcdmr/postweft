@@ -102,7 +102,7 @@ function groupWords(list) {
     const gap = prev ? p.x - prev.x1 : Infinity;
     const canJoin = sameRow && gap > -p.px * 0.4 && gap < p.px * 1.4 && (prev.s.length <= 2 || p.s.length <= 2 || prev._joined);
     if (canJoin) {
-      const sep = gap > p.px * 0.45 ? " " : "";
+      const sep = gap > p.px * 0.18 ? " " : ""; // a space is about a quarter of the size, letters stand closer
       prev.s += sep + p.s;
       prev.x1 = Math.max(prev.x1, p.x1);
       prev.y0 = Math.min(prev.y0, p.y0);

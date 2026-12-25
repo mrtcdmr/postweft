@@ -82,9 +82,9 @@ function glyphs(s, f, ls = 0) {
   const g = [];
   let pre = "";
   for (const c of s) {
-    const a = ruler.measureText(pre).width;
-    pre += c;
-    g.push({ c, x: a + g.length * ls, w: ruler.measureText(pre).width - a });
+    pre += c; // the kerning of a pair moves its second letter, so a letter is measured back from the end of the row
+    const w = ruler.measureText(c).width;
+    g.push({ c, x: ruler.measureText(pre).width - w + g.length * ls, w });
   }
   const z = g[g.length - 1];
   return { g, W: z ? z.x + z.w : 0 };
