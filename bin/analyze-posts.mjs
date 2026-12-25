@@ -19,7 +19,7 @@ import { notify } from "../lib/notify.mjs";
 import { addLesson, readMemory, recordAnalysis, writeMemory } from "../lib/memory.mjs";
 import { readQueue } from "../lib/queue.mjs";
 import { judgeOpenings, openingLesson, openingReport, openingRow, readyTests, TRIAL_METRICS } from "../lib/openings.mjs";
-import { buildHitPrompt, buildMissPrompt, classifyPost, firstLine, instagramShortcode, pickMaturePosts } from "../lib/analyze.mjs";
+import { buildHitPrompt, buildMissPrompt, classifyPost, firstLine, instagramShortcode, pickMaturePosts, unmeasured } from "../lib/analyze.mjs";
 
 const dry = process.argv.includes("--dry");
 const all = process.argv.includes("--all");
@@ -105,7 +105,7 @@ async function fetchYoutube() {
       firstLine: firstLine(v.title),
       text: String(v.title || "").slice(0, 600),
       link: long ? `https://youtu.be/${v.id}` : `https://youtube.com/shorts/${v.id}`,
-      views: st.viewCount == null ? 0 : Number(st.viewCount),
+      views: st.viewCount == null ? null : Number(st.viewCount),
       likes: Number(st.likeCount || 0),
       comments: Number(st.commentCount || 0),
     };
@@ -114,15 +114,15 @@ async function fetchYoutube() {
 
 async function measure(post) {
   if (post.platform === "threads") {
-    const ins = flat((await api("threads", "GET", `/${post.id}/insights`, { metric: "views,likes,replies,reposts" })).data);
-    return { ...post, metric: "views", value: Number(ins.views ?? 0) };
+    const ins = flat((await api("threads", "GET", `/${post.id}/insights`, { metric: "views" })).data);
+    return { ...post, metric: "views", value: ins.views ?? null };
   }
   if (post.platform === "youtube") {
-    return { ...post, metric: "views", value: Number(post.views ?? 0) };
+    return { ...post, metric: "views", value: post.views };
   }
   try {
-    const ins = flat((await api("instagram", "GET", `/${post.id}/insights`, { metric: "views,reach,saved,shares" })).data);
-    return { ...post, metric: "views", value: Number(ins.views ?? ins.reach ?? 0) };
+    const ins = flat((await api("instagram", "GET", `/${post.id}/insights`, { metric: "views" })).data);
+    return { ...post, metric: "views", value: ins.views ?? null };
   } catch {
     return { ...post, metric: "engagement", value: (post.likes || 0) + (post.comments || 0) };
   }
@@ -165,6 +165,10 @@ for (const [platform, enabled, loader] of sources) {
       measured = await measure(candidate);
     } catch (e) {
       log("ERROR metrics", platform, candidate.id, e.message.split("\n")[0]);
+      continue;
+    }
+    if (unmeasured(measured, now)) {
+      log(platform, candidate.id, "no views reported yet, asked again next time");
       continue;
     }
 

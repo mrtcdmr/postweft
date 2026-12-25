@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
@@ -221,40 +221,59 @@ test("72-hour analysis CLI end-to-end: hit hooks, miss pending lesson, IG insigh
   });
 });
 
-test("72-hour analysis compares a post only with earlier posts of its own kind and keeps up with several posts a day", async () => {
-  const at = (hours) => new Date(Date.now() - hours * 3_600_000).toISOString();
-  const post = (id, hours, type, views) => ({ id, views, caption: id, timestamp: at(hours), permalink: `https://instagram.com/p/${id}/`, like_count: 1, comments_count: 0,
-    media_type: type === "REELS" ? "VIDEO" : type, media_product_type: type === "REELS" ? "REELS" : "FEED" });
-  // two posts a day; photos of this account get about 300 views, Reels about 1000
-  const media = [post("photo-1", 240, "IMAGE", 300), post("reel-1", 239, "REELS", 1000), post("photo-2", 216, "IMAGE", 310), post("reel-2", 215, "REELS", 2600),
-    post("photo-3", 192, "IMAGE", 290), post("photo-4", 168, "IMAGE", 90), post("carousel-1", 167, "CAROUSEL_ALBUM", 40), post("reel-3", 80, "REELS", 900)];
+// An Instagram account with these posts and an AI that answers with `ai(prompt)`. `media` may change between two runs.
+const igPost = (id, hours, type, views, caption = id) => ({ id, views, caption, timestamp: new Date(Date.now() - hours * 3_600_000).toISOString(), permalink: `https://instagram.com/p/${id}/`,
+  like_count: 1, comments_count: 0, media_type: type === "REELS" ? "VIDEO" : type, media_product_type: type === "REELS" ? "REELS" : "FEED" });
+async function analyzing({ media, analyses = [], ai = () => ({}) }, fn) {
   await withMockServer(({ url, res }) => {
-    const id = url.pathname.split("/")[1];
+    const post = media.find((m) => m.id === url.pathname.split("/")[1]);
     res.setHeader("Content-Type", "application/json");
     if (url.pathname === "/178400/media") return res.end(JSON.stringify({ data: media.toReversed().map(({ views, ...m }) => m) }));
-    if (url.pathname.endsWith("/insights")) return res.end(JSON.stringify({ data: [{ name: "views", values: [{ value: media.find((m) => m.id === id).views }] }] }));
+    if (url.pathname.endsWith("/insights")) return res.end(JSON.stringify({ data: post.views == null ? [] : [{ name: "views", values: [{ value: post.views }] }] }));
     res.end(JSON.stringify({ ok: true }));
   }, async (baseUrl, requests) => {
-    const dir = mkdtempSync(join(tmpdir(), "pw-kind-"));
+    const dir = mkdtempSync(join(tmpdir(), "pw-analyze-")), memory = join(dir, "state/memory.json"), asked = join(dir, "asked.jsonl");
     writeFileSync(join(dir, "ai.mjs"), `import { appendFileSync, readFileSync } from "node:fs";
-      const s = readFileSync(0, "utf8"); appendFileSync(${JSON.stringify(join(dir, "asked.txt"))}, s);
-      console.log(JSON.stringify(s.includes("Outperforming") ? { summary: "x", hooks: ["a", "b", "c"] } : { lesson: "One subject per photo", metric: "" }));`);
+      const s = readFileSync(0, "utf8"); appendFileSync(${JSON.stringify(asked)}, JSON.stringify(s) + "\\n"); console.log(JSON.stringify((${ai})(s)));`);
     writeFileSync(join(dir, "config.json"), JSON.stringify({ timezone: "UTC", instagram: { userId: "178400", apiBase: baseUrl }, ai: { provider: "command", command: `${process.execPath} ${join(dir, "ai.mjs")}` },
       notify: { ntfyServer: `${baseUrl}/ntfy`, ntfyTopic: "valid-long-random-topic-name-1234" } }));
     writeFileSync(join(dir, "brand.md"), "Demo Coffee.\n");
     writeFileSync(join(dir, ".env"), "INSTAGRAM_TOKEN=ig-t\n", { mode: 0o600 });
-    mkdirSync(join(dir, "state"));
-    const reel = (id, value, outcome = "normal") => ({ platform: "instagram", kind: "reel", metric: "views", id, value, outcome, firstLine: "Hit reel" });
-    writeMemory({ analyses: [reel("r1", 1000), reel("r2", 1100), reel("r3", 3000, "hit")] }, join(dir, "state/memory.json"));
-    const rows = JSON.parse(await runNode(["bin/analyze-posts.mjs", "--json"], dir));
-    assert.deepEqual(rows.map((r) => [r.id, r.outcome, r.baseline]), [
+    writeMemory({ analyses }, memory);
+    await fn({
+      dir,
+      run: async (...args) => JSON.parse(await runNode(["bin/analyze-posts.mjs", "--json", ...args], dir)),
+      memory: () => readMemory(memory),
+      asked: () => (existsSync(asked) ? readFileSync(asked, "utf8").trim().split("\n").map((l) => JSON.parse(l)) : []),
+      phone: () => requests.filter((r) => r.path === "/ntfy").map((r) => r.body),
+    });
+  });
+}
+
+test("72-hour analysis compares a post only with earlier posts of its own kind and keeps up with several posts a day", async () => {
+  // two posts a day; photos of this account get about 300 views, Reels about 1000
+  const media = [igPost("photo-1", 240, "IMAGE", 300), igPost("reel-1", 239, "REELS", 1000), igPost("photo-2", 216, "IMAGE", 310), igPost("reel-2", 215, "REELS", 2600),
+    igPost("photo-3", 192, "IMAGE", 290), igPost("photo-4", 168, "IMAGE", 90), igPost("carousel-1", 167, "CAROUSEL_ALBUM", 40), igPost("reel-3", 80, "REELS", 900)];
+  const reel = (id, value, outcome = "normal") => ({ platform: "instagram", kind: "reel", metric: "views", id, value, outcome, firstLine: "Hit reel" });
+  const ai = (s) => (s.includes("Outperforming") ? { summary: "x", hooks: ["a", "b", "c"] } : { lesson: "One subject per photo", metric: "" });
+  await analyzing({ media, analyses: [reel("r1", 1000), reel("r2", 1100), reel("r3", 3000, "hit")], ai }, async ({ run, asked, phone }) => {
+    assert.deepEqual((await run()).map((r) => [r.id, r.outcome, r.baseline]), [
       ["photo-1", "unrated", null], ["reel-1", "normal", 1100], ["photo-2", "unrated", null], ["reel-2", "hit", 1050],
       ["photo-3", "normal", 305], ["photo-4", "miss", 300], ["carousel-1", "unrated", null], ["reel-3", "normal", 1100],
     ]);
-    assert.equal(requests.filter((r) => r.path === "/ntfy").length, 2, "one hit and one miss, nothing about the photos that are as good as always");
-    const lesson = readFileSync(join(dir, "asked.txt"), "utf8").split("Underperforming post")[1];
-    assert.doesNotMatch(lesson, /Hit reel/, "a photo is not told to be like a Reel");
-    assert.deepEqual(JSON.parse(await runNode(["bin/analyze-posts.mjs", "--json"], dir)), []);
+    assert.equal(phone().length, 2, "one hit and one miss, nothing about the photos that are as good as always");
+    assert.doesNotMatch(asked().find((s) => s.includes("Underperforming post")).split("Underperforming post")[1], /Hit reel/, "a photo is not told to be like a Reel");
+    assert.deepEqual(await run(), []);
+  });
+});
+
+test("72-hour analysis asks again tomorrow when Instagram has no views yet, instead of saving a 0", async () => {
+  const media = [igPost("old", 200, "REELS", 0), igPost("empty", 100, "REELS"), igPost("zero", 90, "REELS", 0), igPost("fine", 80, "REELS", 25)];
+  await analyzing({ media }, async ({ run }) => {
+    assert.deepEqual((await run("--no-ai")).map((r) => [r.id, r.value]), [["old", 0], ["fine", 25]], "after a week a 0 is believed");
+    Object.assign(media[1], { views: 22 });
+    Object.assign(media[2], { views: 167 });
+    assert.deepEqual((await run("--no-ai")).map((r) => [r.id, r.value]), [["empty", 22], ["zero", 167]]);
   });
 });
 
