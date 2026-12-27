@@ -174,3 +174,62 @@ test("mistakes with depth are named, and make.py knows what it can add", (t) => 
   const add = spawnSync("python3", ["-B", "video/film/make.py", "add", "wings"], { encoding: "utf8" });
   if (!add.error) assert.match(add.stderr, /there is no wings: add takes transitions, three, physics/);
 });
+
+test("a recorded orchestra plays the notes it is asked for, in time, and takes only the recordings it knows", (t) => {
+  const python = [process.env.PYTHON, ".venv/bin/python", "video/film/.venv/bin/python", "python3"].find((p) => p && spawnSync(p, ["-c", "import numpy, scipy"]).status === 0);
+  if (!python) return t.skip("needs Python with numpy and scipy (set PYTHON)");
+  const { dir } = kit(t);
+  // in place of the recordings: tones of the listed pitch, two seconds long, that begin where the list says; swells grow until there
+  const code = `
+import hashlib, json
+import orchestra as o
+from orchestra import *
+def stand_in(key):
+    folder, recordings = o.SETS[key]
+    for name, cents, force, start, sha in recordings:
+        n, a = 44100 * 2, int(start * 44.1)
+        x = np.sin(2 * np.pi * 440 * 2 ** (((cents or 6900) / 100 - 69) / 12) * np.arange(n + a) / 44100) * 0.4
+        x = x * np.interp(np.arange(n + a), [0, a, n + a], [0, 1, 0]) if "swell" in key else x * (np.arange(n + a) >= a)
+        p = o.CACHE / folder / name
+        p.parent.mkdir(parents=True, exist_ok=True)
+        wavfile.write(p, 44100, np.stack([x, x], 1).astype(np.float32))
+for key in ("violins long", "cellos short", "cymbal swell"):
+    stand_in(key)
+def tones(x):  # the tones in it, in semitones
+    s = np.abs(np.fft.rfft(x[0] * np.hanning(x.shape[1]), 1 << 20))
+    f = np.arange(len(s)) * SR / (1 << 20)
+    top, _ = signal.find_peaks(s, s.max() * 0.3, distance=400)
+    return [round(float(69 + 12 * np.log2(f[i] / 440)), 2) for i in top]
+def told(f):
+    try:
+        f()
+    except SystemExit as e:
+        return str(e)
+long, stroke = play("violins", "D4", 5), play("cellos short", ["D3", "A3"], seed=2)
+calls = lambda k: play("cellos short", "D3", seed=k)
+swell = hit("cymbal swell", 2.5)
+folder, recordings = o.SETS["snare"]
+name, *_, sha = recordings[0]
+(o.CACHE / "there" / folder).mkdir(parents=True)
+(o.CACHE / "there" / folder / name).write_bytes(b"something else")
+o.FROM = (o.CACHE / "there").as_uri() + "/"
+refused = told(lambda: o.fetch(f"{folder}/{name}", sha))
+known = hashlib.sha1(b"blob 14" + bytes(1) + b"something else").hexdigest()[:12]
+print(json.dumps(dict(long=[tones(long), long.shape, float(level(long, 0.1)[SR : 4 * SR].min() / level(long, 0.1)[SR : 4 * SR].max())], stroke=tones(stroke),
+    starts=float(np.argmax(level(stroke, 0.004) > 0.05) / SR), same=bool(np.array_equal(calls(3), calls(3))), swell=float(np.argmax(level(swell, 0.05)) / SR),
+    wrong=[told(lambda: play("violins", "C2")), told(lambda: play("kazoo", "C4")), refused], left=(o.CACHE / folder / name).exists(), kept=o.fetch(f"{folder}/{name}", known).read_text())))
+`;
+  const r = spawnSync(python, ["-B", "-c", code], { cwd: join(dir, "sound"), encoding: "utf8", env: { ...process.env, FILM_LANG: "en", FILM_ORCHESTRA: join(dir, "recordings") } });
+  assert.equal(r.status, 0, r.stderr);
+  const got = JSON.parse(r.stdout.trim().split("\n").at(-1));
+  const near = (list, want) => assert.ok(list.length === want.length && list.every((v, i) => Math.abs(v - want[i]) < 0.05), `${list} is not ${want}`);
+  near(got.long[0], [62]);
+  assert.ok(got.long[1][1] === Math.round(5.18 * 48000) && got.long[2] > 0.6, `a two-second recording is held for five: ${got.long}`);
+  near(got.stroke, [50, 57]);
+  assert.ok(got.starts < 0.02 && Math.abs(got.swell - 2.5) < 0.05, `${got.starts} ${got.swell}`);
+  assert.equal(got.same, true, "the same seed takes the same recording");
+  assert.match(got.wrong[0], /violins long cannot play C2; it reaches from D#3 to F#6/);
+  assert.match(got.wrong[1], /there is no "kazoo"; there are: violins long/);
+  assert.match(got.wrong[2], /is not the recording it should be/);
+  assert.deepEqual([got.left, got.kept], [false, "something else"], "a wrong file is not kept, the right one is");
+});
