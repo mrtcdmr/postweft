@@ -8,7 +8,12 @@ const frame = require("./lib/frame"),
   Y = require("./lib/type"),
   K = require("./lib/say"),
   rig = require("./lib/rig"),
-  recorded = require("./lib/person");
+  recorded = require("./lib/person"),
+  gpu = require("./lib/gpu"),
+  { transition } = require("./lib/through"),
+  solid = require("./lib/solid"),
+  { lottie } = require("./lib/lottie"),
+  falling = require("./lib/physics");
 const { film, WORK, W, H } = frame;
 const ROOT = path.join(__dirname, "..");
 const read = (f) => JSON.parse(fs.readFileSync(path.join(ROOT, "build", WORK, f), "utf8"));
@@ -62,6 +67,7 @@ async function load() {
         [img[f].width, img[f].height] = [img[f].width * k, img[f].height * k];
       }
     }
+  await falling.ready(at);
 }
 // a real video from film.json "clips" (clips.py takes it apart): F.clip(x, "demo", t - F.at("proof"), 90, 300, 900, 1200, { r: 40 })
 // u: seconds since it began; before that its first picture stands still, after its end the last one.
@@ -109,6 +115,7 @@ function svg(f) {
   });
   return (svgs[f] = { box, paths });
 }
+solid.use(svg);
 // draws that logo with its middle at (cx, cy) and the given height; o.col overrides its own colours
 function logo(x, f, cx, cy, h, o = {}) {
   const { box, paths } = svg(f),
@@ -205,6 +212,41 @@ function seen(x) {
   const [l, t, r, b] = [Math.min(...X), Math.min(...Y), Math.max(...X), Math.max(...Y)];
   return { l, t, r, b, w: r - l, h: b - t };
 }
+// draws the scenes that are on at second t, later ones on top. A scene with `through: "InkBleed", over: 0.9` does not cut in:
+// for 0.9 seconds a transition turns the picture so far into it. The scene before it has to run on until then.
+// `with` holds the settings of the transition, `ease` how it runs: { through: "BrushWipe", with: { strokes: 3 }, ease: F.E.ioC }
+const checked = new WeakSet();
+function play(x, t, scenes) {
+  const on = scenes.filter((s) => t >= s.from && t < s.to),
+    draw = (y, s) => {
+      y.save();
+      s.draw(y, t, (t - s.from) / (s.to - s.from));
+      y.restore();
+      reset(y);
+    };
+  if (!checked.has(scenes)) {
+    checked.add(scenes);
+    for (const s of scenes) {
+      const end = s.from + (s.over ?? 0.8);
+      if (s.through && !scenes.some((q) => q !== s && q.from < s.from && q.to > end - 1e-6))
+        console.error(`<< the scene at ${s.from.toFixed(2)} s comes in through ${s.through}, but the one before it is over by then: let it run until ${end.toFixed(2)} s`);
+    }
+  }
+  play.changing = false; // checks/text.js: words that are being turned into other words cannot be judged
+  on.forEach((s, i) => {
+    const over = s.over ?? 0.8,
+      u = s.through ? (t - s.from) / over : 1;
+    if (u >= 1 - 1e-6) return draw(x, s);
+    const [from, a] = layer("·from"),
+      [to, b] = layer("·to");
+    a.drawImage(x.canvas, 0, 0, W, H);
+    b.fillStyle = film.colors.paper; // what will be there when it is over: the ground, whatever stays, and the new scene
+    b.fillRect(0, 0, W, H);
+    for (const q of [...on.slice(0, i).filter((q) => q.to > s.from + over + 1e-6), s]) draw(b, q);
+    transition(x, s.through, from, to, (s.ease || M.E.ioQ)(M.clamp(u)), s.with);
+    play.changing = true;
+  });
+}
 // what has happened stays happened: 0 before the mark, 1 from then on, in every shot and every scene. Whoever draws the hero
 // asks this and not the scene, so a stamp or a new part can never vanish at a cut: if (F.since("stamp", t)) …
 const since = (mark, t, d = 0.3) => {
@@ -244,6 +286,12 @@ module.exports = {
   svg,
   logo,
   badges,
+  transition,
+  play,
+  three: solid.three,
+  lottie,
+  physics: Object.assign(falling.physics, { all: falling.all }),
+  gpu,
   shot,
   view,
   seen,

@@ -6,6 +6,7 @@ const F = require("../picture/base"),
   film = require("../picture/film"),
   rig = require("../picture/lib/rig"),
   recorded = require("../picture/lib/person");
+F.gpu.off = true; // what a transition or a thing with depth looks like does not matter here
 const { W, H } = F,
   FACES = process.argv[2] === "--faces" ? process.argv.slice(3).map(Number) : null,
   STEP = +process.argv[2] || 0.1;

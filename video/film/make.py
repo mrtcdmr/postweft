@@ -15,6 +15,11 @@
   python3 make.py build                 sound, picture, master, check and cover in one go
   python3 make.py pack                  the source of the film as a ZIP, without packages and finished files
 
+  python3 make.py add transitions       more tools for this film, each only when it needs them:
+                                        transitions, three (things with depth), physics
+  python3 make.py transitions 8.7 paper ready-made transitions on your own cut at that second, by name or by a word such as
+                                        paper, ink, light, 3d; without a word a mixed choice
+
 For a film with a recorded person:
   python3 make.py recording talk.mov    the first look at a video in assets/: old cuts, pauses, noise, a sheet of pictures
   python3 make.py words talk FILE       where every word is, as lines for the script: FILE is a transcript with word times,
@@ -43,6 +48,11 @@ from config import CHUNK, FILM, OPENINGS, at
 
 SEC, FPS = FILM["seconds"], FILM["fps"]
 OUT, PIC = ROOT / "out", ROOT / "picture"
+ADD = {  # make.py add: npm packages with the versions this kit was tried with; package.json then remembers them
+    "transitions": ["gl-transitions@3.9.0", "playwright"],
+    "three": ["three@0.188.0", "playwright"],
+    "physics": ["@dimforge/rapier2d-deterministic-compat@0.21.0"],
+}
 CODE = dict(
     tr="tur",
     en="eng",
@@ -112,8 +122,18 @@ class Version:
         run("node", PIC / "still.js", o, *times, env=s.env)
         print(o)
 
+    def through(s, what):  # which transition suits this cut? A sheet of them, drawn on it
+        s.timing()
+        s.cutout(at(what[0]) - 0.02, at(what[0]) + 1.2)
+        OUT.mkdir(exist_ok=True)
+        o = OUT / f"transitions-{s.name}.png"
+        run("node", PIC / "through_sheet.js", o, *what, env=s.env)
+        print(f"look at {o}")
+
     def sound(s, score=True):
         s.timing(quiet=False)
+        if falls():
+            run("node", PIC / "hits.js", env=s.env)  # the moments at which something lands
         parts = ["voice.py", "sfx.py"] + ["music.py"] * score
         with ThreadPoolExecutor(3) as p:
             for r in p.map(lambda f: s.py(ROOT / "sound" / f, quiet=True), parts):
@@ -177,10 +197,11 @@ class Version:
         if (s.work / "speech.json").exists() and (s.work / "vox.npy").exists():
             jobs.append(("person.py", f))
         with ThreadPoolExecutor(4) as p:
+            land = p.submit(run, "node", PIC / "hits.js", "--check", env=s.env, quiet=True) if falls() else None
             text = p.submit(run, "node", ROOT / "checks/text.js", step, env=s.env, quiet=True)
             body = p.submit(run, "node", ROOT / "checks/parts.js", env=s.env, quiet=True)
             found = "".join(p.map(lambda j: s.py(ROOT / "checks" / j[0], *j[1:], quiet=True), jobs))
-            print(f"{s.name}\n{s.same()}{found}{body.result()}{text.result()}look at      {sheet}")
+            print(f"{s.name}\n{s.same()}{found}{land.result() if land else ''}{body.result()}{text.result()}look at      {sheet}")
         if cuts.exists():
             print(f"             {cuts}")
 
@@ -246,6 +267,29 @@ class Version:
         print(o.with_suffix(".jpg"))
 
 
+def falls():  # does a scene work with things that fall?
+    return any("F.physics(" in f.read_text(encoding="utf-8") for d in ("", "scenes") for f in (PIC / d).glob("*.js"))
+
+
+def have(name):  # is this npm package there, here or in a folder above?
+    return not subprocess.run(["node", "-e", f"require.resolve('{name}')"], cwd=ROOT, capture_output=True).returncode
+
+
+def add(names):
+    if bad := [n for n in names if n not in ADD] or not names:
+        sys.exit(f"{f'there is no {bad[0]}' if names else 'what?'}: add takes {', '.join(ADD)}")
+    want = [p for n in names for p in ADD[n]]
+    if lack := [p for p in dict.fromkeys(want) if not have(p.rpartition("@")[0] or p)]:
+        npm = [shutil.which("npm"), "install", "--save-exact", "--no-audit", "--no-fund", "--loglevel=error", *lack]
+        run(*npm, quiet=True)
+    if "playwright" in want and not os.environ.get("FILM_BROWSER"):  # the browser itself is a download of its own
+        there = "process.exit(require('fs').existsSync(require('playwright').chromium.executablePath()) ? 0 : 1)"
+        if subprocess.run(["node", "-e", there], cwd=ROOT, capture_output=True).returncode:
+            print("getting the browser (once, about 150 MB)", flush=True)
+            run(shutil.which("npx"), "playwright", "install", "chromium")
+    print(f"ready: {', '.join(names)}")
+
+
 def setup():
     lack = [c for c in ("node", "npm", "ffmpeg", "ffprobe") if not shutil.which(c)]
     if lack:
@@ -278,8 +322,8 @@ def pack():
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("step", choices="setup still draft sound music picture master check cover build pack recording words cutout strip".split())
-    p.add_argument("what", nargs="*", help="times for still and strip, chunk numbers for picture, names for music, a file for recording, a clip and a file for words")
+    p.add_argument("step", choices="setup add still draft sound music picture master check cover build pack transitions recording words cutout strip".split())
+    p.add_argument("what", nargs="*", help="times for still and strip, chunk numbers for picture, names for music and add, a second and words for transitions, a file for recording, a clip and a file for words")
     p.add_argument("--lang", default=FILM["languages"][0])
     p.add_argument("--shape", default=next(iter(FILM["shapes"])))
     p.add_argument("--opening", default=next(iter(OPENINGS), ""))
@@ -288,6 +332,10 @@ def main():
     a = p.parse_intermixed_args()
     if a.step in ("setup", "pack"):
         return setup() if a.step == "setup" else pack()
+    if a.step == "add":
+        return add(a.what)
+    if a.step == "transitions" and not a.what:
+        sys.exit("at which cut? python3 make.py transitions 8.7 paper")
     if a.step == "recording":
         OUT.mkdir(exist_ok=True)
         for f in a.what or sys.exit("which file? python3 make.py recording talk.mov"):
@@ -322,6 +370,8 @@ def main():
                     v.py(ROOT / "sound/brand.py", *a.what)
                 if a.step == "still":
                     v.still(spread(a.what) + ([f"--crop={a.crop}"] if a.crop else []), a.o)
+                if a.step == "transitions":
+                    v.through(a.what)
                 if a.step == "draft":
                     v.draft()
                 if a.step == "cutout" and i == 0:
@@ -334,7 +384,7 @@ def main():
                 for k in ("master", "check", "cover"):
                     if a.step in (k, "build"):
                         getattr(v, k)()
-    if a.step not in ("still", "strip"):
+    if a.step not in ("still", "strip", "transitions"):
         print(f"{a.step}: {time.time() - start:.0f} s")
 
 

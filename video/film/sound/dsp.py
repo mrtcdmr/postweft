@@ -4,6 +4,7 @@ import subprocess
 import sys
 import numpy as np
 from pathlib import Path
+from types import SimpleNamespace
 from scipy import signal
 from scipy.ndimage import minimum_filter1d
 
@@ -55,6 +56,16 @@ def rd(f):
         ).stdout,
         np.float32,
     ).astype(np.float64)
+
+
+def hits(name):
+    """When the things of F.physics(name) hit something: .t second, .db from 0 (the hardest) down, .force 1…0, .pan -1…1, .i, .id
+    for h in hits("coins"): S.add(drum(700, 0.12, 40), h.t, -20 + h.db, h.pan)"""
+    f = BUILD / "hits.json"
+    found = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+    if name not in found:
+        sys.exit(f"hits: no scene has F.physics({name!r})" + (f"; there are: {', '.join(found)}" if found else ""))
+    return [SimpleNamespace(**h, db=float(20 * np.log10(max(1e-3, h["force"])))) for h in found[name]]
 
 
 def clip(name):  # the sound of a video from film.json "clips", from the same second as its picture: S.add(clip("demo"), at("proof"), -14)

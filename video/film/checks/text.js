@@ -126,7 +126,7 @@ const light = (c) => {
 function look(x, s, left, py, w, size, col, line) {
   const m = x.getTransform(),
     a = x.globalAlpha * (/^rgba/.test(col) ? +/([\d.]+)\)$/.exec(col)[1] : 1);
-  if (a < 0.6 || !s.trim()) return;
+  if (a < 0.6 || !s.trim() || x.canvas.width !== W || x.canvas.height !== H) return; // the screen of a phone is a small canvas
   const at = (u, v) => [m.a * u + m.c * v + m.e, m.b * u + m.d * v + m.f],
     box = [at(left, py - size * 0.7), at(left + w, py - size * 0.7), at(left, py), at(left + w, py)],
     X = box.map((p) => p[0]),
@@ -289,6 +289,7 @@ function title() {
     clips.delete(x);
     film.render(x, t);
     F.reset(x);
+    if (F.play.changing) continue; // in the middle of a transition
     if (words.length || grounds.length) {
       words = groupWords(words);
       const d = x.getImageData(0, 0, W, H).data;

@@ -136,8 +136,10 @@ const toPath = (cmds) => {
   }
   return p;
 };
+const toText = (cmds) =>
+  cmds.map((k) => (k.type === "C" ? `C${k.x1} ${k.y1} ${k.x2} ${k.y2} ${k.x} ${k.y}` : k.type === "Q" ? `Q${k.x1} ${k.y1} ${k.x} ${k.y}` : k.type === "Z" ? "Z" : `${k.type}${k.x} ${k.y}`)).join("");
 // letters as shapes, to clip with, to fill in part or to move one by one. The baseline is y = 0.
-// { W, all: Path2D, glyphs: [{ c, x, w, p: Path2D }] }
+// { W, all: Path2D, glyphs: [{ c, x, w, p: Path2D, d: the same as SVG path data }] }
 const outlines = {},
   shapes = new WeakMap(); // Path2D → { s, x, w, size }, for checks/text.js
 function outline(s, role, size, weight = 700, o = {}) {
@@ -152,7 +154,7 @@ function outline(s, role, size, weight = 700, o = {}) {
   const r = {
     W,
     all: toPath(cmds.flat()),
-    glyphs: g.map((q, i) => ({ ...q, x: q.x + shift, p: toPath(cmds[i]) })),
+    glyphs: g.map((q, i) => ({ ...q, x: q.x + shift, p: toPath(cmds[i]), d: toText(cmds[i]) })),
   };
   shapes.set(r.all, { s, x: shift, w: W, size });
   for (const q of r.glyphs) shapes.set(q.p, { s: q.c, x: q.x, w: q.w, size });
