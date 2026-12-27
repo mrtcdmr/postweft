@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Film</title>
+<style>
+  :root { color-scheme: dark; --line: #3a3d42; --dim: #9a9fa8; --on: #f2f2f0; --mark: #e8b44a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100dvh; display: flex; flex-direction: column; background: #17181b; color: var(--on); font: 14px/1.35 system-ui, sans-serif; }
+  #stage { flex: 1; min-height: 0; position: relative; display: flex; align-items: center; justify-content: center; padding: 10px; }
+  #film { max-width: 100%; max-height: 100%; background: #000; touch-action: manipulation; cursor: crosshair; }
+  #error { position: absolute; inset: 12px 12px auto; max-height: calc(100% - 24px); overflow: auto; margin: 0; padding: 14px; background: #3b1512f2; border: 1px solid #a5463b; border-radius: 6px; white-space: pre-wrap; font: 13px/1.45 ui-monospace, monospace; }
+  #notes { padding: 0 12px; color: var(--mark); white-space: pre-wrap; }
+  #bar { padding: 6px 12px 0; }
+  #time { display: block; width: 100%; height: 78px; touch-action: none; cursor: pointer; }
+  #row { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 6px 12px calc(10px + env(safe-area-inset-bottom)); }
+  button, select, a, input { font: inherit; color: inherit; background: #24262a; border: 1px solid var(--line); border-radius: 6px; padding: 7px 12px; min-height: 36px; text-decoration: none; }
+  button { cursor: pointer; } button:focus-visible, select:focus-visible, a:focus-visible { outline: 2px solid var(--mark); outline-offset: 1px; }
+  [aria-pressed=true] { border-color: var(--mark); color: var(--mark); }
+  #play { min-width: 96px; } #clock { font-variant-numeric: tabular-nums; min-width: 96px; }
+  #spot { width: 200px; font-variant-numeric: tabular-nums; } #status { color: var(--dim); }
+  [hidden] { display: none !important; }
+</style>
+<div id="stage"><canvas id="film"></canvas><pre id="error" hidden></pre></div>
+<div id="notes"></div>
+<div id="bar"><canvas id="time"></canvas></div>
+<div id="row">
+  <button id="play"></button><span id="clock"></span>
+  <select id="version"></select>
+  <button id="zones" aria-pressed="false"></button>
+  <a id="full" target="_blank" rel="noopener"></a>
+  <input id="spot" readonly hidden>
+  <span id="status"></span>
+</div>
+<script src="page.js"></script>
+</html>

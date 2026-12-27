@@ -27,4 +27,7 @@ const choose =
 const tx = choose("tx", film.languages, li);
 // a value for each picture shape, in the order of "shapes": pick(wide, tall)
 const pick = choose("pick", shapes, si);
-module.exports = { film, LANG, SHAPE, OPENING, WORK, TALL: H > W, W, H, FPS: film.fps, tx, pick, opening };
+// what lies outside is partly covered in Reels, Shorts and TikTok. A paid ad has a caption and a button on top of that:
+// "ad": true in film.json keeps the space free that Meta recommends (14% above, 35% below, 6% at the sides)
+const CLEAR = film.ad ? { top: 0.14, bottom: 0.65, side: 0.06 } : { top: 0.1, bottom: 0.8, side: 0 };
+module.exports = { CLEAR, film, LANG, SHAPE, OPENING, WORK, TALL: H > W, W, H, FPS: film.fps, tx, pick, opening };

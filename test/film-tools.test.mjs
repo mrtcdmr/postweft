@@ -1,5 +1,6 @@
-// The tools a film can add: ready-made transitions, things with depth, falling things, Lottie animations. Only the browser is
-// real here; canvas and physics engine are small stand-ins, so nothing is installed.
+// The tools a film can add: ready-made transitions, things with depth, falling things, Lottie animations, a recorded orchestra,
+// and its live preview. Only the browser is real here; canvas, physics engine and recordings are small stand-ins, so nothing
+// is installed.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
@@ -21,7 +22,7 @@ const CANVAS = `
     fillRect(x, y, w, h) { const v = parseInt(this.fillStyle.slice(1), 16); this.put(x, y, w, h, () => [v >> 16, (v >> 8) & 255, v & 255, 255]); }
     drawImage(c, x, y) { this.put(x, y, c.width, c.height, (a, b) => c.px.subarray((b * c.width + a) * 4, (b * c.width + a) * 4 + 4)); }
   }
-  class Canvas { constructor(w, h) { Object.assign(this, { width: w, height: h, px: new Uint8ClampedArray(w * h * 4) }); this.x = new Context(this); } getContext() { return this.x; } }
+  class Canvas { constructor(w, h) { Object.assign(this, { width: w, height: h, px: new Uint8ClampedArray(w * h * 4) }); this.x = new Context(this); } getContext() { return this.x; } toBuffer(type) { return Buffer.from([type.length, ...this.px.subarray(0, 3)]); } }
   class LottieAnimation {
     static loadFromData(d) { const a = new LottieAnimation(); Object.assign(a, { data: JSON.parse(d), frames: 60, duration: 2, width: 200, height: 100 }); (global.lotties ||= []).push(a); return a; }
     seekFrame(f) { this.at = f; } render(x, to) { (global.shown ||= []).push([this.at, to.width, to.height]); }
@@ -232,4 +233,35 @@ print(json.dumps(dict(long=[tones(long), long.shape, float(level(long, 0.1)[SR :
   assert.match(got.wrong[1], /there is no "kazoo"; there are: violins long/);
   assert.match(got.wrong[2], /is not the recording it should be/);
   assert.deepEqual([got.left, got.kept], [false, "something else"], "a wrong file is not kept, the right one is");
+});
+
+test("the preview draws the film, follows what is saved, shows what is wrong, and only answers who knows its address", async (t) => {
+  const scene = (color) => `const F = require("../base"); module.exports = (x, t) => { if (t > 5.5) throw new Error("no such thing"); x.fillStyle = "${color}"; x.fillRect(0, 0, F.W, F.H); };`;
+  const { dir, put } = kit(t, { "picture/scenes/a.js": scene("#0a141e"), "picture/film.js": 'module.exports = { render: (x, t) => require("./scenes/a")(x, t) };', "timing.py": "", "build/en/mix.wav": "0123456789" });
+  const what = { versions: [["en-tall", "tall"], ["en-wide", "wide"]].map(([name, shape]) => ({ name, work: "en", env: { FILM_LANG: "en", FILM_SHAPE: shape } })), host: "127.0.0.1", port: 0, python: "true", jobs: 2 };
+  const server = spawn(process.execPath, ["picture/preview/server.js", JSON.stringify(what)], { cwd: dir }), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  t.after(() => server.kill());
+  let said = "", state = null;
+  for (const o of ["stdout", "stderr"]) server[o].on("data", (d) => { said += d; });
+  const until = async (is, what) => { for (let i = 0; i < 150; i++, await wait(100)) { const v = is(); if (v) return v; } assert.fail(`${what}: ${said} ${JSON.stringify(state)}`); };
+  const url = await until(() => /http:\/\/127\.0\.0\.1\S+/.exec(said)?.[0], "it starts");
+  const get = async (path, o) => { const r = await fetch(new URL(path, url), o); return { status: r.status, type: r.headers.get("content-type"), body: Buffer.from(await r.arrayBuffer()) }; };
+  const stop = new AbortController(), events = await fetch(url + "events", { signal: stop.signal });
+  t.after(() => stop.abort());
+  (async () => { let text = ""; for await (const part of events.body.pipeThrough(new TextDecoderStream())) { text += part; for (let k; (k = text.indexOf("\n\n")) >= 0; text = text.slice(k + 2)) { const [, name, data] = /^event: (\w+)\ndata: (.*)$/.exec(text.slice(0, k)); if (name === "state") state = JSON.parse(data); } } })().catch(() => {});
+  await until(() => state?.film, "the film is loaded");
+  assert.deepEqual([state.name, state.names, state.film.rate, state.film.marks, state.film.clear.top], ["en-tall", ["en-tall", "en-wide"], 20, { drop: 1 }, 0.1]);
+  assert.deepEqual(await get("f/0/30"), { status: 200, type: "image/jpeg", body: Buffer.from([10, 10, 20, 30]) });
+  assert.equal((await get("full/1.5")).type, "image/png");
+  assert.deepEqual((await get(`sound/${state.sound.made}`, { headers: { range: "bytes=2-4" } })), { status: 206, type: "audio/wav", body: Buffer.from("234") });
+  assert.deepEqual([(await get("")).type, (await get("../")).status, (await get("/film.json")).status, (await get("film.json")).status], ["text/html; charset=utf-8", 404, 404, 404], "nothing else is served");
+  await until(() => /^5\.\d+ s: Error: no such thing/.test(state.error), "a scene that fails says when");
+  put("picture/scenes/a.js", "const broken = ;");
+  await until(() => state.gen === 1 && /a\.js:1[^]*SyntaxError/.test(state.error), "a broken file is shown");
+  assert.doesNotMatch(state.error, /node:internal/);
+  put("picture/scenes/a.js", scene("#28323c").replace("5.5", "9"));
+  await until(() => state.gen === 2 && state.film && !state.error, "a repaired file is drawn");
+  assert.deepEqual((await get("f/2/3")).body, Buffer.from([10, 40, 50, 60]));
+  assert.equal((await get("version", { method: "POST", body: "en-wide" })).status, 204);
+  await until(() => state.name === "en-wide" && state.film?.W === 192, "the other version is shown");
 });

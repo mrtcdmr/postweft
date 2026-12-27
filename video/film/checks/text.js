@@ -7,10 +7,7 @@ const { W, H, TALL } = F,
   STEP = +process.argv[2] || 0.25,
   PHONE = 390 / W, // the film in the feed of a phone held upright
   SMALL = TALL ? 11 : 9, // smaller than this is hard to read there: 31 px in a tall film, 44 px in a wide one
-  // what lies outside is partly covered in Reels, Shorts and TikTok. A paid ad has a caption and a button on top of
-  // that: "ad": true in film.json checks the free space that Meta recommends (14% above, 35% below, 6% at the sides)
-  AD = F.film.ad,
-  UI = AD ? { top: 0.14, bottom: 0.65 } : { top: 0.1, bottom: 0.8 };
+  UI = F.CLEAR; // the part that the apps leave free
 let t = 0,
   words = [], // the words of this frame
   grounds = []; // large pictures and rectangles that almost fill it
@@ -198,9 +195,9 @@ function checkBounds(p) {
         : TALL &&
             (p.y0 < H * UI.top ||
               p.y > H * UI.bottom ||
-              (AD && (p.x < W * 0.06 || p.x1 > W * 0.94)) ||
+              (UI.side && (p.x < W * UI.side || p.x1 > W * (1 - UI.side))) ||
               (p.y > H * 0.45 && p.x1 > W * 0.88 && p.w < W * 0.8))
-          ? `may lie under the ${AD ? "caption and button of the ad" : "buttons of social apps"}`
+          ? `may lie under the ${UI.side ? "caption and button of the ad" : "buttons of social apps"}`
           : "";
   if (wrong) note("text", `"${p.s}"`, wrong);
 }

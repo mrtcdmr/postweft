@@ -4,6 +4,8 @@
   python3 make.py setup                 install the packages and the fonts named in film.json
   python3 make.py still 3.2             one full-size frame; several times give one sheet of small frames
   python3 make.py still 4..8            the same sheet, with every half second from 4 to 8
+  python3 make.py preview               the film in your browser while you make it: follows every file you save, plays with the
+                                        sound; --lang all --shape all to choose there, --host for others in your network
   python3 make.py draft                 the whole film small and at ten frames a second, before the full render: its pace,
                                         its words, its ground, and a sheet with both sides of every cut
   python3 make.py sound                 narration, score, effects, mix, and a picture of the sound
@@ -31,6 +33,7 @@ Options: --lang tr|en|all   --shape wide|tall|all   --opening NAME|all   -o FILE
 Without options the first language, the first shape and the first opening of film.json are used."""
 
 import argparse
+import json
 import os
 import shutil
 import subprocess
@@ -267,6 +270,17 @@ class Version:
         print(o.with_suffix(".jpg"))
 
 
+def preview(versions, host, port):
+    for w in {v.work: v for v in versions}.values():
+        w.timing()
+        w.cutout()
+    what = dict(versions=[dict(name=v.name, work=v.work.name, env=v.env) for v in versions], host=host, port=port, python=sys.executable, jobs=int(os.environ.get("FILM_JOBS") or min(4, max(1, (os.cpu_count() or 2) - 1))))
+    try:
+        subprocess.run(["node", PIC / "preview/server.js", json.dumps(what)], cwd=ROOT)
+    except KeyboardInterrupt:
+        pass
+
+
 def falls():  # does a scene work with things that fall?
     return any("F.physics(" in f.read_text(encoding="utf-8") for d in ("", "scenes") for f in (PIC / d).glob("*.js"))
 
@@ -322,13 +336,15 @@ def pack():
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("step", choices="setup add still draft sound music picture master check cover build pack transitions recording words cutout strip".split())
+    p.add_argument("step", choices="setup add still preview draft sound music picture master check cover build pack transitions recording words cutout strip".split())
     p.add_argument("what", nargs="*", help="times for still and strip, chunk numbers for picture, names for music and add, a second and words for transitions, a file for recording, a clip and a file for words")
     p.add_argument("--lang", default=FILM["languages"][0])
     p.add_argument("--shape", default=next(iter(FILM["shapes"])))
     p.add_argument("--opening", default=next(iter(OPENINGS), ""))
     p.add_argument("-o")
     p.add_argument("--crop")
+    p.add_argument("--host", default="127.0.0.1")
+    p.add_argument("--port", type=int, default=0)
     a = p.parse_intermixed_args()
     if a.step in ("setup", "pack"):
         return setup() if a.step == "setup" else pack()
@@ -359,6 +375,8 @@ def main():
         sys.exit(f"film.json has no {bad[0]}")
     if a.opening and a.opening not in [*OPENINGS, "all"]:
         sys.exit(f"film.json has no opening {a.opening}; it has: {', '.join(OPENINGS) or 'none'}")
+    if a.step == "preview":
+        return preview([Version(l, s, o) for o in openings for l in langs for s in shapes], a.host, a.port)
     start = time.time()
     for opening in openings:
         for lang in langs:
