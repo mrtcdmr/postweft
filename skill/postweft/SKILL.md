@@ -112,15 +112,16 @@ For **daily short-form Reels, Shorts, TikToks, and explainers**:
    All text must fit inside the selected frame. For vertical posts, keep important text out of the bottom ~350 px and the right ~150 px,
    because the platform's buttons cover them. If you cannot view images, tell the user to check the stills.
 4. Voice-over (optional): `node video/voice.mjs work/<dir>` turns every `LINES[i].text` into `voice/<i>.wav` with
-   the provider in `config.json` → `voice` (ElevenLabs, OpenAI, Gemini, Piper, Edge TTS or a local command); `voice.voices`
+   the provider in `config.json` → `voice` (ElevenLabs, OpenAI, Gemini, Piper, Ahenk, Edge TTS or a local command); `voice.voices`
    maps language codes to voices/models using `LANG`, and a video can override anything with `export const VOICE = {...}`
    in `timeline.mjs`. Each line's trimmed speech duration must fit between its `at` and `until`. When the script says a line is too long,
    shorten the text (better) or raise `speed`. Own recordings in `voice/` are kept. Write numbers, abbreviations and brand names
-   the way they should be pronounced.
+   the way they should be pronounced (Ahenk reads Turkish numbers, prices and dates by itself). When the user is not happy
+   with a voice or wants a free one, let them hear it: `node video/compare-voices.mjs "text" ahenk edge-tts:VOICE "Now=voice.wav"`.
 5. Build: `bash video/build.sh work/<dir>` produces `work/<dir>.mp4` and the cover `work/<dir>.jpg`. Check the cover and a
    few frames before showing the user. The build ends with a check of the finished file: loudness, glitches of a single
    frame, stretches without any movement, and flashing. A line that starts with `FLASHING` has to be fixed: more than three
-   flashes a second can set off a seizure. With Edge TTS, the build generates word-by-word captions without an API key
+   flashes a second can set off a seizure. With Edge TTS or Ahenk, the build generates word-by-word captions without an API key
    or extra caption setup. For other voice-overs, install faster-whisper for automatic captions (uses the `CAPTION_LANG`
    env var, `timeline.mjs` `LANG`, or `en`). If you only change the
    music or mix (without changing visual frames or caption timings), run `bash video/build.sh work/<dir> --skip-frames`.

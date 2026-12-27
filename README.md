@@ -182,6 +182,7 @@ Set `voice` in `config.json` once and every video gets a voice-over from its `LI
 | `openai` | `voice` (e.g. `alloy`), `model`, `instructions` (tone, e.g. "warm and upbeat"), `speed` | `OPENAI_API_KEY` |
 | `gemini` | `voice` (e.g. `Kore`), `model`, `instructions` | `GEMINI_API_KEY` |
 | `piper` | `model`, `speed`, optional `piperBin` for an existing installation | none |
+| `ahenk` | Turkish only: `style` (`neutral`, `calm`, `cheerful` ...), `speed`, `seed` | none |
 | `edge-tts` | `voice` (e.g. `en-US-AndrewNeural`), `speed` | none |
 | `command` | `command`: any local TTS that reads text on stdin and writes `{out}` | none |
 | `none` | no generated voice (default) | none |
@@ -203,6 +204,19 @@ To install another voice, pass its name to the installer. For an existing instal
 the absolute model path in `voice.model`. Keep the model's `.onnx.json` file next to it. Check the chosen
 [voice's model card](https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/VOICES.md) for its license before publishing.
 
+For a free Turkish voice that speaks on your own computer, run `bash video/install-ahenk.sh` once. It puts
+[Ahenk Cep](https://github.com/ozguradmin/ahenk-turkish-tts) under `work/ahenk/` (about 150 MB, no graphics card needed).
+It reads prices, dates and percentages the way people say them, and it knows when every word is heard, so the captions
+need nothing else.
+
+```json
+{ "voice": { "provider": "ahenk", "style": "neutral", "speed": 1.0 } }
+```
+
+A brand in two languages can use it for Turkish only: `"voices": { "en": "en-US-AndrewNeural", "tr": { "provider": "ahenk" } }`.
+The voice is a designed one, not a person, and its license (CC BY 4.0) asks for a credit where you use it. The installer
+prints the line.
+
 For Edge TTS, install the community CLI with `pipx install edge-tts` and make sure it is on your PATH.
 It sends the narration text to Microsoft Edge's online speech service. The build generates word-by-word
 captions without an API key or separate caption setup. Use this voice configuration.
@@ -212,6 +226,10 @@ captions without an API key or separate caption setup. Use this voice configurat
 ```
 
 For Turkish, set `voice` to `tr-TR-AhmetNeural`. [Edge TTS documentation](https://github.com/rany2/edge-tts)
+
+**Listen before you choose.** `node video/compare-voices.mjs "Your text" ahenk edge-tts:tr-TR-AhmetNeural "ElevenLabs=work/launch/voice/1.wav"`
+makes one short video, `work/voices.mp4`, in which each voice says the same text, equally loud and with its name on the
+screen. Free voices are made on the spot, a paid one is added as a recording.
 
 ### Multi-language videos (`LANG` + `voice.voices`)
 
@@ -231,7 +249,7 @@ If a brand publishes in more than one language, map language codes once in `conf
 Then put a single `export const LANG = "tr";` in `timeline.mjs`: `video/voice.mjs` picks the matching voice/model (or a
 per-language object `{ "voice": "...", "speed": 1.05 }`) and `video/build.sh` uses the same language for word-by-word
 captions automatically (`CAPTION_LANG` still overrides it). Works with Piper (`model`), ElevenLabs (`voiceId`),
-OpenAI/Gemini/Edge TTS (`voice`) and `command`.
+OpenAI/Gemini/Edge TTS (`voice`), Ahenk (`style`) and `command`.
 
 ## Commands
 
@@ -241,6 +259,7 @@ OpenAI/Gemini/Edge TTS (`voice`) and `command`.
 | `bash video/build.sh <dir> --skip-frames` | rebuild audio and MP4 without re-rendering frames (after music/mix edits) |
 | `bash video/build.sh <dir> --from <sec> [--to <sec>]` | re-render only changed frame slice (e.g. edited CTA) and rebuild MP4 |
 | `node video/voice.mjs <dir> [--force]` | generate the voice-over only, to listen first |
+| `node video/compare-voices.mjs "text" ahenk edge-tts:VOICE NAME=file.mp3` | the same text in several voices, one after another, as a short video |
 | `node video/sfx.mjs <dir> [preset ...]` | generate procedural WAV sound effects (`stamp`, `telex`, `marker`, `whoosh`, `pop`, `shutter`, `cut`) |
 | `node video/capture.mjs <dir> stills 1 2.5` | preview frames only |
 | `node video/capture.mjs <dir> range <start> [end]` | render frames only between `<start>` and `[end]` seconds |

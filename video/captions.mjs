@@ -1,4 +1,4 @@
-// Word-by-word captions from the voice-over. Uses Edge TTS subtitles when faster-whisper is unavailable
+// Word-by-word captions from the voice-over. Uses the word times of Edge TTS or Ahenk when faster-whisper is unavailable
 // or when timeline.mjs exports CAPTION_SOURCE = "tts". CAPTION_SOURCE = "gemini" uses Gemini Transcribe 1 instead
 // (GEMINI_API_KEY; names, brands and numbers in the script plus CAPTION_VOCAB = ["..."] are sent as custom
 // vocabulary). It is a paid API call (about $0.003 per minute of audio); results are cached per WAV.

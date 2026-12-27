@@ -160,6 +160,7 @@ açık onayını alır.
 - `openai`: `voice` (ör. `alloy`), `model`, `instructions` (ton, ör. "sıcak ve neşeli"), `speed`. Anahtar: `OPENAI_API_KEY`.
 - `gemini`: `voice` (ör. `Kore`), `model`, `instructions`. Anahtar: `GEMINI_API_KEY`.
 - `piper`: İnternetsiz ve ücretsiz seslendirme. Ayarları `model`, `speed` ve isteğe bağlı `piperBin`. API anahtarı gerekmez.
+- `ahenk`: Kendi bilgisayarında konuşan ücretsiz Türkçe ses. Ayarları `style` (`neutral`, `calm`, `cheerful` ...), `speed` ve `seed`. API anahtarı gerekmez.
 - `edge-tts`: İnternet üzerinden seslendirme. Ayarları `voice` ve `speed`. API anahtarı gerekmez.
 - `command`: metni alıp `{out}` dosyasına ses yazan herhangi bir yerel program. Anahtar gerekmez.
 - `none`: seslendirme yok (varsayılan).
@@ -180,6 +181,19 @@ Başka bir ses seçmek için kurulum komutuna o sesin adını ver. Türkçe DFKI
 veri kümesi için ticari olmayan kullanım lisansı belirtiliyor. Kullanacağın modelin lisansını kontrol et.
 [Türkçe DFKI model kartı](https://huggingface.co/rhasspy/piper-voices/blob/main/tr/tr_TR/dfki/medium/MODEL_CARD)
 
+Kendi bilgisayarında konuşan ücretsiz bir Türkçe ses için `bash video/install-ahenk.sh` komutunu bir kez çalıştır.
+[Ahenk Cep](https://github.com/ozguradmin/ahenk-turkish-tts) `work/ahenk/` altına kurulur (yaklaşık 150 MB, ekran kartı
+gerekmez). Fiyatı, tarihi ve yüzdeyi konuşulduğu gibi okur. Her kelimenin kaçıncı saniyede duyulduğunu da bildirir,
+altyazı için başka bir şey gerekmez.
+
+```json
+{ "voice": { "provider": "ahenk", "style": "neutral", "speed": 1.0 } }
+```
+
+İki dilde yayın yapan bir marka yalnızca Türkçede kullanabilir: `"voices": { "en": "en-US-AndrewNeural", "tr": { "provider": "ahenk" } }`.
+Bu ses gerçek bir insana ait değildir, yapay olarak tasarlanmıştır. Lisansı (CC BY 4.0) kullandığın yerde kaynak
+göstermeni ister. Yazman gereken satırı kurulum en sonda ekrana yazar.
+
 Edge TTS için topluluk aracını `pipx install edge-tts` ile kur. Araç seslendirme metnini Microsoft Edge'in çevrimiçi
 ses hizmetine gönderir. Video hazırlanırken kelime kelime altyazı üretilir. API anahtarı veya
 ayrı altyazı kurulumu gerekmez. Türkçe için aşağıdaki ayarı kullan.
@@ -189,6 +203,10 @@ ayrı altyazı kurulumu gerekmez. Türkçe için aşağıdaki ayarı kullan.
 ```
 
 İngilizce için `en-US-AndrewNeural` seçebilirsin. [Edge TTS belgeleri](https://github.com/rany2/edge-tts)
+
+**Seçmeden önce dinle.** `node video/compare-voices.mjs "Metnin" ahenk edge-tts:tr-TR-AhmetNeural "ElevenLabs=work/tanitim/voice/1.wav"`
+kısa bir video çıkarır (`work/voices.mp4`). Bütün sesler aynı metni sırayla, aynı yükseklikte okur, ekranda sırası
+gelenin adı yazar. Ücretsiz sesler o anda üretilir. Ücretli bir ses, hazır kaydıyla eklenir.
 
 ### Çok dilli üretim (`LANG` + `voice.voices`)
 

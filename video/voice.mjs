@@ -9,11 +9,12 @@
 //   { "provider": "openai", "voice": "alloy", "model": "gpt-4o-mini-tts", "instructions": "warm, upbeat", "speed": 1.0 }
 //   { "provider": "gemini", "voice": "Kore", "model": "gemini-3.8-flash-tts", "instructions": "warm, upbeat" }  (voice may be a designed voice_... ID)
 //   { "provider": "piper", "model": "en_US-lessac-medium", "speed": 1.0 }
+//   { "provider": "ahenk", "style": "neutral", "speed": 1.0 }  (Turkish only, on this computer: video/install-ahenk.sh)
 //   { "provider": "edge-tts", "voice": "en-US-AndrewNeural", "voices": { "en": "en-US-AndrewNeural", "tr": "tr-TR-AhmetNeural" }, "speed": 1.0 }
 //   { "provider": "command", "command": "my-tts --output {out}" }  (text on stdin)
 //   { "provider": "none" }  -> no voice (or simply no "voice" setting); you can still drop your own recordings in voice/
 // Keys go in the .env file of the data directory (or the environment): ELEVENLABS_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY.
-// voice/<i>.json tracks changes to the text and voice settings, plus subtitle timings for Edge TTS.
+// voice/<i>.json tracks changes to the text and voice settings, plus subtitle timings for Edge TTS and Ahenk.
 // Existing Edge TTS audio can be refreshed to add timings. A .wav without .json is a manual recording.
 import { readFileSync, writeFileSync, existsSync, realpathSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -23,6 +24,7 @@ import { pathToFileURL } from "node:url";
 import { paidDigest, paidDirectory, readPaidFile, runPaid, withPaidLock, writePaidFile } from "../lib/paid.mjs";
 import { HOME } from "../lib/data-home.mjs";
 import { piperVoice } from "../lib/piper.mjs";
+import { ahenkVoice } from "../lib/ahenk.mjs";
 import { INTERACTIONS_URL, isWav, outputMedia, postGemini } from "../lib/interactions.mjs";
 import { resolveVoiceSettings, edgeTtsPcm, trimmedWavSeconds } from "../lib/video.mjs";
 
@@ -150,6 +152,9 @@ const PROVIDERS = {
   },
   piper(text) {
     return { buf: piperVoice(S, text) };
+  },
+  ahenk(text) {
+    return ahenkVoice(S, text, M.LANG || M.CAPTION_LANG);
   },
   async "edge-tts"(text) {
     const { pcm, rateHz, timings } = await edgeTtsPcm(S, text, { withTimings: true });

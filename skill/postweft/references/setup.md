@@ -51,9 +51,14 @@ Total followers → Most active times. Until they know, the example windows work
   `replyToComments: false` and skip the DM job in cron.
 - What the AI does not answer itself comes to the phone with a suggested answer. With the `bin/phone-answers.mjs` line from
   `examples/crontab.txt` one tap on **Send** sends it. Without that job the messages come without the button.
-- Voice-over (`voice.provider`): none, ElevenLabs, OpenAI, Gemini, Piper, Edge TTS or a local program. ElevenLabs,
+- Voice-over (`voice.provider`): none, ElevenLabs, OpenAI, Gemini, Piper, Ahenk (Turkish), Edge TTS or a local program. ElevenLabs,
   OpenAI and Gemini need a key in `.env`. For offline Piper, choose a voice for the user's language, check its model card, run
   `bash video/install-piper.sh <voice>` and set `voice.provider` to `piper` and `voice.model` to that voice name.
+  For Turkish without an account, `bash video/install-ahenk.sh` installs Ahenk, which speaks on this machine: set
+  `voice.provider` to `ahenk`, or only for Turkish `voice.voices.tr` to `{ "provider": "ahenk" }`. Its license asks for the
+  credit that the installer prints. How good a voice is, only the user's ears can tell: make
+  `node video/compare-voices.mjs "a sentence of the brand" ahenk edge-tts:tr-TR-AhmetNeural "Now=recording.wav"`, show
+  `work/voices.mp4` on the review page and let the user choose.
   For online Edge TTS, install the community CLI with `pipx install edge-tts` and set `voice.provider` to `edge-tts`.
   Edge TTS needs no API key. The build generates word-by-word captions without faster-whisper or any separate
   caption setup.

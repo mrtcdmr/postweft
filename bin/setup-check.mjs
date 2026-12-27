@@ -9,6 +9,7 @@ import { execSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { HOME } from "../lib/data-home.mjs";
 import { checkPiper } from "../lib/piper.mjs";
+import { checkAhenk } from "../lib/ahenk.mjs";
 import { resolveMusicTrack, resolveVoiceSettings } from "../lib/video.mjs";
 import { findSkillCopies, checkRepoUpdate } from "../lib/updates.mjs";
 
@@ -153,7 +154,13 @@ if (cfg) {
   const v = voiceProvider;
   const vkey = voiceKey;
   const hasVoicesMap = Object.keys(cfg.voice?.voices || {}).length > 0;
-  if (vkey && !env[vkey]) todo(`voice-over (${v})`, `${vkey} is empty in .env`);
+  const turkish = [cfg.voice, ...Object.values(cfg.voice?.voices || {})].find((x) => x?.provider === "ahenk");
+  if (turkish) {
+    try { checkAhenk({ ahenkDir: cfg.voice.ahenkDir, ...turkish }); ok("voice-over: ahenk"); }
+    catch (e) { todo("voice-over (ahenk)", e.message); }
+  }
+  if (v === "ahenk") { /* done above */ }
+  else if (vkey && !env[vkey]) todo(`voice-over (${v})`, `${vkey} is empty in .env`);
   else if (v === "elevenlabs" && !cfg.voice?.voiceId && !hasVoicesMap) todo("voice-over (elevenlabs)", "voice.voiceId is empty");
   else if (v === "piper") {
     try {
