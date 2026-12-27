@@ -215,3 +215,29 @@ test("video/film places every letter where the kerned word has it", () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("video/film text.js catches words sliced by an inner clip rect and ignores words scrolled outside it", () => {
+  const src = readFileSync(join(process.cwd(), "video/film/checks/text.js"), "utf8");
+  const checkBounds = new Function(
+    "W",
+    "H",
+    "SMALL",
+    "TALL",
+    "AD",
+    "UI",
+    "let out = ''; const note = (_r, _s, w) => { out = w; };\n" +
+      /function checkBounds\(p\) \{[\s\S]*?\n\}/.exec(src)[0] +
+      "\nreturn (p) => { out = ''; checkBounds(p); return out; };",
+  )(1080, 1920, 11, true, false, { top: 0.1, bottom: 0.8 });
+
+  // Inside an inner clipped card strip [160, 150, 920, 600], a word extending to x1 = 980 is cut by the clip edge
+  assert.equal(
+    checkBounds({ s: "Clipped label", x: 760, x1: 980, y0: 300, y: 340, w: 220, k: 14, clip: [160, 150, 920, 600] }),
+    "cut by the edge",
+  );
+  // A word fully inside the same clip box passes cleanly
+  assert.equal(
+    checkBounds({ s: "Clean label", x: 200, x1: 420, y0: 300, y: 340, w: 220, k: 14, clip: [160, 150, 920, 600] }),
+    "",
+  );
+});

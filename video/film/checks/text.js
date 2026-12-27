@@ -22,13 +22,76 @@ const note = (row, s, wrong, least = STEP) => {
   else seen.push({ row, wrong, s, from: t, to: t, least });
 };
 // Letters are heard but not drawn, so that the picture shows what lies behind them. Outlines are drawn: a halo helps.
+const clips = new WeakMap();
+const clipState = (x) => {
+  let s = clips.get(x);
+  if (!s) clips.set(x, (s = { stack: [], box: [0, 0, W, H], pend: null, pure: true }));
+  return s;
+};
+const addClipRect = (x, a, b, w, h) => {
+  const s = clipState(x);
+  if (!s.pure) return;
+  const m = x.getTransform(),
+    at = (u, v) => [m.a * u + m.c * v + m.e, m.b * u + m.d * v + m.f],
+    pts = [at(a, b), at(a + w, b), at(a, b + h), at(a + w, b + h)],
+    box = [
+      Math.min(...pts.map((p) => p[0])),
+      Math.min(...pts.map((p) => p[1])),
+      Math.max(...pts.map((p) => p[0])),
+      Math.max(...pts.map((p) => p[1])),
+    ];
+  s.pend = s.pend
+    ? [Math.min(s.pend[0], box[0]), Math.min(s.pend[1], box[1]), Math.max(s.pend[2], box[2]), Math.max(s.pend[3], box[3])]
+    : box;
+};
 {
   const P = Object.getPrototypeOf(F.createCanvas(1, 1).getContext("2d")),
-    { fill, strokeText, fillRect, drawImage } = P;
+    { save, restore, beginPath, rect, roundRect, clip, moveTo, lineTo, arc, ellipse, fill, strokeText, fillRect, drawImage } = P;
   const word = (x, s, px, py, col, line) => {
     const w = x.measureText(s).width,
       back = x.textAlign === "center" ? w / 2 : x.textAlign === "right" ? w : 0;
     look(x, s, px - back, py, w, +/([\d.]+)px/.exec(x.font)[1], col, line);
+  };
+  P.save = function () {
+    const s = clipState(this);
+    s.stack.push([...s.box]);
+    return save.call(this);
+  };
+  P.restore = function () {
+    const s = clipState(this);
+    if (s.stack.length) s.box = s.stack.pop();
+    s.pend = null;
+    s.pure = true;
+    return restore.call(this);
+  };
+  P.beginPath = function () {
+    const s = clipState(this);
+    s.pend = null;
+    s.pure = true;
+    return beginPath.call(this);
+  };
+  P.rect = function (a, b, w, h) {
+    addClipRect(this, a, b, w, h);
+    return rect.call(this, a, b, w, h);
+  };
+  if (roundRect)
+    P.roundRect = function (a, b, w, h, ...q) {
+      addClipRect(this, a, b, w, h);
+      return roundRect.call(this, a, b, w, h, ...q);
+    };
+  for (const [k, fn] of [["moveTo", moveTo], ["lineTo", lineTo], ["arc", arc], ["ellipse", ellipse]])
+    if (fn)
+      P[k] = function (...q) {
+        const s = clipState(this);
+        s.pure = false;
+        s.pend = null;
+        return fn.apply(this, q);
+      };
+  P.clip = function (...q) {
+    const s = clipState(this);
+    if (!q.length && s.pure && s.pend)
+      s.box = [Math.max(s.box[0], s.pend[0]), Math.max(s.box[1], s.pend[1]), Math.min(s.box[2], s.pend[2]), Math.min(s.box[3], s.pend[3])];
+    return clip.apply(this, q);
   };
   P.fillText = function (s, px, py) {
     word(this, String(s), px, py, this.fillStyle);
@@ -69,7 +132,8 @@ function look(x, s, left, py, w, size, col, line) {
     X = box.map((p) => p[0]),
     Y = box.map((p) => p[1]);
   const [x0, x1, y0, y1] = [Math.min(...X), Math.max(...X), Math.min(...Y), Math.max(...Y)];
-  if (x1 < 0 || x0 > W || y1 < 0 || y0 > H) return;
+  const cb = x.canvas.width === W && x.canvas.height === H ? clipState(x).box : [0, 0, W, H];
+  if (x1 <= Math.max(0, cb[0]) + 1 || x0 >= Math.min(W, cb[2]) - 1 || y1 <= Math.max(0, cb[1]) + 1 || y0 >= Math.min(H, cb[3]) - 1) return;
   const px = size * Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)),
     k = px * PHONE;
   const p = {
@@ -82,6 +146,7 @@ function look(x, s, left, py, w, size, col, line) {
     px,
     k,
     col,
+    clip: [...cb],
     line: !!line,
     caption: F.K.captions.on,
     spot: (u, v) => at(left + w * u, py - size * (0.04 + 0.62 * v)),
@@ -96,8 +161,10 @@ function groupWords(list) {
   const out = [];
   for (const p of sorted) {
     const prev = out[out.length - 1];
+    const sameClip = !prev?.clip || !p.clip || prev.clip.every((v, i) => Math.abs(v - p.clip[i]) < 2);
     const sameRow =
       prev &&
+      sameClip &&
       Math.abs(p.y - prev.y) < Math.min(p.px, prev.px) * 0.35 &&
       Math.abs(p.px - prev.px) / Math.max(p.px, prev.px) < 0.2;
     const gap = prev ? p.x - prev.x1 : Infinity;
@@ -122,8 +189,9 @@ function groupWords(list) {
   return out;
 }
 function checkBounds(p) {
+  const cb = p.clip || [0, 0, W, H];
   const wrong =
-    p.x < -2 || p.x1 > W + 2 || p.y0 < -2 || p.y > H + 2
+    p.x < Math.max(0, cb[0]) - 2 || p.x1 > Math.min(W, cb[2]) + 2 || p.y0 < Math.max(0, cb[1]) - 2 || p.y > Math.min(H, cb[3]) + 2
       ? "cut by the edge"
       : p.k < SMALL
         ? `only ${p.k.toFixed(0)} px high on a phone`
@@ -218,6 +286,7 @@ function title() {
   const x = F.createCanvas(W, H).getContext("2d", { willReadFrequently: true });
   for (; t < F.film.seconds; t += STEP) {
     [words, grounds] = [[], []];
+    clips.delete(x);
     film.render(x, t);
     F.reset(x);
     if (words.length || grounds.length) {

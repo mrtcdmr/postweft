@@ -268,7 +268,7 @@ def peaks(x):  # true peak, four times oversampled
     return np.abs(signal.resample_poly(x, 4, 1)).reshape(-1, 4).max(1)
 
 
-def limiter(x, p, ceil=-1.6, look=0.004, rel=0.09):  # AAC and MP3 add up to half a dB, so the ceiling leaves room
+def limiter(x, p, ceil=-1.9, look=0.004, rel=0.09):  # AAC and MP3 add up to ~1.3 dB on dense transients, so leave room
     n, D = int(look * SR), 24
     g = minimum_filter1d(np.minimum(1, db(ceil) / np.maximum(p, 1e-9)), 2 * n + 1)
     r, y, o = np.exp(-D / (rel * SR)), 1.0, []
@@ -292,6 +292,9 @@ def finish(x, want=-14.5):  # one loudness (LUFS) for a whole piece -> the sound
     for _ in range(4):
         y, s = limiter(x * db(g), p * db(g))
         g += (want - lufs(y)) * 0.95
+    tp = true_peak(y)
+    if tp > -1.75:
+        y *= db(-1.8 - tp)
     return y, g, s
 
 
