@@ -48,6 +48,19 @@ if len(A) > 60:
         r, c = np.where(fixed)
         print(f"burnt in?    something stands still through all cuts around x {c.min() * W // w}–{c.max() * W // w}, y {r.min() * H // h}–{r.max() * H // h}")
 
+# are the colours right? The sheet shows some pictures as they are, and below them with "color": true
+sys.path.insert(0, str(Path(__file__).parent.parent))
+import clips
+import color
+from PIL import Image
+
+P = color.pictures(f, 0, long, clips.rgb(v, H)[0], 12, 200)
+m = color.measure(P)
+c = color.correct(m)
+shot = Path(out).with_name(Path(out).stem + "-color.png")
+Image.fromarray((np.concatenate([np.concatenate(list(q[:: max(1, len(q) // 6)][:6]), 1) for q in (P, color.apply(P, c))]) * 255).astype(np.uint8)).save(shot)
+print(f"colours      {color.words(m, c) + ' would help' if color.words(m, c) else 'nothing to correct'}: above as it is, below with \"color\": true: {shot}")
+
 raw = run("ffmpeg", "-v", "error", "-i", f, "-vn", "-af", "aresample=async=1:first_pts=0", "-f", "f32le", "-ac", "1", "-ar", "48000", "-")
 x = np.frombuffer(raw, np.float32).astype(float)
 if not len(x) or np.abs(x).max() < 1e-4:

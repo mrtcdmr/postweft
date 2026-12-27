@@ -37,17 +37,38 @@ def facts(name):  # what is known about a clip before it is taken apart
     fps = min(FILM["fps"], max(1, round(rate)))
     wide = min(int(c.get("width", max(s[0] for s in FILM["shapes"].values()))), w) // 2 * 2
     look = {k: c.get(k) for k in ("file", "from", "to", "width")}
+    if c.get("color"):  # like another clip: then that one counts too
+        other = FILM["clips"].get(c["color"]["like"]) if isinstance(c["color"], dict) else None
+        look["color"] = [c["color"], other and {k: other.get(k) for k in ("file", "from", "to")}]
     key = f"{json.dumps(look, sort_keys=True)} {FILM['fps']} {src.stat().st_size} {src.stat().st_mtime_ns}"
     size = dict(w=wide, h=round(h * wide / w / 2) * 2)
     return dict(src=src, a=a, b=b, long=long, fps=fps, count=round((b - a) * fps), key=key, tall=h, v=v, **size)
 
 
+def rgb(v, tall):  # the filter that turns a video into red, green and blue; is it HDR?
+    # phones film in HDR: without tone mapping such a video looks grey next to the drawn picture
+    hdr = v.get("color_transfer") in ("arib-std-b67", "smpte2084")
+    matrix = {"bt709": "bt709", "smpte170m": "bt601", "bt470bg": "bt601"}.get(v.get("color_space"), "bt709" if tall >= 720 else "bt601")
+    return "zscale=t=linear:npl=203,format=gbrpf32le,tonemap=mobius:desat=0,zscale=p=bt709:t=bt709:m=gbr:r=pc,format=gbrp," if hdr else f"scale=in_color_matrix={matrix}:out_range=pc,format=gbrp,", hdr
+
+
+@lru_cache
+def corrected(name):  # the filter for "color" of a clip, and what it does
+    want = FILM["clips"][name].get("color")
+    if not want:
+        return "", ""
+    import color
+
+    seen = lambda n: color.measure(color.pictures(facts(n)["src"], facts(n)["a"], facts(n)["b"], rgb(facts(n)["v"], facts(n)["tall"])[0]))
+    m = seen(name)
+    c = color.correct(m, seen(want["like"]) if isinstance(want, dict) else None)
+    return color.as_filter(c), f"; colours: {color.words(m, c) or 'nothing to correct'}"
+
+
 def pull(name, first, count):  # pictures [first, first + count) of a clip as files
     f, box = facts(name), ROOT / "build" / "clips" / name
-    # phones film in HDR: without tone mapping such a video looks grey next to the drawn picture
-    hdr = f["v"].get("color_transfer") in ("arib-std-b67", "smpte2084")
-    matrix = {"bt709": "bt709", "smpte170m": "bt601", "bt470bg": "bt601"}.get(f["v"].get("color_space"), "bt709" if f["tall"] >= 720 else "bt601")
-    light = "zscale=t=linear:npl=203,format=gbrpf32le,tonemap=mobius:desat=0,zscale=p=bt709:t=bt709:m=gbr:r=pc,format=gbrp," if hdr else f"scale=in_color_matrix={matrix}:out_range=pc,format=gbrp,"
+    light, hdr = rgb(f["v"], f["tall"])
+    light += corrected(name)[0]
     size = f"scale={f['w']}:-2:flags=lanczos:out_color_matrix=bt601:out_range=pc,format=yuvj444p"  # what JPEG expects
     t = f["a"] + first / f["fps"]
     s = max(0, t - 0.5)  # starts reading a little earlier: a picture right at the seek point can get lost
@@ -89,7 +110,7 @@ def take(name):  # a clip that plays: all of its pictures
     if not made:
         sys.exit(f"clip {name}: no pictures")
     note(name, len(made))
-    print(f"clip {name}: {len(made)} pictures, {f['fps']} a second, {f['w']} px wide, {size(made)}{hdr}")
+    print(f"clip {name}: {len(made)} pictures, {f['fps']} a second, {f['w']} px wide, {size(made)}{hdr}{corrected(name)[1]}")
 
 
 def fetch(name, wanted):  # a clip that speaks: only the pictures that the film needs
@@ -97,6 +118,7 @@ def fetch(name, wanted):  # a clip that speaks: only the pictures that the film 
     f = facts(name)
     if not there:
         note(name, f["count"])
+    corrected(name)  # once, before several of them are pulled at the same time
     lack = [i for i in sorted(wanted) if not (box / f"{i:05d}.jpg").exists()]
     if not lack:
         return
@@ -114,7 +136,7 @@ def fetch(name, wanted):  # a clip that speaks: only the pictures that the film 
             last = q
         elif last:
             shutil.copy2(last, q)
-    print(f"clip {name}: {len(lack)} new pictures, {f['fps']} a second, {f['w']} px wide, {size(box.glob('*.jpg'))}{hdr}")
+    print(f"clip {name}: {len(lack)} new pictures, {f['fps']} a second, {f['w']} px wide, {size(box.glob('*.jpg'))}{hdr}{corrected(name)[1]}")
 
 
 def sound(name, rate, filters=""):  # the sound of the whole recording, one channel; second 0 is second 0 of its picture

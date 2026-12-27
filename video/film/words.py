@@ -3,6 +3,8 @@
 
   python3 words.py transcript.json --take 1.mp3 --voice 1    a narration in narration/<language>/
   python3 make.py words talk transcript.json                 a recorded person: "talk" is a clip of film.json
+  python3 make.py words talk transcript.json --tight         the same without "um", "ııı" and dead air, the lines already
+                                                             one after the other
   python3 make.py words talk text.txt [FROM TO]              the same without a transcript: only the text is known
 
 transcript.json comes from any speech-to-text tool that gives every word a start and an end in seconds; every sentence
@@ -42,6 +44,106 @@ def sentences(words, pause):
             lines.append(now)
             now = []
     return lines
+
+
+UH = {  # sounds that mean nothing, by language; what could be a word there is not in it
+    "tr": r"ı+h*|e{2,}h*|e+h+|[ıeöa]h*m{2,}|ı+m+|h[ıi]?m{2,}|m{2,}|ö{2,}",
+    "en": r"u+h+m*|u+m+|e+r+m*|h+m+|m{2,}",
+    "de": r"ä+h+m*|ä+m+|ö+h+m*|e+h+m+|h+m+|m{2,}",
+    "fr": r"e+u+h+|h+e+u+|h+u+m+|h+m+|m{2,}",
+    "es": r"e+h+|e{2,}m*|h+m+|m{2,}",
+    "": r"u+h+m*|e+h+m+|ə+m*|h+m+|m{2,}",
+}
+PERHAPS = {  # often said for no reason, but sometimes needed: only shown
+    "tr": "şey|yani|işte|hani|falan|filan|e",
+    "en": "like|so|well|basically|actually|literally|right|you know|i mean|kind of|sort of",
+    "de": "also|halt|quasi|sozusagen|irgendwie|genau",
+    "fr": "donc|voilà|genre|du coup|en fait|ben|bah|quoi",
+    "es": "pues|bueno|o sea|este|entonces",
+}
+
+
+def plain(w, lang):  # "Iıı," -> "ııı"
+    if lang in ("tr", "az"):
+        w = w.replace("I", "ı").replace("İ", "i")
+    return re.sub(r"^\W+|\W+$", "", w.lower())
+
+
+def tight(words, clip, lang, pause):  # -> lines, what else their rows in the script need, and what was done, for people
+    import numpy as np
+    from clips import facts, level
+    from speech import voiced
+
+    e, _ = level(clip)
+    calm = lambda a, b: (round(a * 100) + int(np.argmin(e[max(0, round(a * 100)) : round(b * 100) + 1]))) / 100
+    uh = [w for w in words if re.fullmatch(UH.get(lang, UH[""]), plain(w[0], lang))]
+    keep = [w for w in words if w not in uh]
+    if not keep:
+        raise SystemExit("nothing but fillers in this transcript")
+    lines, cuts, other = [[keep[0]]], [], []
+    for a, b in zip(keep, keep[1:]):
+        (w, a0, end), (v, start, b1) = a, b
+        between = [q for q in uh if a[1] <= q[1] < b[1] + 0.01]
+        noise = bool(between)
+        if not noise and start - end <= pause:  # spoken in one go
+            lines[-1].append(b)
+            continue
+        for p, q in voiced(clip, end - 0.06, start + 0.06):  # what is heard between the two words
+            if any(k[1] < q and p < k[2] for k in between):
+                continue
+            if p < a[2] + 0.04 and q - a[2] <= 0.3 and q < b[1] - 0.04:
+                end = max(end, q)  # the word lasts longer than the tool thinks
+            elif q > b[1] - 0.04 and b[1] - p <= 0.25 and p > a[2] + 0.04:
+                start = min(start, p)  # begins earlier
+            elif q - p >= 0.15 and min(q, b[1]) - max(p, a[2]) >= 0.15:
+                other.append(f"{max(p, a[2]):.2f}–{min(q, b[1]):.2f} after \"{w}\"")
+                noise = True
+        if noise or start - end > pause:
+            lines[-1][-1], b = (w, lines[-1][-1][1], end), (v, start, b1)
+            cuts.append((start - end, w, noise))
+            lines.append([])
+        lines[-1].append(b)
+    w, a, b = lines[0][0]  # the very first and the very last word may be longer than the tool thinks, too
+    lines[0][0] = (w, min([a] + [p for p, q in voiced(clip, a - 0.25, a + 0.06) if q > a]), b)
+    w, a, b = lines[-1][-1]
+    lines[-1][-1] = (w, a, max([b] + [q for p, q in voiced(clip, b - 0.06, b + 0.3) if p < b + 0.04]))
+    k = 0
+    size = lambda l: l[-1][2] - l[0][1]
+    while k < len(cuts):  # a piece of less than 0.7 s flashes by: rather keep the pause next to it, if it is only a pause
+        if not cuts[k][2] and cuts[k][0] < 0.8 and min(size(lines[k]), size(lines[k + 1])) < 0.7:
+            lines[k : k + 2] = [lines[k] + lines[k + 1]]
+            del cuts[k]
+        else:
+            k += 1
+    more, at = [], 0.3  # the first word of a film comes at once
+    for l, before, after in zip(lines, [None, *cuts], [*cuts, None]):
+        row = {}
+        if before:
+            gap, w, noise = before
+            at += max(0.04, min(gap, 0.32 if w.rstrip("\"'”’»)")[-1:] in ".?!…" else 0.2 if w[-1:] in ",;:" else 0.13))
+            if noise:  # the cut lies where it is quietest between the word and the filler
+                row["head"] = round(l[0][1] - calm(l[0][1] - 0.1, l[0][1] + 0.03), 2)
+        if after and after[2]:
+            row["tail"] = round(calm(l[-1][2] - 0.04, l[-1][2] + 0.12) - l[-1][2], 2)
+        more.append(dict(at=round(at, 2), **row))
+        at += size(l)
+    f = facts(clip)
+    took = min(f["b"], words[-1][2]) - max(f["a"], words[0][1])
+    names = ", ".join(sorted({plain(w[0], lang) for w in uh}))
+    note = [f"{took:.1f} s of speech become {at - 0.3:.1f} s: {len(uh)} fillers left out{f' ({names})' if names else ''}, {len(cuts)} cuts"]
+    if other:
+        note.append(f"sounds that the transcript does not have are left out too; is one of them a word? {'  '.join(other[:20])}")
+    low, look = [plain(w[0], lang) for w in keep], []
+    for i in range(len(keep)):
+        near = lambda n: " ".join([w[0] for w in keep[max(0, i - 2) : i]] + ["[" + " ".join(w[0] for w in keep[i : i + n]) + "]"] + [w[0] for w in keep[i + n : i + n + 2]])
+        if i and low[i] == low[i - 1]:
+            look.append(f"{keep[i][1]:.2f} twice: {near(1)}")
+        look += [f"{keep[i][1]:.2f} {near(len(q.split()))}" for q in PERHAPS.get(lang, "").split("|") if q and low[i : i + len(q.split())] == q.split()]
+    if look:
+        note.append("where the sentence says the same without them, take these out of the lines too:\n    " + "\n    ".join(look[:40]))
+    if brief := [f"{r['at']:.2f}" for l, r in zip(lines, more) if size(l) < 0.7][:12]:
+        note.append(f"pieces shorter than 0.7 s in the film at {', '.join(brief)}: show something else there, or leave them out")
+    return lines, more, note
 
 
 def long(word):  # roughly how long a word takes: vowels carry it, a digit is a whole word
@@ -133,7 +235,8 @@ def main():
     p.add_argument("--take")
     p.add_argument("--clip")
     p.add_argument("--voice", default="1")
-    p.add_argument("--pause", type=float, default=0.7, help="a longer pause also ends a line")
+    p.add_argument("--pause", type=float, help="a longer pause also ends a line (0.7 s; 0.35 s with --tight)")
+    p.add_argument("--tight", action="store_true", help="leave out fillers, unknown sounds and dead air")
     a = p.parse_args()
     if bool(a.take) == bool(a.clip):
         p.error("--take for a narration or --clip for a recording")
@@ -144,17 +247,26 @@ def main():
             raise SystemExit("this transcript has no times for single words; ask the tool for them")
         if LOST:
             print(f"<< heard, but without a time, so not in the lines below: {', '.join(LOST)}", file=sys.stderr)
-        lines = sentences(words, a.pause)
+        lines, more = sentences(words, a.pause or 0.7), []
+        if a.tight:
+            from config import LANG
+
+            if not a.clip:
+                p.error("--tight is for a recorded person (--clip)")
+            lines, more, note = tight(words, a.clip, LANG, a.pause or 0.35)
+            print("\n".join(f"<< {n}" if i else n for i, n in enumerate(note)), file=sys.stderr)
+    elif a.tight:
+        raise SystemExit("--tight needs a transcript with word times: a text alone does not say where somebody says um")
     elif not a.clip:
         raise SystemExit("a narration needs a transcript with word times")
     else:
         from clips import facts
 
-        f, s = facts(a.clip), a.span or [None, None]
+        f, s, more = facts(a.clip), a.span or [None, None], []
         lines = listen(a.clip, [r.split() for r in re.split(r"[\n|]", text) if r.strip()], s[0] or f["a"], (s + [None])[1] or f["b"])
     who = dict(clip=a.clip) if a.clip else dict(voice=a.voice, take=a.take)
     rows = [
-        dict(id=f"{a.clip or a.voice}_{i + 1}", **who, at=round(l[0][1], 2), words="|".join(f"{w} {x:.2f} {y:.2f}" for w, x, y in l))
+        dict(id=f"{a.clip or a.voice}_{i + 1}", **who, at=round(l[0][1], 2), words="|".join(f"{w} {x:.2f} {y:.2f}" for w, x, y in l)) | (more[i] if more else {})
         for i, l in enumerate(lines)
     ]
     print("[\n" + ",\n".join("  " + json.dumps(r, ensure_ascii=False) for r in rows) + "\n]")

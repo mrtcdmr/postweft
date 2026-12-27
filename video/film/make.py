@@ -25,7 +25,8 @@
 For a film with a recorded person:
   python3 make.py recording talk.mov    the first look at a video in assets/: old cuts, pauses, noise, a sheet of pictures
   python3 make.py words talk FILE       where every word is, as lines for the script: FILE is a transcript with word times,
-                                        or a text with a new row wherever the speaker breathes
+                                        or a text with a new row wherever the speaker breathes. --tight (transcript only):
+                                        without "um", "ııı" and dead air, one line right after the other
   python3 make.py cutout                cuts the person out ("cutout": true); draft, picture and build do it by themselves
   python3 make.py strip 35.2 36.1       every single picture of the finished film between two seconds
 
@@ -343,6 +344,7 @@ def main():
     p.add_argument("--opening", default=next(iter(OPENINGS), ""))
     p.add_argument("-o")
     p.add_argument("--crop")
+    p.add_argument("--tight", action="store_true")
     p.add_argument("--host", default="127.0.0.1")
     p.add_argument("--port", type=int, default=0)
     a = p.parse_intermixed_args()
@@ -362,7 +364,7 @@ def main():
         if len(a.what) < 2 or a.what[0] not in FILM.get("clips", {}):
             sys.exit("which clip of film.json, which file? python3 make.py words talk text.txt")
         f = Path(a.what[1]).absolute()
-        run(sys.executable, "-B", ROOT / "words.py", f, *a.what[2:], "--clip", a.what[0], env=dict(FILM_LANG=a.lang))
+        run(sys.executable, "-B", ROOT / "words.py", f, *a.what[2:], "--clip", a.what[0], *["--tight"] * a.tight, env=dict(FILM_LANG=a.lang))
         return
     if a.step == "strip" and len(a.what) != 2:
         sys.exit("from when to when? python3 make.py strip 35.2 36.1")

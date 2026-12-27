@@ -108,6 +108,10 @@ test("a recorded speaker is edited by the script: pictures, jumps, voice, lips, 
   assert.ok(left <= 0 && up <= 0 && left + w >= 180 && up + h >= 320);
   assert.match(run(process.execPath, "-e", 'const F = require("./picture/base"); F.person(F.createCanvas(1, 1).getContext("2d"), 1);').stderr, /"talk" is not cut out yet: "cutout": true in film\.json, then python3 make\.py cutout/);
 
+  // closer at every second jump: before the jump at 2.96 as it is, after it larger
+  const punch = (at) => JSON.parse(run(process.execPath, "-e", `const F = require("./picture/base"), x = F.createCanvas(1, 1).getContext("2d"); F.talk(x, ${at}, { punch: 1.5 }); console.log(JSON.stringify(drawn.at(-1).slice(2)));`).stdout);
+  assert.deepEqual([punch(1), punch(3.5)], [[180, 320], [270, 480]]);
+
   // the finished film, put together from the plan, and what the check says about it
   py("sound/voice.py");
   py("-c", `import json, subprocess
@@ -147,6 +151,58 @@ test("word times come from a transcript, or from the text and the sound alone", 
   put("said.txt", "a\nb\nc\nd\ne\nf\ng\nh\ni\nj\nk\n");
   assert.match(run(python, "-B", "words.py", "said.txt", "--clip", "talk").stderr, /11 rows of text, but only \d+ stretches of speech .* join rows/);
   assert.match(run(python, "-B", "words.py", "said.txt", "--clip", "tolk").stderr, /film\.json has no clip "tolk"; it has: talk/);
+});
+
+test("a tight edit leaves out fillers, unknown sounds and dead air, and never cuts a word short", (t) => {
+  if (!ready) return t.skip("needs ffmpeg and ffprobe on PATH, and Python with numpy, scipy and pillow (set PYTHON)");
+  const { dir, put, run, py } = film(t);
+  mkdirSync(join(dir, "assets"), { recursive: true });
+  py("-c", RECORDING);
+  put("film.json", FILM);
+  const words = (...list) => list.map(([word, start, end]) => ({ word, start, end }));
+  // the tool has "two." end too early and "four" begin too late, hears an "Um," and misses what is said at 6.0-6.4
+  put("heard.json", { words: words(["One,", 1, 1.4], ["two.", 1.46, 1.7], ["Um,", 2.6, 3.1], ["four", 3.3, 3.6], ["six.", 6.46, 7]) });
+  const r = run(python, "-B", "words.py", "heard.json", "--clip", "talk", "--tight");
+  assert.equal(r.status, 0, r.stderr);
+  const lines = JSON.parse(r.stdout), times = lines.map((l) => l.words.split("|").map((w) => w.split(" ").map((v) => Number(v) || v)));
+  assert.deepEqual(times.map((l) => l.map((w) => w[0]).join(" ")), ["One, two.", "four", "six."]);
+  assert.ok(Math.abs(times[0][1][2] - 1.9) < 0.05 && Math.abs(times[1][0][1] - 3.16) < 0.06, `the ends of the words are heard, not believed: ${r.stdout}`);
+  assert.ok(lines[0].at === 0.3 && Math.abs(lines[1].at - 1.52) < 0.06 && lines[2].at - lines[1].at < 0.65, `one after the other: ${r.stdout}`);
+  assert.match(r.stderr, /6\.0 s of speech become 2\.\d s: 1 fillers left out \(um\), 2 cuts/);
+  assert.match(r.stderr, /is one of them a word\? (5\.99|6\.0\d)–6\.[34]\d after "four"/);
+  put("script/en.json", lines);
+  const said = py("timing.py");
+  assert.match(said, /the picture jumps at 1\.4\d, 2\.0\d s/);
+  assert.doesNotMatch(said, /in the middle of a sound/);
+  // what is a filler in one language is a word in another; doubtful words are only shown
+  put("heard.json", { words: words(["um", 1, 1.4], ["like", 1.46, 1.9], ["Three", 2.6, 3.1], ["four", 3.16, 3.6]) });
+  assert.match(run(python, "-B", "words.py", "heard.json", "--clip", "talk", "--tight").stderr, /take these out of the lines too:\n +1\.46 \[like\] Three four/);
+  put("film.json", { ...FILM, languages: ["de"] });
+  assert.match(run(python, "-B", "words.py", "heard.json", "--clip", "talk", "--tight").stdout, /"words": "um 1\.00 1\.40\|like/);
+});
+
+test("the colours of a recording are put right, gently, and two takes can be made alike", (t) => {
+  if (!ready) return t.skip("needs ffmpeg and ffprobe on PATH, and Python with numpy, scipy and pillow (set PYTHON)");
+  const { dir, put, run, py } = film(t);
+  mkdirSync(join(dir, "assets"), { recursive: true });
+  py("-c", RECORDING);
+  assert.equal(run("ffmpeg", "-v", "error", "-i", "assets/talk.mp4", "-vf", "format=gbrp,lutrgb=r=val*0.66:g=val*0.6:b=val*0.52", "-pix_fmt", "yuv420p", "-c:a", "copy", "assets/dark.mp4").status, 0);
+  const clip = (file, more) => ({ file, from: 0, to: 2, ...more });
+  put("film.json", { ...FILM, clips: { good: clip("talk.mp4"), dark: clip("dark.mp4"), better: clip("dark.mp4", { color: true }), alike: clip("dark.mp4", { color: { like: "good" } }) } });
+  put("script/en.json", []);
+  const out = py("clips.py");
+  assert.match(out, /clip better: 60 pictures, .*; colours: .*less red \(-\d%\).*more blue \(\+\d%\), lighter/);
+  assert.doesNotMatch(out, /clip (good|dark): .*colours/);
+  // the wall, a corner of it that nothing passes: red, green, blue
+  const wall = JSON.parse(py("-c", `import json, numpy as np
+from PIL import Image
+print(json.dumps({k: np.asarray(Image.open(f"build/clips/{k}/00030.jpg"))[:60, :60].reshape(-1, 3).mean(0).tolist() for k in ("good", "dark", "better", "alike")}))`));
+  const cast = ([r, g, b]) => (Math.max(r, g, b) - Math.min(r, g, b)) / Math.max(r, g, b);
+  assert.ok(cast(wall.dark) > 0.15 && cast(wall.better) < 0.09, JSON.stringify(wall));
+  assert.ok(wall.better[1] > wall.dark[1] * 1.1 && wall.better[1] < wall.good[1] * 1.1, `lighter, but not too much: ${JSON.stringify(wall)}`);
+  assert.ok(cast(wall.alike) < 0.06 && Math.abs(wall.alike[1] - wall.good[1]) < 12, JSON.stringify(wall));
+  assert.match(py("checks/recording.py", "assets/dark.mp4", "look.png"), /colours +less red .* would help: above as it is, below with "color": true: look-color\.png/);
+  assert.ok(existsSync(join(dir, "look-color.png")));
 });
 
 test("a cut-out person whose recording ends inside the picture is reported, and the checks learn where the face is", (t) => {

@@ -143,11 +143,13 @@ function person(x, t, o = {}) {
   x.restore();
   return at;
 }
-// o: x, y, w, h, r the frame and its round corners. The recording always fills the frame; zoom 1.3 comes closer to the face
+// o: punch 1.3 comes that much closer at every second jump, which makes a cut of it (less than 1.25 looks like a mistake);
+// x, y, w, h, r the frame and its round corners. The recording always fills the frame; zoom 1.3 comes closer to the face
 // by that much. size is the height of the face in pixels, equally large in every part ("cutout": "face" finds the faces);
 // smaller than it is when the recording just fills the frame it cannot get. up: where the face stands, 0 top … 1 bottom
-function talk(x, t, { x: X = 0, y: Y = 0, w = W, h = H, r = 0, zoom = 1, size, up = 0.4, tint, light } = {}) {
+function talk(x, t, { x: X = 0, y: Y = 0, w = W, h = H, r = 0, zoom = 1, punch, size, up = 0.4, tint, light } = {}) {
   need();
+  if (punch && jumps.filter((j) => j <= t + 1e-6).length % 2) zoom *= punch;
   const n = now(t);
   if (!n) return null;
   const c = info[plan.parts[n[0]].clip],
