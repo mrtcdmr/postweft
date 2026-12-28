@@ -10,7 +10,7 @@ Run a small brand's Instagram, Threads, Facebook Page, YouTube Shorts, TikTok an
 - **Video and carousels from HTML.** Vertical 1080x1920 videos and 1080x1350 carousel or image posts from simple
   HTML templates (`starter`, `explainer`, `carousel`). Includes visual storytelling helpers (`/_lib/story.js` for camera
   zooms, hand-drawn SVG sketch markers, CC0 Natural Earth maps and route arcs), built-in license-free music and SFX generators (`stamp`, `telex`, `marker`, `whoosh`, `pop`, `shutter`, `cut`),
-  voice-over from ElevenLabs, OpenAI, Gemini, Piper, Edge TTS or a local TTS, and word-by-word captions.
+  voice-over from ElevenLabs, OpenAI, Gemini, Piper, Ahenk, Edge TTS or a local TTS, and word-by-word captions.
 - **[Film studio](skill/postweft/references/promo-film.md).** Launch films drawn frame by frame, with their own score, several openings, a live preview in the
   browser and checks for pace, readable text and sync. When an idea needs them: 500 ready transitions, phones, parcels and letters with real depth, things that
   fall and are heard when they land, Lottie animations and a recorded orchestra. It also edits
@@ -216,8 +216,9 @@ need nothing else.
 ```
 
 A brand in two languages can use it for Turkish only: `"voices": { "en": "en-US-AndrewNeural", "tr": { "provider": "ahenk" } }`.
-The voice is a designed one, not a person, and its license (CC BY 4.0) asks for a credit where you use it. The installer
-prints the line.
+Now and then it swallows a word: listen to every line, and set another `seed` for another take. The voice is a designed
+one, not a person, and its license (CC BY 4.0) asks for a credit where you use it. The installer prints the line. The
+makers of the model it was built on have not said which recordings they trained it with.
 
 For Edge TTS, install the community CLI with `pipx install edge-tts` and make sure it is on your PATH.
 It sends the narration text to Microsoft Edge's online speech service. The build generates word-by-word

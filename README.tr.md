@@ -11,7 +11,7 @@ geçiş de yapabilirsin.
 - **HTML'den video ve kaydırmalı gönderi.** Basit HTML şablonlarından (`starter`, `explainer`, `carousel`) dikey 1080x1920 video ve 1080x1350 kaydırmalı
   (carousel) ya da tek görselli gönderi üretilir. El çizimi SVG vurgular, kamera yakınlaştırma ve harita rotaları (`/_lib/story.js` + `/_lib/world-110m.json`),
   telifsiz müzik ve ses efekti üreticisi (`stamp`, `telex`, `marker`, `whoosh`, `pop`, `shutter`, `cut`),
-  seslendirme (ElevenLabs, OpenAI, Gemini, Piper, Edge TTS ya da yerel program) ve kelime kelime altyazı içerir.
+  seslendirme (ElevenLabs, OpenAI, Gemini, Piper, Ahenk, Edge TTS ya da yerel program) ve kelime kelime altyazı içerir.
 - **[Film stüdyosu](skill/postweft/references/promo-film.md).** Kare kare çizilen, kendi müziği olan tanıtım filmleri; birkaç farklı açılış, tarayıcıda canlı
   önizleme ve tempo, okunaklılık, ses-görüntü uyumu denetimleri. Fikir isterse 500 hazır geçiş, gerçek derinliği olan telefon, kutu ve harfler, düşen ve
   yere değdiği an sesi çıkan eşyalar, Lottie animasyonları ve gerçek orkestra kayıtları.
@@ -193,8 +193,9 @@ altyazı için başka bir şey gerekmez.
 ```
 
 İki dilde yayın yapan bir marka yalnızca Türkçede kullanabilir: `"voices": { "en": "en-US-AndrewNeural", "tr": { "provider": "ahenk" } }`.
-Bu ses gerçek bir insana ait değildir, yapay olarak tasarlanmıştır. Lisansı (CC BY 4.0) kullandığın yerde kaynak
-göstermeni ister. Yazman gereken satırı kurulum en sonda ekrana yazar.
+Arada bir kelimeyi yuttuğu olur: her satırı dinle, başka bir okuyuş için `seed` sayısını değiştir. Bu ses gerçek bir
+insana ait değildir, yapay olarak tasarlanmıştır. Lisansı (CC BY 4.0) kullandığın yerde kaynak göstermeni ister. Yazman
+gereken satırı kurulum en sonda ekrana yazar. Üzerine kurulduğu modelin hangi kayıtlarla eğitildiği açıklanmamıştır.
 
 Edge TTS için topluluk aracını `pipx install edge-tts` ile kur. Araç seslendirme metnini Microsoft Edge'in çevrimiçi
 ses hizmetine gönderir. Video hazırlanırken kelime kelime altyazı üretilir. API anahtarı veya

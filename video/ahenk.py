@@ -30,9 +30,10 @@ Synthetic Speech and Alania Turkish Domain Text by PatientDesk AI, CC BY 4.0, an
 
 COMMIT = "a27c48e65cf4dcee553f52ede6aa3c8227c8586a"
 CODE = f"https://raw.githubusercontent.com/ozguradmin/ahenk-turkish-tts/{COMMIT}/"
-VOICE = "https://huggingface.co/ozgurguler/ahenk-cep-tr/resolve/main/onnx/"
+VOICE = "https://huggingface.co/ozgurguler/ahenk-cep-tr/resolve/f8782a9b237fee68587ce91ba802dfbb2f1513bb/onnx/"
+LIST = "24ccfee0f068e40f94c2bafc13941f59f7df9eac"  # the list of the voice's files, which has the fingerprints of all others
 KIND = "f16"  # 17 MB instead of 34, and it sounds the same
-FILES = {  # what the voice needs without PyTorch, with the fingerprint that Git gives the file
+FILES = {  # what the voice needs without PyTorch, with the fingerprint that Git gives a file
     "tts/small/web_pipeline.py": "d9072b8bc2306c414ce724fd17e8ee88c4328fc1",
     "site/py/ahenk_front.py": "15f9b4eb285afe01305726e449b85e791662fab6",
     "site/py/trnorm/__init__.py": "967fa5fa4f458b1af524dfdebf2c2f869d4e39af",
@@ -47,21 +48,26 @@ FILES = {  # what the voice needs without PyTorch, with the fingerprint that Git
 
 
 def download(url, right):  # right(data): is it the file it should be?
-    for wait in (1, 4, 0):
+    for wait in (2, 10, 40, 0):
         try:
             request = urllib.request.Request(url, headers={"User-Agent": "postweft"})
             data = urllib.request.urlopen(request, timeout=120, context=ssl.create_default_context()).read()
             break
         except OSError as e:
-            if not wait:
+            if not wait or getattr(e, "code", 500) in (401, 403, 404, 410):
                 sys.exit(f"ahenk: cannot get {url}: {e}")
+            print(f"ahenk: {e}. Trying again in {wait} s", file=sys.stderr)  # a busy site (429) asks for patience
             time.sleep(wait)
     if not right(data):
         sys.exit(f"ahenk: {url} is not the file it should be")
     return data
 
 
-def get(home, code=CODE, voice=VOICE):
+def git(data):  # the fingerprint that Git gives a file
+    return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
+
+
+def get(home, code=CODE, voice=VOICE, listed=LIST):
     def put(path, url, right):
         f = home / path
         if f.exists() and right(f.read_bytes()):
@@ -74,9 +80,9 @@ def get(home, code=CODE, voice=VOICE):
         return data
 
     for path, sha in FILES.items():
-        put("code/" + path, code + path, lambda d, sha=sha: hashlib.sha1(b"blob %d\0" % len(d) + d).hexdigest() == sha)
-    listed = json.loads(put("voice/ahenk-cep.json", voice + "ahenk-cep.json", lambda d: b'"files"' in d))
-    for kinds in listed["files"].values():
+        put("code/" + path, code + path, lambda d, sha=sha: git(d) == sha)
+    voices = json.loads(put("voice/ahenk-cep.json", voice + "ahenk-cep.json", lambda d: git(d) == listed))
+    for kinds in voices["files"].values():
         f = kinds.get(KIND) or kinds["fp32"]
         if not re.fullmatch(r"[\w.-]+\.onnx", f["file"]):
             sys.exit(f"ahenk: odd file name in the list of the voice: {f['file']}")

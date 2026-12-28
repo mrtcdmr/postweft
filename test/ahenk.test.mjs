@@ -96,21 +96,39 @@ here = Path(${JSON.stringify(dir)})
 (here / "from/text.f16.onnx").write_bytes(b"graph")
 put = lambda name, sha: (here / "from/ahenk-cep.json").write_text(json.dumps({"files": {"text": {"f16": {"file": name, "sha256": sha}}}}))
 ahenk.FILES = {"a.py": hashlib.sha1(b"blob 8\\0print(1)").hexdigest()}
-get = lambda to: ahenk.get(here / to, f"file://{here}/from/", f"file://{here}/from/")
+get = lambda to, listed=None: ahenk.get(here / to, f"file://{here}/from/", f"file://{here}/from/", listed or ahenk.git((here / "from/ahenk-cep.json").read_bytes()))
 put("text.f16.onnx", hashlib.sha256(b"graph").hexdigest())
 get("good")
 print(sorted(str(f.relative_to(here / "good")) for f in (here / "good").rglob("*.*")))
-for to, name, sha in (("changed", "text.f16.onnx", "0" * 64), ("outside", "../../x.onnx", "")):
+for to, name, sha, listed in (("changed", "text.f16.onnx", "0" * 64, None), ("outside", "../../x.onnx", "", None), ("another", "text.f16.onnx", "", ahenk.LIST)):
     put(name, sha)
     try:
-        get(to)
+        get(to, listed)
     except SystemExit as e:
-        print(e)`);
+        print(e)
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
+answers, waits, ahenk.time.sleep = [429, 503, 200, 404], [], lambda s: waits.append(s)
+class Site(BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(answers.pop(0)); self.end_headers(); self.wfile.write(b"voice")
+    log_message = lambda *a: None
+site = HTTPServer(("127.0.0.1", 0), Site)
+threading.Thread(target=site.serve_forever, daemon=True).start()
+url = f"http://127.0.0.1:{site.server_port}/a"
+print(ahenk.download(url, lambda d: d == b"voice"), waits)
+try:
+    ahenk.download(url, lambda d: True)
+except SystemExit as e:
+    print(e, waits)`);
   if (!out) return;
-  const [good, changed, outside] = out.trim().split("\n");
+  const [good, changed, outside, another, busy, gone] = out.trim().split("\n");
   assert.equal(good, "['code/a.py', 'voice/ahenk-cep.json', 'voice/text.f16.onnx']");
   assert.match(changed, /is not the file it should be/);
   assert.match(outside, /odd file name/);
+  assert.match(another, /ahenk-cep\.json is not the file it should be/, "nor another list of files than the one that was tried out");
+  assert.equal(busy, "b'voice' [2, 10]", "a busy site is asked again a little later");
+  assert.match(gone, /cannot get http\S+: HTTP Error 404: \S+ \S+ \[2, 10\]$/, "but not for a file that is not there");
 });
 
 test("compare-voices: every voice in turn, equally loud, with its name", (t) => {

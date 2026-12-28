@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Ahenk Cep, an open Turkish voice that speaks on this computer: bash video/install-ahenk.sh
-# About 170 MB in work/ahenk/, without PyTorch. See video/ahenk.py for the licences and the credit it needs.
+# About 150 MB in work/ahenk/, without PyTorch. See video/ahenk.py for the licences and the credit it needs.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
