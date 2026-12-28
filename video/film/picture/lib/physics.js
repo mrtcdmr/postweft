@@ -122,4 +122,43 @@ async function ready(at) {
   }
   for (const o of all.values()) if (!o.way) work(o, at, engine);
 }
-module.exports = { physics, ready, all };
+// a ball that lands when it should: on a beat, on a word. points: [[second, x, y, id], …], where its middle is when it hits
+// something; the first one is where it comes from. Between them it flies as gravity wants it, so no engine is needed.
+// At the top of a scene file:
+//   const ball = F.bounce("ball", [[0, 250, 130], [0.5, 300, 640, "string"], [1, 760, 880, "bar"], ["turn", 330, 1130]], { r: 34, gravity: 3000 })
+// ball(t) → { x, y, turn, n: number of the last point it has hit, since: seconds since then }. ball.stands has, for every point
+// but the first, { n, t, x, y, turn, force 0…1, id }: there a string, a bar or a word has to be, turned like that, to send the
+// ball to the next one. After the last point it stays there. The score: for h, n in zip(hits("ball"), ["A4", "D5", "F#5"]): …
+function bounce(name, points, { r = 30, gravity = 2600 } = {}) {
+  if (all.has(name)) throw new Error(`bounce: "${name}" is there twice`);
+  if (!(points?.length > 1)) throw new Error(`bounce "${name}" needs at least two points: [[second, x, y], …]`);
+  const way = points.slice(1).map(([t, x, y], i) => {
+      const [t0, x0, y0] = points[i],
+        d = t - t0;
+      if (!(d > 0)) throw new Error(`bounce "${name}": point ${i + 1} (${t} s) is not later than the one before it`);
+      return { t0, x0, y0, d, vx: (x - x0) / d, vy: (y - y0) / d - (gravity * d) / 2 };
+    }),
+    stands = way.map(({ d, vx, vy }, i) => {
+      const [t, x, y] = points[i + 1],
+        next = way[i + 1] || { vx: 0, vy: 0 },
+        [dx, dy] = [next.vx - vx, next.vy - vy - gravity * d], // the push it gets there comes straight out of what it hits
+        l = Math.hypot(dx, dy) || 1;
+      return { n: i + 1, t, x: x - (dx / l) * r, y: y - (dy / l) * r, turn: Math.atan2(dy, dx) + Math.PI / 2, force: l, id: points[i + 1][3] };
+    }),
+    most = Math.max(...stands.map((s) => s.force));
+  for (const s of stands) s.force /= most;
+  const rolled = way.reduce((a, w) => [...a, a.at(-1) + (w.vx * w.d) / r], [0]);
+  const at = (t) => {
+    let i = way.findLastIndex((w) => t >= w.t0);
+    const end = points.at(-1);
+    if (t >= end[0]) return { x: end[1], y: end[2], turn: rolled.at(-1), n: way.length, since: t - end[0] };
+    i = Math.max(0, i);
+    const { t0, x0, y0, vx, vy } = way[i],
+      u = t - t0;
+    return { x: x0 + vx * u, y: y0 + vy * u + (gravity * u * u) / 2, turn: rolled[i] + (vx * u) / r, n: i, since: u };
+  };
+  at.stands = stands;
+  all.set(name, { way: true, hits: stands.map(({ n, t, x, y, force, id }) => ({ t, force, x, y, i: n, id })) });
+  return at;
+}
+module.exports = { physics, ready, all, bounce };

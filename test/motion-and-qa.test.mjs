@@ -167,6 +167,18 @@ np.save(BUILD / "sfx.npy", sfx.astype(np.float32)); wav(BUILD / "mix.wav", sfx +
     run("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "color=black:s=36x64:r=50:d=2", "-f", "lavfi", "-i", "color=white:s=36x64:r=50:d=2", "-i", "build/en/mix.wav", "-filter_complex", "[0][1]concat=n=2[v]", "-map", "[v]", "-map", "2", "-pix_fmt", "yuv420p", "film.mp4"]);
     const [, off] = /hit at 2\.000: sound ([+-]\d+) ms/.exec(run(python, ["-B", "checks/master.py", join(dir, "film.mp4")]));
     assert.ok(Math.abs(off) <= 5, `the knock is on the mark, but the check says ${off} ms`);
+
+    // how much brighter every frame is than the one before it, from frame 97 on; frame 100 is the mark
+    const picture = (steps) => {
+      let v = 20;
+      const frames = Buffer.concat(Array.from({ length: 200 }, (_, i) => Buffer.alloc(36 * 64, (v += steps[i - 97] || 0))));
+      writeFileSync(join(dir, "frames.raw"), frames);
+      run("ffmpeg", ["-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "gray", "-s", "36x64", "-r", "50", "-i", "frames.raw", "-i", "build/en/mix.wav", "-c:v", "libx264", "-crf", "1", "-pix_fmt", "yuv420p", "-c:a", "aac", "film.mp4"]);
+      return /hit at 2\.000: .*/.exec(run(python, ["-B", "checks/master.py", join(dir, "film.mp4")]))[0];
+    };
+    assert.match(picture([0, 0, 0, 0, 10, 12, 16, 18, 20, 21, 21]), /picture \+20 ms$/, "it opens with the hit and goes on opening: the opening counts");
+    assert.match(picture([0, 0, 0, 0, 1, 1, 2, 3, 5, 7, 8, 9]), /picture \+\d\d+ ms {2}<< more than 50 ms apart/, "one that begins gently comes too late");
+    assert.match(picture([14, 14, 14, 30]), /picture \+0 ms$/, "a stamp that comes down fast hits when it stops, not when it starts");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

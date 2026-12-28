@@ -10,7 +10,8 @@ const { W, H, TALL } = F,
   UI = F.CLEAR; // the part that the apps leave free
 let t = 0,
   words = [], // the words of this frame
-  grounds = []; // large pictures and rectangles that almost fill it
+  grounds = [], // large pictures and rectangles that almost fill it
+  sheets = []; // where every large picture lies: a ground can be laid from several sheets of the same one
 const seen = [];
 const note = (row, s, wrong, least = STEP) => {
   // Split disjoint occurrences into separate intervals instead of merging 5s and 35s into 5–35s!
@@ -108,7 +109,7 @@ const addClipRect = (x, a, b, w, h) => {
   };
   P.drawImage = function (c, ...q) {
     const [a, b, w = c.width, h = c.height] = q.length > 4 ? q.slice(4) : q;
-    ground(this, a, b, w, h);
+    ground(this, a, b, w, h, c);
     return drawImage.call(this, c, ...q);
   };
 }
@@ -224,11 +225,16 @@ function behind(p, d) {
   else if (other > 0.2 && near(2.6) > 0.12) note("text", `"${p.s}"`, "lies half over another thing", 0.5);
 }
 // a ground that nearly fills the picture but not quite: the world ends there
-function ground(x, a, b, w, h) {
+function ground(x, a, b, w, h, image) {
   if (x.canvas.width !== W || x.canvas.height !== H || x.globalAlpha < 0.9) return;
   const m = x.getTransform(),
     d = m.a * m.d - m.b * m.c;
   if (Math.abs(w * h * d) < W * H * 0.7) return;
+  if (image) {
+    const at = [[a, b], [a + w, b], [a, b + h], [a + w, b + h]].map(([u, v]) => [m.a * u + m.c * v + m.e, m.b * u + m.d * v + m.f]),
+      [X, Y] = [0, 1].map((k) => at.map((p) => p[k]));
+    sheets.push({ image, l: Math.min(...X), r: Math.max(...X), t: Math.min(...Y), b: Math.max(...Y) });
+  }
   const gap = { left: 0, right: 0, top: 0, bottom: 0 };
   for (let i = 0; i <= 4; i++)
     for (const [side, u, v] of [["left", 0, (H * i) / 4], ["right", W, (H * i) / 4], ["top", (W * i) / 4, 0], ["bottom", (W * i) / 4, H]]) {
@@ -239,15 +245,17 @@ function ground(x, a, b, w, h) {
       gap[side] = Math.max(gap[side], far);
     }
   const max = Math.max(...Object.values(gap));
-  if (max > 2 && max < Math.max(W, H) * 0.08) grounds.push(gap);
+  if (max > 2 && max < Math.max(W, H) * 0.08) grounds.push({ gap, image });
 }
-function edges(gap, d) {
+function edges({ gap, image }, d) {
+  const goes = (u, v) => sheets.some((s) => s.image === image && u >= s.l && u <= s.r && v >= s.t && v <= s.b), // on with the next sheet
+    middle = { left: [1, H / 2], right: [W - 1, H / 2], top: [W / 2, 1], bottom: [W / 2, H - 1] };
   const pixel = (u, v) => {
     const k = (Math.min(H - 1, Math.max(0, Math.round(v))) * W + Math.min(W - 1, Math.max(0, Math.round(u)))) * 4;
     return [d[k], d[k + 1], d[k + 2]];
   };
   const open = Object.keys(gap).filter((side) => {
-    if (gap[side] <= 2) return false;
+    if (gap[side] <= 2 || (image && goes(...middle[side]))) return false;
     let n = 0; // is there really a border to be seen? Something in front may hide it
     for (let i = 1; i < 24; i++) {
       const s = i / 24,
@@ -282,7 +290,7 @@ function title() {
   await F.load();
   const x = F.createCanvas(W, H).getContext("2d", { willReadFrequently: true });
   for (; t < F.film.seconds; t += STEP) {
-    [words, grounds] = [[], []];
+    [words, grounds, sheets] = [[], [], []];
     clips.delete(x);
     film.render(x, t);
     F.reset(x);

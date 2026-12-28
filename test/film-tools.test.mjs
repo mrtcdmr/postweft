@@ -140,7 +140,38 @@ test("what falls is looked up by time, and every hit reaches the sound: second, 
   if (!python) return;
   const py = spawnSync(existsSync(python) ? join(process.cwd(), python) : python, ["-B", "-c", "from dsp import *\nh = hits('ball')\nprint(round(h[0].t, 1), round(h[0].db, 1), h[0].pan, h[0].id, h[1].db < -1)\nhits('stone')"], { cwd: join(dir, "sound"), encoding: "utf8", env: { ...process.env, FILM_LANG: "en" } });
   assert.match(py.stdout, /^2\.0 0\.0 -0\.5 big (True|False)/, py.stderr);
-  assert.match(py.stderr, /no scene has F\.physics\('stone'\); there are: ball, back/);
+  assert.match(py.stderr, /no scene has an F\.physics or F\.bounce with the name 'stone'; there are: ball, back/);
+});
+
+test("a ball that lands on the beat: it is there in time, and what it hits stands the way that sends it on", (t) => {
+  const { dir, js, put } = kit(t, { "picture/film.js": `
+    const F = require("./base");
+    const ball = F.bounce("ball", [[0.5, 20, 10], ["drop", 60, 90, "string"], ["drop+0.5", 10, 130, "bar"], [2, 80, 150]], { r: 10, gravity: 800 });
+    module.exports = { ball, render() {} };` });
+  const r = js(`
+    const F = require("./picture/base"), { ball } = require("./picture/film"), e = 1e-4;
+    const speed = (t) => { const [a, b] = [ball(t - e), ball(t + e)]; return [(b.x - a.x) / 2 / e, (b.y - a.y) / 2 / e]; };
+    const kick = ball.stands.slice(0, 2).map((s) => { const [a, b] = [speed(s.t - 2 * e), speed(s.t + 2 * e)]; return [b[0] - a[0], b[1] - a[1]]; });
+    F.load().then(() => console.log(JSON.stringify({ kick, stands: ball.stands, there: [0.5, 1, 1.5, 2, 9].map((t) => { const b = ball(t); return [b.x, b.y, b.n]; }), before: ball(0.2),
+      fall: speed(1.4)[1] - speed(1.1)[1], since: ball(1.75).since, end: ball(9).turn - ball(2).turn,
+      wrong: [${failing('F.bounce("ball", [[0, 1, 1], [1, 2, 2]])')}, ${failing('F.bounce("late", [[1, 0, 0], [1, 5, 5]])')}, ${failing('F.bounce("one", [[1, 0, 0]])')}] })));`);
+  assert.deepEqual(r.there.map((p) => p.map((v) => Math.round(v * 100) / 100)), [[20, 10, 0], [60, 90, 1], [10, 130, 2], [80, 150, 3], [80, 150, 3]], "exactly there when the beat falls, and it stays where it ends");
+  assert.ok(Math.abs(r.fall - 240) < 1, "in between it falls as everything falls: 0.3 s of 800");
+  assert.ok(Math.abs(r.since - 0.25) < 1e-9 && r.end === 0);
+  r.stands.slice(0, 2).forEach((s, i) => {
+    const [x, y] = r.kick[i], l = Math.hypot(x, y);
+    assert.ok(Math.abs(Math.cos(s.turn) * x + Math.sin(s.turn) * y) < l * 0.01, "the push comes straight out of what it hits");
+    assert.ok(y < 0 && Math.abs(Math.hypot(s.x - r.there[i + 1][0], s.y - r.there[i + 1][1]) - 10) < 1e-6 && s.y > r.there[i + 1][1], "which is one radius away, under the ball");
+  });
+  assert.deepEqual(r.stands.map((s) => [s.n, s.t, s.id || ""]), [[1, 1, "string"], [2, 1.5, "bar"], [3, 2, ""]]);
+  assert.equal(Math.max(...r.stands.map((s) => s.force)), 1);
+  assert.match(r.wrong.join("\n"), /"ball" is there twice[^]*"late": point 1 \(1 s\) is not later[^]*"one" needs at least two points/);
+
+  const q = spawnSync(process.execPath, ["picture/hits.js"], { cwd: dir, encoding: "utf8", env: { ...process.env, FILM_SHAPE: "tall" } });
+  assert.match(q.stdout, /ball: 3 hits from 1 to 2 s/, q.stderr);
+  const [a, b] = JSON.parse(readFileSync(join(dir, "build/en/hits.json"), "utf8")).ball;
+  assert.deepEqual([a.t, a.id, a.i, b.t, b.id, b.i], [1, "string", 1, 1.5, "bar", 2]);
+  assert.ok(a.y > 90 && a.y <= 100 && a.x > 50 && a.x < 70, "the score hears where it was");
 });
 
 test("a Lottie animation keeps its tempo, takes the colours of the film and says which ones it has", (t) => {
@@ -161,6 +192,21 @@ test("a Lottie animation keeps its tempo, takes the colours of the film and says
   assert.match(r.wrong[1], /download the animation as "Lottie JSON"/);
   assert.match(r.wrong[2], /is not a Lottie animation/);
   assert.match(r.wrong[3], /gone\.json is not in assets/);
+});
+
+test("a ground may be laid from several sheets; one that ends inside the picture is reported", (t) => {
+  // the pattern of a sheet is lively, as paper is: only the next sheet of the same picture tells that the ground goes on
+  const scene = (more) => `
+    const F = require("./base"), sheet = F.createCanvas(F.W, F.H), y = sheet.getContext("2d");
+    for (let j = 0; j < F.H; j += 2) for (const [k, c] of [[0, "#202020"], [1, "#e0e0e0"]]) { y.fillStyle = c; y.fillRect(0, j + k, F.W, 1); }
+    module.exports = { render(x) { x.fillStyle = "#808080"; x.fillRect(0, 0, F.W, F.H); for (const v of ${more}) { x.save(); x.translate(0, v); x.drawImage(sheet, 0, 0); x.restore(); } } };`;
+  const { dir, put } = kit(t, { "picture/film.js": scene("[-10]") });
+  cpSync("video/film/checks", join(dir, "checks"), { recursive: true });
+  put("node_modules/@napi-rs/canvas/index.js", `${CANVAS}\nObject.assign(Object.getPrototypeOf(new Canvas(1, 1).getContext()), { fill() {}, fillText() {}, strokeText() {}, getImageData() { const c = this.canvas; return { data: c.px }; } });`);
+  const look = () => { const r = spawnSync(process.execPath, ["checks/text.js", "3"], { cwd: dir, encoding: "utf8", env: { ...process.env, FILM_SHAPE: "tall" } }); assert.equal(r.status, 0, r.stderr); return r.stdout; };
+  assert.match(look(), /ground .*<< ends inside the picture \(bottom\)/);
+  put("picture/film.js", scene("[-10, 182]"));
+  assert.match(look(), /ground +reaches past the frame everywhere/);
 });
 
 test("mistakes with depth are named, and make.py knows what it can add", (t) => {

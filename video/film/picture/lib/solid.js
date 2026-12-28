@@ -29,7 +29,8 @@ function shapes({ text, role = "head", size, weight = 700, ls, file, h, ...s }) 
   };
 }
 // o: look "flat" (even tones, for a drawn world), light [x, y, z] from where, sun its colour, fov 26 (more: closer),
-// shadow { a, col, soft, gap: how far behind them the wall is } or { floor: y, a, col, soft } or null
+// shadow { a, col, soft, gap: how far behind them the wall is } or { floor: y, a, col, soft } or null. Where things turn over
+// or come and go, give the wall a place of its own, { wall: -60 }, or it moves with them and the shadows jump
 function three(x, things, o = {}) {
   const pics = [],
     pack = (v) => {

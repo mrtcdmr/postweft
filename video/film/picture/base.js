@@ -214,7 +214,8 @@ function seen(x) {
 }
 // draws the scenes that are on at second t, later ones on top. A scene with `through: "InkBleed", over: 0.9` does not cut in:
 // for 0.9 seconds a transition turns the picture so far into it. The scene before it has to run on until then.
-// `with` holds the settings of the transition, `ease` how it runs: { through: "BrushWipe", with: { strokes: 3 }, ease: F.E.ioC }
+// `with` holds the settings of the transition, `ease` how it runs: { through: "BrushWipe", with: { strokes: 3 }, ease: F.E.ioC }.
+// It begins gently; on a hit in the sound take F.E.outQ, or the picture comes too late
 const checked = new WeakSet();
 function play(x, t, scenes) {
   const on = scenes.filter((s) => t >= s.from && t < s.to),
@@ -291,6 +292,7 @@ module.exports = {
   three: solid.three,
   lottie,
   physics: Object.assign(falling.physics, { all: falling.all }),
+  bounce: (name, points, o) => falling.bounce(name, points.map(([t, ...p]) => [at(t), ...p]), o),
   gpu,
   shot,
   view,

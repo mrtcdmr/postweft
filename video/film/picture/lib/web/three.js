@@ -355,7 +355,7 @@ export async function draw({ things, o, own, w: W, h: H }, pics) {
   renderer.toneMapping = flat ? T.NoToneMapping : T.NeutralToneMapping;
   scene.add(new T.AmbientLight("#ffffff", flat ? 1.6 : 0.35));
   const sun = new T.DirectionalLight(o.sun || "#ffffff", flat ? 1.96 : 2),
-    { gap = big * 0.03, floor, col = "#000000", a = 0.28, soft = 26 } = o.shadow || {},
+    { gap = big * 0.03, wall, floor, col = "#000000", a = 0.28, soft = 26 } = o.shadow || {},
     edges = corners(size);
   size.getCenter(sun.target.position);
   sun.position.set(...(o.light || [-0.5, 0.8, 1.2])).normalize().multiplyScalar(big * 2).add(sun.target.position);
@@ -377,7 +377,7 @@ export async function draw({ things, o, own, w: W, h: H }, pics) {
     if (floor !== undefined) {
       ground.rotation.x = -Math.PI / 2;
       ground.position.y = H / 2 - floor;
-    } else ground.position.z = size.min.z - gap; // a wall behind everything
+    } else ground.position.z = wall ?? size.min.z - gap; // a wall behind everything
     scene.add(ground);
     const ray = sun.target.position.clone().sub(sun.position).normalize(),
       n = floor !== undefined ? "y" : "z";

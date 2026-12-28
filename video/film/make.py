@@ -36,6 +36,7 @@ Without options the first language, the first shape and the first opening of fil
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -283,7 +284,7 @@ def preview(versions, host, port):
 
 
 def falls():  # does a scene work with things that fall?
-    return any("F.physics(" in f.read_text(encoding="utf-8") for d in ("", "scenes") for f in (PIC / d).glob("*.js"))
+    return any(re.search(r"F\.(physics|bounce)\(", f.read_text(encoding="utf-8")) for d in ("", "scenes") for f in (PIC / d).glob("*.js"))
 
 
 def have(name):  # is this npm package there, here or in a folder above?

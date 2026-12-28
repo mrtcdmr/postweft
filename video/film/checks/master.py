@@ -60,7 +60,8 @@ def onset(t):  # the hit near t; a beat of the score may stand right next to it,
     return hit[2], hit[1]
 
 
-def jump(t, r=0.12):  # the strongest change of picture near t
+def jump(t, heard, r=0.12):  # the strongest change of picture near t; or the one with which it sets in all at once, if that
+    # is closer to what is heard: paper that tears opens with the hit and goes on opening
     n = max(0, round((t - r) * FPS))
     c = [
         "ffmpeg",
@@ -78,12 +79,15 @@ def jump(t, r=0.12):  # the strongest change of picture near t
         run(*c, "-vf", f"scale={w}:{h}:flags=area", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"), np.uint8
     )
     d = np.abs(np.diff(A.reshape(-1, h, w, 3).astype(float), axis=0)).mean((1, 2, 3))
-    return (n + 1 + int(d.argmax())) / FPS, d.max() / (np.median(d) + 0.05)
+    k = int(d.argmax())
+    first = next((i for i in range(1, k) if d[i] > 0.4 * d[k] and d[i] > 3 * (np.median(d[:i]) + 0.05)), k)
+    return min(((n + 1 + i) / FPS for i in (k, first)), key=lambda q: abs(q - heard)), d[k] / (np.median(d) + 0.05)
 
 
 for name in FILM.get("sync", []):
     t = at(name)
-    (s, sk), (q, qk) = onset(t), jump(t)
+    s, sk = onset(t)
+    q, qk = jump(t, s)
     weak = [n for n, k in (("sound", sk), ("picture", qk)) if k < 1.6]
     note = (
         f"  << no clear hit in the {' and '.join(weak)}"
