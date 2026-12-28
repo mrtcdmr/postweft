@@ -76,9 +76,9 @@ A user click on **Approve and queue** schedules the shown post. Check the queue 
 
 ## Making a video
 
-For **flagship product launch films, trailers, or bespoke multi-scene brand videos** (where the viewer experiences the product's promise with custom procedural music, SFX, 60 fps canvas rendering, phone-readability checks, and redesigned wide+tall layouts), read [references/promo-film.md](references/promo-film.md) and start from `cp -r video/film work/<product>-film` (`python3 make.py setup`, `still`, `sound`, `picture`, `master`, `check`, `cover`, `build`).
+For **flagship product launch films, trailers, or bespoke multi-scene brand videos** (where the viewer experiences the product's promise with custom procedural music, SFX, 60 fps canvas rendering, phone-readability checks, and redesigned wide+tall layouts), read [references/promo-film.md](references/promo-film.md) and start from `cp -r video/film work/<product>-film` (`python3 make.py setup`, `still`, `preview`, `draft`, `sound`, `build`, `check`). Its section 4d says when ready transitions, things with depth (a phone with the real screen, a parcel, letters), falling things, Lottie files and a recorded orchestra earn their place.
 
-For **a recording of somebody who speaks** (“make this video of my friend interesting”, “cut the pauses and add captions”), read [references/recorded-person.md](references/recorded-person.md). The same studio finds old cuts and pauses, edits the recording by its words, cuts the person out of the room when the idea needs it, cleans the voice and adds captions. Nothing is uploaded, and face, voice and speed stay as they are.
+For **a recording of somebody who speaks** (“make this video of my friend interesting”, “cut the pauses and add captions”), read [references/recorded-person.md](references/recorded-person.md). The same studio finds old cuts and pauses, edits the recording by its words (without "um" and dead air, if wanted), puts pale or yellowish colours right, cuts the person out of the room when the idea needs it, cleans the voice and adds captions. Nothing is uploaded, and face, voice and speed stay as they are.
 
 For **daily short-form Reels, Shorts, TikToks, and explainers**:
 

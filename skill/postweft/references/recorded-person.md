@@ -14,6 +14,7 @@ A drawn teapot does not have to live with the film afterwards. A person does.
 | Change background, light, colours | Change the face, the body, the age, the expression |
 | Put them on a stage that is plainly drawn | Show them in a real place, at an event or next to somebody where they were not |
 | Lower the hiss, lift a word that falls away | Cut and join sentences so that they mean something else |
+| Leave out "um", breaths and dead air | Leave out a hesitation that says something: a pause before a hard word is part of it |
 
 - **Joke with the person, never about them.** A slip of the tongue or a half-closed eye is not material. The scene, an object or the timing is funny; the person stays in charge.
 - Nothing passes in front of the face or chest, and nothing falls on them.
@@ -68,6 +69,8 @@ An order that worked for a list of seven items in 52 seconds: title and promise 
 python3 make.py words talk transcript.json    # or talk.txt; prints lines for script/<lang>.json
 ```
 
+With `--tight` (transcript only) the lines come out already cut: without "um" or "ııı", without dead air, one right after the other. It lists what it left out and names repeated or doubtful words, but does not cut those: listen, or ask. Tight is for tips and announcements; a story needs its pauses (`--pause 0.6` leaves more).
+
 A transcript is any JSON with a list of words and their start and end. Correct words that were heard wrongly, leave the times alone. With text alone the beginning and end of every row are measured, but the words inside a row are estimated: good enough for captions that light up, not for a cut in the middle of a row.
 
 ## 5. Editing
@@ -87,7 +90,7 @@ A transcript is any JSON with a list of words and their start and end. Correct w
 
 | Cover | Mind |
 |---|---|
-| A cut | The face gets at least a quarter larger or smaller, or clearly moves. Half a difference looks like a stutter |
+| A cut | The face gets at least a quarter larger or smaller, or clearly moves. Half a difference looks like a stutter. `F.talk(x, t, { punch: 1.3 })` does that at every second jump |
 | Something that passes in front or closes | Change on the frame on which it hides everything |
 | A new set, a turning stage | On the same frame |
 | Another picture (object, screen, text) | The voice goes on without the person, for at least one second |
@@ -102,11 +105,12 @@ There is only one of them in any frame: a dissolve between two takes shows the p
 const F = require("../base");
 const { H, K, L, TALL } = F;
 module.exports = (x, t) => {
-  const near = F.jumps.filter((j) => j <= t).length % 2; // the framing changes at every jump, which makes it a cut
-  F.talk(x, t, { zoom: near ? 1.3 : 1, up: 0.4 });
+  F.talk(x, t, { punch: 1.3, up: 0.4 }); // closer at every second jump, which makes it a cut
   K.captions(x, t, L, { y: H * (TALL ? 0.72 : 0.82), col: "#fff", hl: "#ffd23f", box: "#111" }); // a few words at a time
 };
 ```
+
+**Pale, dark or yellowish?** `"color": true` at the clip in `film.json` puts light and colours right, gently; a good recording hardly changes. `"color": { "like": "other" }` makes it match another clip, for two takes in one film. `make.py recording` prints a `colours` row and shows before and after in `…-color.png`: look at the skin. It corrects the camera, not the person.
 
 `F.person(x, t, { x, y, size })` places the cut-out person by the middle and the height of the face:
 
@@ -131,7 +135,7 @@ In both cases captions stay off the face and out of the apps' buttons, they chan
 Tell the user:
 
 1. The words on the screen that you wrote, and the sentences you left out.
-2. That face, voice and speed are untouched, and what did change (background, pauses, hiss).
+2. That face, voice and speed are untouched, and what did change (background, pauses, left-out "um"s, colours, hiss).
 3. What you measured and that you did not listen, if that is so.
 4. **That the person in it should see the film before anybody else does.**
 

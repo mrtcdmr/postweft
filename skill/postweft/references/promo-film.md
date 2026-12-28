@@ -13,6 +13,7 @@ cp -r video/film work/<product>-film
 cd work/<product>-film
 python3 make.py setup      # installs Node/Python packages and Google Fonts from film.json
 python3 make.py still 1    # renders a test frame
+python3 make.py preview    # the film in a browser; every file you save shows up by itself
 ```
 
 Requires Node 20+, Python 3.11+, FFmpeg (`libx264`), and visual inspection of generated frames.
@@ -38,7 +39,7 @@ The strongest film lets the product's problem happen **to the film itself**, the
 - Avoid: *"Tired of X? Meet Y!"*, opening with a logo, bulleted feature lists, *"game-changer"*, *"not just a tool, a companion"*, or cramming two ideas into one film.
 - Structure (15s / 30s / 60s): **Hook** (something unexpected in the first 2s, no product name) → **World** (viewer feels the problem) → **Turn** (the promise happens inside the film, preceded by a beat of silence/pause) → **Proof** (at most 3 concrete beats, shown not listed) → **Name** (brand, 1 sentence, where to find it, held ≥ 3s).
 - Name key moments in `film.json` under `marks` (`"turn": 8.7`) so picture, sound, and sync checks all reference the same timeline.
-- If there is no paid/high-quality voice-over, make a **silent kinetic-text film** — never use robotic TTS for a flagship film. A film with an AI voice is queued with `--ai-label yes`.
+- Without a really good voice, make a **silent kinetic-text film**; a robotic one ruins a flagship film. Whether a voice is good enough is decided by ear, not by you: let the user hear a line of the script with `node video/compare-voices.mjs "line" ahenk edge-tts:VOICE "Now=take.mp3"` before you build on it. For Turkish, Ahenk is free and speaks on this machine: `work/ahenk/venv/bin/python video/ahenk.py "Line." work/<film>/narration/tr/1.wav --style calm` also writes `1.json` with the times of the words, and `python3 words.py narration/tr/1.json --take 1.wav --voice 1` turns that into a line of the script. A film with an AI voice is queued with `--ai-label yes`, and Ahenk's license asks for a credit in the caption (see `setup.md`).
 
 ## 4. Visual World (Unique to the Product)
 
@@ -47,7 +48,7 @@ Derive the film's material, light, palette (3–5 colors, saving one accent colo
 - **Pure function of time:** Every scene `(x, t, u)` must depend *only* on `t` (use `F.rng(seed)` / `F.fbm1/2`, never `Math.random()` or mutable state across frames), because `make.py picture` renders 5-second chunks in parallel.
 - **Single stills first:** Render key moments side-by-side (`python3 make.py still 0.5 3 8.7 13 --shape tall`), inspect visually, critique ruthlessly, and iterate at least three times *before* rendering all chunks.
 - **Vertical is redesigned, not cropped:** Use `F.pick(wide, tall)` and `F.tx(...)` so vertical (`9:16`) re-lays out scenes cleanly inside the safe zone (10%–80% vertical, 12% right margin clear of Reels/Shorts/TikTok UI). If the vertical cut will also run as a **paid social ad**, keep text inside `14%–65%` vertically so ad captions and CTA buttons never cover it.
-- **Pre-bake real physics:** Never hand-animate falling, stacking, or colliding objects. Pre-compute positions/angles once with a 2D physics library (e.g. `planck`) into a JSON file and read by frame `t`, logging contact timestamps for SFX.
+- **Real physics:** Never hand-animate falling, stacking or colliding objects. `F.physics` and `F.bounce` work them out before the first frame and hand every hit to the sound, see 4d.
 - **Real footage:** A screen recording or a phone video belongs in the film when it proves something a drawing cannot. Name the part in `film.json` → `clips` and show it with `F.clip(x, "demo", t - F.at("proof"), X, Y, w, h, { r: 40 })`: inside a drawn phone, under a drawn hand, or as the whole picture. Its sound comes with `clip("demo")` in `sfx.py`. Record with sample data; no real names, messages or numbers.
 - **Somebody who speaks:** a recording of a person can carry the whole film, in their own room or cut out into a drawn world, edited by its words. Read [recorded-person.md](recorded-person.md) first.
 - **Store badges:** Use `F.badges(x, ["app-store.svg", "google-play.svg"], { y, h })` to render unmodified store badges side-by-side at matching height.
@@ -71,9 +72,29 @@ This page is a summary. If the `tanitim-videosu` skill is installed next to this
 
 The first three seconds decide whether anybody sees the rest, and nobody can tell beforehand which ones work. Make two or three openings of the finished film: `"openings": { "until": "turn", "names": ["question", "object"] }` in `film.json`, `F.opening({ question: …, object: … })` in the picture and `"opening": "object"` at a line of the script. `python3 make.py build --opening all` draws only the first chunks again. Let the openings differ in the idea (a question, an object, a face, a number), not in a colour. Then publish them as a test, see "Opening tests" in SKILL.md.
 
+## 4d. Tools for What Drawing Cannot Do
+
+Each of them is optional and belongs in a film only when the idea asks for it; a spinning phone does not rescue a weak one. `README.md` in the film folder (Turkish) has every setting, and the comment at the top of the named file says the same in English.
+
+| The idea needs | Use | File |
+|---|---|---|
+| One cut that is part of the story: paper tears, ink spreads, a curtain opens | `make.py add transitions`, then `make.py transitions 8.7 paper ink` shows the ready ones on the film's own cut. In `film.js`: `{ from: "turn", …, through: "PaperTear", over: 0.7 }`; the scene before runs on until then | `picture/lib/through.js` |
+| The product as a thing: a phone with the real screen, a parcel, a card, solid letters, the logo, a `.glb` of the product | `make.py add three`, `F.three(x, { model: "phone", x, y, h, turn, tilt, screen })`. The film's own models go into `picture/models/` | `picture/lib/solid.js` |
+| Things that fall, pile up, or fly apart and come together again | `make.py add physics`, `F.physics("coins", { … })` at the top of the scene file | `picture/lib/physics.js` |
+| Something that lands on the beat or on a word | `F.bounce("ball", [[second, x, y], …])`; `ball.stands` says where a thing must stand, and how it must be turned, to send it on | `picture/lib/physics.js` |
+| A small animation somebody already made (check its license) | `F.lottie(x, "heart.json", t - F.at("like"), cx, cy, h, { colors })` | `picture/lib/lottie.js` |
+| Real instruments | `from orchestra import *`, see section 5 | `sound/orchestra.py` |
+
+- **One or two transitions in a whole film,** kept for the turning point and chosen by the film's material. All other cuts are cuts. They begin gently; one that comes with a hit in the sound needs `ease: F.E.outQ`, or the picture trails behind it (`sync` in `make.py check` shows by how much).
+- **What is hit is heard.** `for h in hits("coins"): S.add(…, h.t, -20 + h.db, h.pan)` gives every hit its sound, as loud and as far left as it is seen. Take a note of the chord of that moment and the rain of things becomes part of the music.
+- **Put the film's own drawings on the things:** the screen of a phone, the front of a card and the side of a box take any canvas (a small one of its own, not `F.layer`), drawn again in every frame if you like. A Lottie heart drawn on that canvas turns with the phone.
+- **Give the wall a place** when things turn over, come or go: `F.three(x, things, { shadow: { wall: -60 } })`. Otherwise it moves with them and the shadows jump.
+- Such frames take 0.2 to 0.9 seconds each without a graphics card. Look at stills and the draft first; `FILM_GPU=1` uses a graphics card, `FILM_BROWSER=/usr/bin/chromium` a browser that is already there.
+
 ## 5. Procedural Sound & Brand Music (`sound/music.py`, `sound/sfx.py`, `sound/brand.py`)
 
 - Build music from the product's world using `sound/instruments.py` (`pizz`, `marimba`, `bell`, `ens`, `whoosh`, `click`, `tick`, `paper`, `metal`, etc.) and `sound/players.py` (stage, street and kitchen: clarinet, accordion, frame drum, applause, curtain, a breaking vase) on a tempo grid aligned to `marks`.
+- **A real orchestra:** `sound/orchestra.py` plays recorded instruments (strings bowed, short and plucked, harp, woodwinds, brass, piano, timpani, drums, cymbals): `play("violins", ["D4", "F#4"], 2.4)`, `play("cellos short", "D2", force=0.8, seed=k)`, `hit("cymbal swell", 1.5)`. `python3 sound/orchestra.py` lists them with their reach. The recordings (VSCO 2 Community Edition, CC0) are fetched one by one when first used. Change `seed` and `force` from note to note, and begin with one instrument: the entry of the others is the effect.
 - Use real silence (`film.json` → `silences`) before the turning point for contrast.
 - Sync every visual hit in `sound/sfx.py` to the exact same `marks` or word timestamps, varying seed/pitch slightly on repeated hits. List everything that is pressed, cut or hit in `film.json` → `sync`, so that `make.py check` proves it is both seen and heard.
 - `make.py sound` auto-ducks music under speech, masters to `-14.5` LUFS, and writes `out/<name>-<lang>-sound.png` (levels + spectrogram + red mark lines) so you can inspect pacing and balance visually even without speakers.
