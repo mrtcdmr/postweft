@@ -11,7 +11,7 @@ Run a small brand's Instagram, Threads, Facebook Page, YouTube Shorts, TikTok an
   HTML templates (`starter`, `explainer`, `carousel`). Includes visual storytelling helpers (`/_lib/story.js` for camera
   zooms, hand-drawn SVG sketch markers, CC0 Natural Earth maps and route arcs), built-in license-free music and SFX generators (`stamp`, `telex`, `marker`, `whoosh`, `pop`, `shutter`, `cut`),
   voice-over from ElevenLabs, OpenAI, Gemini, Piper, Ahenk, Edge TTS or a local TTS, and word-by-word captions.
-- **[Film studio](skill/postweft/references/promo-film.md).** Launch films drawn frame by frame, with their own score, several openings, a live preview in the
+- **[Film studio](skill/postweft/references/promo-film.md).** Launch films that start with [an idea worth telling](skill/postweft/references/directing.md), drawn frame by frame, with their own score, several openings, a live preview in the
   browser and checks for pace, readable text and sync. When an idea needs them: 500 ready transitions, phones, parcels and letters with real depth, things that
   fall and are heard when they land, Lottie animations and a recorded orchestra. It also edits
   [a recording of somebody who speaks](skill/postweft/references/recorded-person.md): by its words, without the "um"s if you like, with captions, better colours
