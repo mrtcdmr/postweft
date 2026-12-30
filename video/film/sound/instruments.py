@@ -2,6 +2,7 @@
 # ("D3", "Bb4") or as a frequency (hz("D3")), so the two can never be mixed up.
 from functools import wraps
 from dsp import *
+from lead_check import LeadCheck
 
 TAU = 2 * np.pi
 
@@ -629,12 +630,15 @@ class Stem:  # a part of the film: add(sound, second, dB, pan, h= hall, r= room,
         s.h = np.zeros((2, s.n))
         s.r = np.zeros((2, s.n))
         s.p = np.zeros((2, s.n))
+        s.leads = LeadCheck(SR, s.n)
 
-    def add(s, x, t, db=None, pan_=0.0, h=0.0, r=0.0, p=0.0, g=1.0):
+    def add(s, x, t, db=None, pan_=0.0, h=0.0, r=0.0, p=0.0, g=1.0, *, lead=None):
         if db is not None:
             x = nrm(x, db)
         x = np.atleast_2d(x) * g
         x = pan(x[0], pan_) if x.shape[0] == 1 else np.stack([x[0] * min(1, 1 - pan_), x[1] * min(1, 1 + pan_)])
+        if lead is not None:
+            s.leads.add(lead, x, round(t * SR))
         put(s.d, x, t)
         if h:
             put(s.h, x, t, h)
@@ -644,6 +648,8 @@ class Stem:  # a part of the film: add(sound, second, dB, pan, h= hall, r= room,
             put(s.p, x, t, p)
 
     def out(s, k=(1, 1, 1)):
+        for first, second, start, end in s.leads.collisions():
+            print(f'music        {start:.2f}–{end:.2f} s "{first}" / "{second}"  << competing foreground sounds')
         o = s.d.copy()
         for b, i, q in ((s.h, IRH, k[0]), (s.r, IRR, k[1]), (s.p, IRP, k[2])):
             if np.any(b):

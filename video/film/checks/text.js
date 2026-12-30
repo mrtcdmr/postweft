@@ -1,6 +1,7 @@
 // node text.js [step] — looks at the film as a viewer on a phone does, every `step` seconds, and finds
 // words that are too small, cut by the edge, under the buttons of social apps, hidden, or half over another thing;
 // titles that always stand in the same place; and a ground that ends inside the picture.
+const layout = require("../picture/lib/layout-audit");
 const F = require("../picture/base"),
   film = require("../picture/film");
 const { W, H, TALL } = F,
@@ -292,11 +293,17 @@ function title() {
   for (; t < F.film.seconds; t += STEP) {
     [words, grounds, sheets] = [[], [], []];
     clips.delete(x);
+    layout.beginFrame();
     film.render(x, t);
+    const contacts = layout.endFrame();
     F.reset(x);
     if (F.play.changing) continue; // in the middle of a transition
+    for (const { row, name, reason } of contacts)
+      note(row, name, reason, STEP);
     if (words.length || grounds.length) {
       words = groupWords(words);
+      for (const [a, b] of layout.textCollisions(words))
+        note("text", `"${a}" / "${b}"`, "overlapping text", STEP);
       const d = x.getImageData(0, 0, W, H).data;
       for (const p of words) {
         checkBounds(p);
@@ -322,4 +329,6 @@ function title() {
     console.log(`text         ${sec(long[i].from, long[j - 1].to)} ${j - i} titles in a row stand at the same height and size  << let the words change with the shot`);
   }
   print("ground", "reaches past the frame everywhere");
+  for (const row of ["contact", "layout"])
+    if (list.some((q) => q.row === row)) print(row, "");
 })();
