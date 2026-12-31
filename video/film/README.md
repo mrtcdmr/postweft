@@ -4,10 +4,12 @@ Her karesi ve her sesi kodla üretilen bir film. Gerekenler: Node 20+, Python 3.
 
 ```
 python3 make.py setup                     # bir kez: paketler ve yazı tipleri
+python3 make.py plan                      # film kâğıt üzerinde: plan.json'a yönetmen gözüyle itirazlar ve storyboard
 python3 make.py still 1 2.5 4             # birkaç kare yan yana (4..8: yarım saniyede bir)
 python3 make.py preview                   # film tarayıcıda, sesiyle; kaydettiğin her değişiklik hemen görünür
 python3 make.py draft                     # bütün film küçük ve seyrek: tempo, yazılar, kesmeler; tam üretimden önce
 python3 make.py build                     # ses, görüntü, birleştirme, denetim, kapak
+python3 make.py viewers                   # filmi hiç bilmeyen birine verilecek klasör: kareler ve yedi soru
 python3 make.py build --lang all --shape all
 python3 make.py music                     # müzik tek başına (sound'dan sonra), out/music/ içine
 ```
@@ -130,6 +132,30 @@ python3 make.py add transitions three physics
 ```
 
 Geçişler ve derinlik bir tarayıcıda çizilir; `add` onu da kurar. Kurulu bir tarayıcı için `FILM_BROWSER=/usr/bin/chromium`, ekran kartı için `FILM_GPU=1`. Ekran kartı olmadan böyle bir kare 0,2–0,9 saniye sürer. Bu yüzden önce `still`, `preview` ve `draft` ile çalış.
+
+### Işık, el, kâğıt, derinlik
+
+Bunlar için kurulum gerekmez. Dördünü birlikte kullanan küçük bir sahne `example/` içindedir: yeni bir film klasöründe `cp -r example/. .`, sonra `setup` ve `draft`.
+
+```js
+// en son çağrılır; altındaki çizim düz gündüz renkleriyle durur. Okunacak yazı ışıktan sonra çizilir
+F.light(x, {
+  ...F.mood(t, [[0, "night"], ["turn", "night"], ["turn+1.2", "morning"]]),
+  lights: [{ kind: "window", x: 540, y: 900, w: 620, h: 900 }, { kind: "lamp", x: 800, y: 400, r: 900, color: "#FFC98A" }],
+  shade: [{ up: 110, draw: (y) => hand(y) }], // yerden ne kadar yüksekse gölgesi o kadar uzak ve yumuşak
+});
+F.hand(x, { x: 540, y: 900, k: 1.3, r: -0.3, pose: ["push", "open", u], color: "#A9714E", sleeve: "#26364F" });
+F.fold(x, front, { x: 290, y: 760, w: 520, h: 700, hinge: "left", a: 180 * u, curl: -46 * Math.sin(u * Math.PI), back });
+F.depth(x, F.fly(t, [{ at: "turn", z: -1600 }, { at: "close", z: 2400 }]), [{ z: Infinity, draw: sky }, { z: 2200, draw: town }, { z: -250, draw: tree }], { haze: "#F6CFA0" });
+```
+
+| Ne | Seçenekler |
+|---|---|
+| Saatler | `night`, `blue hour`, `dawn`, `morning`, `noon`, `afternoon`, `dusk`, `lamp`, `storm`, `stage` ya da kendi `{ ambient, sun, power, air }` ayarın |
+| Işıklar | `lamp`, `window`, `beam`, `sun`; hepsinde `color`, `power`, `soft`, `air` |
+| El | `open`, `flat`, `push`, `pinch`, `hold`, `point`, `fist`; `color` verilmezse tek renk gölge |
+| Kâğıt | `hinge` duran kenar, `a` açı (artı: bize doğru), `curl` kıvrılma, `folds` kat yerleri, `back` arka yüz |
+| Derinlik | `z: 0` kendi boyunda görünür, büyük `z` uzaktır, `Infinity` gökyüzüdür; kameranın geçtiği düzlem kaybolur |
 
 ### Hazır geçişler
 

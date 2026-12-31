@@ -13,7 +13,11 @@ const frame = require("./lib/frame"),
   { transition } = require("./lib/through"),
   solid = require("./lib/solid"),
   { lottie } = require("./lib/lottie"),
-  falling = require("./lib/physics");
+  falling = require("./lib/physics"),
+  { light, mood } = require("./lib/light"),
+  space = require("./lib/depth"),
+  { fold, trace } = require("./lib/fold"),
+  { hand } = require("./lib/hand");
 const { film, WORK, W, H } = frame;
 const ROOT = path.join(__dirname, "..");
 const read = (f) => JSON.parse(fs.readFileSync(path.join(ROOT, "build", WORK, f), "utf8"));
@@ -293,6 +297,13 @@ module.exports = {
   lottie,
   physics: Object.assign(falling.physics, { all: falling.all }),
   bounce: (name, points, o) => falling.bounce(name, points.map(([t, ...p]) => [at(t), ...p]), o),
+  light,
+  mood: mood((v) => at(v)),
+  depth: space.depth,
+  fly: space.fly((v) => at(v)),
+  fold,
+  trace,
+  hand,
   gpu,
   shot,
   view,

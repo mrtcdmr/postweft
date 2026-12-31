@@ -52,7 +52,7 @@ Derive the film's material, light, palette (3–5 colors, saving one accent colo
 
 This page is a summary. If the `tanitim-videosu` skill is installed next to this one, read all of its references and look at its example sheets before you start.
 
-- **Shot list before drawing.** One line per shot: seconds, how close, camera move, what happens to the hero, words, sound. A new picture at least every 3 seconds. Change the distance from shot to shot, and let the hero fill more than half of the frame in a third of them.
+- **Shot list before drawing:** `plan.json`, checked and drawn as a storyboard by `python3 make.py plan`, see [directing.md](directing.md). A new picture at least every 3 seconds. Change the distance from shot to shot, and let the hero fill more than half of the frame in a third of them.
 - **One world, many cameras.** Draw the world once and read the camera from the list: `const v = F.view(x, F.shot(t, SHOTS))`. A new shot is then one line. `v` is the part of the world in view: draw grounds, horizons and lines from `v.l` to `v.r`, not from `0` to `W`, or the world ends inside the picture as soon as the camera pulls away.
 - **What happened stays happened.** One function draws the hero and asks the time, not the scene, what it already carries: `if (F.since("video", t)) ...`. State that is kept inside scenes gets lost at a cut, and single stills never show it.
 - **A hero with limbs gets a skeleton.** `F.skeleton(name, { bones, parts })` in `picture/lib/rig.js` keeps the joints, lengths that never change and the list of its parts; how it looks is always drawn for this film. Lead a hand with `pose({}, { hand: [x, y] })`: it does not get longer to reach something, so let the hero step closer. Name every part that must not get lost (mouth, feet, a stamp it receives at a mark). `make.py draft` and `check` then report the seconds in which the hero is in the picture without one of them.
@@ -78,12 +78,17 @@ Each of them is optional and belongs in a film only when the idea asks for it; a
 | Things that fall, pile up, or fly apart and come together again | `make.py add physics`, `F.physics("coins", { … })` at the top of the scene file | `picture/lib/physics.js` |
 | Something that lands on the beat or on a word | `F.bounce("ball", [[second, x, y], …])`; `ball.stands` says where a thing must stand, and how it must be turned, to send it on | `picture/lib/physics.js` |
 | A small animation somebody already made (check its license) | `F.lottie(x, "heart.json", t - F.at("like"), cx, cy, h, { colors })` | `picture/lib/lottie.js` |
+| An hour, a mood, a shadow: the picture is lit instead of coloured in | `F.light(x, { ...F.mood(t, [["turn", "night"], ["turn+1.2", "morning"]]), lights, shade })`, last of all, after `F.view` | `picture/lib/light.js` |
+| Somebody who puts, takes, pushes, turns a page | `F.hand(x, { x, y, k, r, pose: ["open", "pinch", u], color, sleeve })`, without a colour as a shadow | `picture/lib/hand.js` |
+| Paper that folds, turns, stands up; a door, a letter, a pop-up book | `F.fold(x, canvas, { x, y, w, h, hinge, a, curl, folds, back })` | `picture/lib/fold.js` |
+| A camera that goes into the picture, past things that are out of focus | `F.depth(x, F.fly(t, stations), planes, { haze, blur })` | `picture/lib/depth.js` |
 | Real instruments | `from orchestra import *`, see section 5 | `sound/orchestra.py` |
 
 - **One or two transitions in a whole film,** kept for the turning point and chosen by the film's material. All other cuts are cuts. They begin gently; one that comes with a hit in the sound needs `ease: F.E.outQ`, or the picture trails behind it (`sync` in `make.py check` shows by how much).
 - **What is hit is heard.** `for h in hits("coins"): S.add(…, h.t, -20 + h.db, h.pan)` gives every hit its sound, as loud and as far left as it is seen. Take a note of the chord of that moment and the rain of things becomes part of the music.
 - **Put the film's own drawings on the things:** the screen of a phone, the front of a card and the side of a box take any canvas (a small one of its own, not `F.layer`), drawn again in every frame if you like. A Lottie heart drawn on that canvas turns with the phone.
 - **Give the wall a place** when things turn over, come or go: `F.three(x, things, { shadow: { wall: -60 } })`. Otherwise it moves with them and the shadows jump.
+- **Light, hands, paper and depth need nothing to be installed** and go together: `example/` is a small scene with all four, its plan and its sound. Copy it over a fresh film folder (`cp -r example/. .`) and look at it before you write your own. A thing that is scaled, faded or slid into the picture is nearly always better unfolded, dropped or put down by a hand.
 - Such frames take 0.2 to 0.9 seconds each without a graphics card. Look at stills and the draft first; `FILM_GPU=1` uses a graphics card, `FILM_BROWSER=/usr/bin/chromium` a browser that is already there.
 
 ## 5. Procedural Sound & Brand Music (`sound/music.py`, `sound/sfx.py`, `sound/brand.py`)
@@ -103,6 +108,7 @@ Run `python3 make.py check` (or `make.py build`) to verify:
 - `text` (`checks/text.js` — flags overlapping labels, text too small on a 390px phone, text clipped by the frame or an inner `ctx.clip()`, text under app controls, obscured words, and repeated title placement) and `ground` (the world ends inside the picture).
 - For a planted character, call `contact(ctx, "rear foot", footY, floorY)` from `picture/lib/layout-audit.js` while the foot should be on its support. Pass coordinates in the current scene transform. Skip a declared jump. Use `widthLimit(ctx, "prop", propWidth, maxScreenPixels)` on a prop with a shot-specific size budget. Both checks report time ranges in the same layout scan as text.
 - Label competing foreground sounds in `Stem.add(..., lead="short name")` (Python keyword argument). `sound` and `build` flag differently labelled parts in the same stem when both stay audible at similar levels for at least 100 ms. Use the same label for one intentional phrase, keep accompaniment unlabelled, and listen to the result.
+- `directing` and `out/<name>-<lang>-<shape>-direct.png` (`checks/direct.py`: the first picture, light and ground, the moment, what lives after it, the breath before it, balance, the last picture). It asks a director's questions, and a good film may answer one of them differently: then write why into `review.md`
 - `parts` (`checks/parts.js` — a character that is in the picture without a part of its list; fix it, or say `hide` when it cannot be seen on purpose; also seconds in which the edge of a recording shows)
 - `jumps` and `lips` (only with a recorded speaker: a jump of the picture that nothing covers, and voice against lips)
 - `cuts` and `out/<name>-<lang>-<shape>-cuts.png` (both sides of every cut) — look at every pair: nothing the hero has gained may vanish, and any unscripted timestamp in `cuts` warns of a 1-frame teleporting arm, prop, or background jump

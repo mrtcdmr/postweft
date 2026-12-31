@@ -2,12 +2,15 @@
 """One command for every step of the film:
 
   python3 make.py setup                 install the packages and the fonts named in film.json
+  python3 make.py plan [drawn]          the film on paper, before anything is drawn: what a director would object to in plan.json,
+                                        and a storyboard; "drawn" puts the pictures of the film under the wishes
   python3 make.py still 3.2             one full-size frame; several times give one sheet of small frames
   python3 make.py still 4..8            the same sheet, with every half second from 4 to 8
   python3 make.py preview               the film in your browser while you make it: follows every file you save, plays with the
                                         sound; --lang all --shape all to choose there, --host for others in your network
   python3 make.py draft                 the whole film small and at ten frames a second, before the full render: its pace,
                                         its words, its ground, and a sheet with both sides of every cut
+  python3 make.py viewers               a folder for somebody who knows nothing about the film: its pictures and seven questions
   python3 make.py sound                 narration, score, effects, mix, and a picture of the sound
   python3 make.py music [loop …]        the music alone, as WAV and MP3: the score, a loop, a signature (after sound)
   python3 make.py picture [3 4 …]       all 5-second chunks, or only the ones whose picture changed
@@ -127,6 +130,33 @@ class Version:
         run("node", PIC / "still.js", o, *times, env=s.env)
         print(o)
 
+    def plan(s, what):  # is it a film on paper already?
+        OUT.mkdir(exist_ok=True)
+        o, box = OUT / f"{FILM['name']}-plan.png", ROOT / "build" / s.name / "plan"
+        if what and what != ["drawn"]:
+            sys.exit("python3 make.py plan, or: python3 make.py plan drawn")
+        if what and (ROOT / "plan.json").exists():
+            s.timing()
+            s.cutout()
+            shutil.rmtree(box, ignore_errors=True)
+            box.mkdir(parents=True)
+            t = [at(q["at"]) for q in json.loads((ROOT / "plan.json").read_text(encoding="utf-8"))["shots"]] + [SEC]
+            with ThreadPoolExecutor(3) as p:  # each shot when it has been on for two thirds of its time
+                list(p.map(lambda i: run("node", PIC / "still.js", box / f"{i:02d}.png", f"{t[i] + (t[i + 1] - t[i]) * 0.65:.3f}", env=s.env), range(len(t) - 1)))
+        print(s.py(ROOT / "checks/plan.py", o, *[box] * bool(what), quiet=True), end="")
+        print("look at", o)
+
+    def viewers(s):  # somebody who has never heard of the film, and must not hear of it either
+        f = s.file if s.file.exists() else s.file.with_name(s.file.stem + "-draft.mp4")
+        if not f.exists():
+            sys.exit("nothing to show yet: python3 make.py draft")
+        s.timing()
+        box = OUT / f"viewers-{s.name}"
+        shutil.rmtree(box, ignore_errors=True)
+        box.mkdir(parents=True)
+        s.py(ROOT / "checks/viewers.py", f, box)
+        print(f"give {box} to somebody who knows nothing about the film")
+
     def through(s, what):  # which transition suits this cut? A sheet of them, drawn on it
         s.timing()
         s.cutout(at(what[0]) - 0.02, at(what[0]) + 1.2)
@@ -198,7 +228,8 @@ class Version:
 
     def look(s, f, every, step, *more):  # runs the checks side by side; prints what they found and which pictures to look at
         sheet, cuts = (f.with_name(f"{f.stem}-{n}.png") for n in ("sheet", "cuts"))
-        jobs = [*more, ("sheet.py", f, sheet, every), ("cuts.py", f, cuts), ("pace.py", f)]
+        eye = f.with_name(f"{f.stem}-direct.png")
+        jobs = [*more, ("sheet.py", f, sheet, every), ("cuts.py", f, cuts), ("pace.py", f), ("direct.py", f, eye)]
         if (s.work / "speech.json").exists() and (s.work / "vox.npy").exists():
             jobs.append(("person.py", f))
         with ThreadPoolExecutor(4) as p:
@@ -207,8 +238,9 @@ class Version:
             body = p.submit(run, "node", ROOT / "checks/parts.js", env=s.env, quiet=True)
             found = "".join(p.map(lambda j: s.py(ROOT / "checks" / j[0], *j[1:], quiet=True), jobs))
             print(f"{s.name}\n{s.same()}{found}{land.result() if land else ''}{body.result()}{text.result()}look at      {sheet}")
-        if cuts.exists():
-            print(f"             {cuts}")
+        for o in (cuts, eye):
+            if o.exists():
+                print(f"             {o}")
 
     def same(s):  # is it really the same film once the opening is over? Its chunks after that come from there
         if not s.film:
@@ -338,7 +370,7 @@ def pack():
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("step", choices="setup add still preview draft sound music picture master check cover build pack transitions recording words cutout strip".split())
+    p.add_argument("step", choices="setup plan viewers add still preview draft sound music picture master check cover build pack transitions recording words cutout strip".split())
     p.add_argument("what", nargs="*", help="times for still and strip, chunk numbers for picture, names for music and add, a second and words for transitions, a file for recording, a clip and a file for words")
     p.add_argument("--lang", default=FILM["languages"][0])
     p.add_argument("--shape", default=next(iter(FILM["shapes"])))
@@ -391,6 +423,8 @@ def main():
                     v.py(ROOT / "sound/brand.py", *a.what)
                 if a.step == "still":
                     v.still(spread(a.what) + ([f"--crop={a.crop}"] if a.crop else []), a.o)
+                if a.step in ("plan", "viewers") and i == 0:
+                    v.plan(a.what) if a.step == "plan" else v.viewers()
                 if a.step == "transitions":
                     v.through(a.what)
                 if a.step == "draft":
@@ -405,7 +439,7 @@ def main():
                 for k in ("master", "check", "cover"):
                     if a.step in (k, "build"):
                         getattr(v, k)()
-    if a.step not in ("still", "strip", "transitions"):
+    if a.step not in ("still", "strip", "transitions", "plan", "viewers"):
         print(f"{a.step}: {time.time() - start:.0f} s")
 
 

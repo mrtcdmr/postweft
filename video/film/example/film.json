@@ -1,0 +1,16 @@
+{
+  "name": "morning",
+  "title": {"en": "The morning on the counter"},
+  "seconds": 12,
+  "fps": 60,
+  "languages": ["en"],
+  "shapes": {"tall": [1080, 1920]},
+  "colors": {"paper": "#0B1220", "ink": "#1B2430", "accent": "#C2452D"},
+  "fonts": {"head": "fraunces", "text": "fraunces"},
+  "marks": {"put": 0.5, "open": 2.35, "turn": 4.55, "close": 8.6},
+  "sync": [],
+  "silences": [],
+  "voices": {},
+  "loudness": -14.5,
+  "max_mb": 95
+}

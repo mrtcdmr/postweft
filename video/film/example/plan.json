@@ -1,0 +1,62 @@
+{
+  "film": "A newspaper is opened in the dark, and the morning it tells about comes out of it.",
+  "question": "What is in this paper?",
+  "moment": "open",
+  "risk": "The flight must feel like going into the paper, not like another film.",
+  "shots": [
+    {
+      "at": 0,
+      "see": "A hand pushes the folded paper out of the dark across the counter",
+      "size": "medium",
+      "camera": "still",
+      "light": "night",
+      "force": 3,
+      "feel": "somebody is awake while everybody sleeps",
+      "sound": "paper on wood"
+    },
+    {
+      "at": "open-0.6",
+      "see": "The hand is gone. The paper lies there, the tea steams",
+      "size": "close",
+      "camera": "pulls back",
+      "light": "night",
+      "force": 1,
+      "feel": "waiting",
+      "link": "but",
+      "sound": "nothing"
+    },
+    {
+      "at": "open",
+      "see": "The page is turned, light pours out, a town stands up out of the paper",
+      "size": "wide",
+      "camera": "dives in",
+      "light": "dawn",
+      "force": 5,
+      "feel": "wonder",
+      "link": "so",
+      "sound": "page, then the first chord"
+    },
+    {
+      "at": "turn",
+      "see": "Between the branches, over the roofs, towards the sun",
+      "size": "vast",
+      "camera": "flies forward",
+      "light": "dawn",
+      "force": 4,
+      "feel": "freedom",
+      "link": "so",
+      "sound": "the whole tune"
+    },
+    {
+      "at": "close",
+      "see": "The counter in the morning sun. A red leaf from that town drops beside the paper",
+      "size": "close",
+      "camera": "pulls back",
+      "light": "morning",
+      "force": 3,
+      "feel": "it was real",
+      "link": "but",
+      "sound": "one last note"
+    }
+  ]
+}

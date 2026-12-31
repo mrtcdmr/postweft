@@ -1,6 +1,6 @@
 # Directing: Worked Examples
 
-Do not use these ideas; each belongs to its own product and has now been written down. Look at the way: how did it leave the ordinary, and which question opened the door?
+For single shots see [directing-shots.md](directing-shots.md). Do not use these ideas; each belongs to its own product and has now been written down. Look at the way: how did it leave the ordinary, and which question opened the door?
 
 ## One Idea from Beginning to End: an Expense App That Reads Receipts
 

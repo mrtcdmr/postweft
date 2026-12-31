@@ -84,7 +84,7 @@ Even a short film has five things: something odd that stops the thumb, a rule, a
 
 ## 4. Direct It
 
-The shot list comes before drawing. One line per shot: seconds, how close, camera, what happens to the hero, where the viewer looks, what the viewer feels, sound, words. A shot whose "feels" stays empty is not needed.
+The shot list comes before drawing, as `plan.json` in the film folder: what is seen, how close, what the camera does, at what hour, how strong, what the viewer feels, what is heard, and whether "but" or "so" ties it to the shot before. The first lines of `checks/plan.py` show the form; [directing-shots.md](directing-shots.md) helps to find the event for a feeling. `python3 make.py plan` says what a director would object to and draws the storyboard. Look at the row of blocks on top of it: if it is flat, the film will be flat. An objection you disagree with may stay, if you can say why in `notes.md`.
 
 - **Distance is feeling.** Very close: a secret, pressure, touch. Very far: loneliness, size. A film that always stays in the middle looks like a slide show.
 - **The camera has a reason.** It follows something, reveals something or flees. Without a reason it stands still.
@@ -115,6 +115,21 @@ Ask in every round:
 - Where do words do the work the picture should do?
 - With the sound off, is it understood? With the picture off, is it felt?
 - Is the idea still as bold as on paper, or did it shrink while it was made?
+
+Two tools look with you:
+
+- **`python3 make.py plan drawn`** puts what was drawn under what was wished, shot by shot. Where the sentence is stronger than the picture, the picture is not finished.
+- **`draft` and `check` end with `directing`:** an empty first picture, one light from beginning to end, a moment that is no greater than the rest or hangs there like a poster afterwards, no breath before it, everything on one side. `…-direct.png` shows the colours, the movement and the loudness of the whole film in one strip.
+
+### Show It to Somebody Who Knows Nothing
+
+You cannot see your own film: you see what you meant. `python3 make.py viewers` writes a folder with the pictures of the film and seven questions, without a word about the idea. Give **only this folder** to a fresh agent without this conversation (a subagent, a new session), or to a person. Do not explain, do not defend. Then compare the answers with `notes.md`:
+
+- The one sentence does not tell your idea → the film does not tell it either. Repair the event, do not add words.
+- Nobody names the unforgettable moment, or they name another one → build the film around the one they saw, or make yours greater.
+- "Seen a hundred times" → that is the next thing to go.
+
+Change what the answers show and ask another fresh viewer. Stop when two in a row can retell the film.
 
 If a scene is among the weakest twice, stop polishing and think it up again. The checks say that a film is not broken, never that it is good.
 

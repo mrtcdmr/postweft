@@ -75,5 +75,6 @@ def report(f):
         row("bottom quarter asleep", f"{low:.0f} % of the time", low > L["bottom"], f"at most {L['bottom']} %: only text keeps away from the bottom, the picture goes all the way down")
 
 
-for f in sys.argv[1:]:
-    report(f)
+if __name__ == "__main__":
+    for f in sys.argv[1:]:
+        report(f)
