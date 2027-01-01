@@ -29,6 +29,7 @@ Framing & look:
   --fit MODE              crop (default), blur, or bars
   --focus POS             center (default), auto (face/subject tracking), left, right, top, bottom, or x,y
   --color-auto            Gentle contrast/saturation boost
+  --lut FILE              Apply a .cube / .3dl color LUT file
   --title TEXT            Opening title overlay (first 3 seconds)
   --broll FILE@A-B        Overlay B-roll video/photo between seconds A and B (repeatable)
   --captions SOURCE       "auto" (uses --transcript) or path to .srt/.ass/.json
@@ -67,6 +68,7 @@ const { values: opt, positionals } = parseArgs({
     fit: { type: "string" },
     focus: { type: "string" },
     "color-auto": { type: "boolean" },
+    lut: { type: "string" },
     title: { type: "string" },
     broll: { type: "string", multiple: true },
     captions: { type: "string" },
@@ -107,6 +109,7 @@ try {
     fit: opt.fit,
     focus: opt.focus,
     colorAuto: opt["color-auto"],
+    lut: opt.lut,
     title: opt.title,
     broll: opt.broll,
     captions: opt.captions,

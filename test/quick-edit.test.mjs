@@ -174,3 +174,44 @@ test("quickEdit renders a single-pass vertical clip with pause removal, captions
   assert.ok(existsSync(out));
   assert.ok(result.report && existsSync(result.report));
 });
+
+test("quickEdit applies a .cube LUT cleanly in a single pass", (t) => {
+  if (!hasFfmpeg()) return t.skip("ffmpeg not available");
+  const dir = mkdtempSync(join(tmpdir(), "postweft-lut-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+
+  const input = join(dir, "in.mp4");
+  const lut = join(dir, "warm.cube");
+  const out = join(dir, "graded.mp4");
+  assert.equal(
+    spawnSync(resolveFfmpeg(), [
+      "-hide_banner", "-loglevel", "error", "-y",
+      "-f", "lavfi", "-i", "testsrc2=size=320x180:rate=25:duration=1.5",
+      "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=1.5,volume=0.3",
+      "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", input,
+    ]).status,
+    0
+  );
+  // Minimal valid 2x2x2 .cube 3D LUT with slight warm tint
+  writeFileSync(
+    lut,
+    [
+      'TITLE "Warm"',
+      "LUT_3D_SIZE 2",
+      "0.00 0.00 0.00",
+      "1.00 0.00 0.00",
+      "0.00 0.98 0.00",
+      "1.00 0.98 0.00",
+      "0.00 0.00 0.92",
+      "1.00 0.00 0.92",
+      "0.00 0.98 0.92",
+      "1.00 0.98 0.92",
+      "",
+    ].join("\n"),
+    "utf8"
+  );
+
+  const res = quickEdit({ input, out, lut, lufs: -14, preset: "ultrafast", report: false });
+  assert.equal(res.mode, "rendered");
+  assert.ok(existsSync(out));
+});

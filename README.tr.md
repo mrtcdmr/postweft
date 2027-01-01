@@ -71,12 +71,13 @@ ve saati kontrol et, istediğin platformun onay düğmesine dokun. Sunucu açık
 aynı adla hazırlar. Sayfayı yenileyerek dinleyebilirsin. Onaylanan medya veri dizinindeki `reviews/` altında saklanır.
 
 `video/film/` ile yapılan filmler de aynı sayfada görünür: `node bin/review.mjs AD --film DOSYA`. İzlerken not yazarsın, not
-yazmaya başladığın saniyeyle kaydedilir. `--transcript words.json` eklediğinde sayfada kelimelere tıklayıp üstünü çizerek
+yazmaya başladığın saniyeyle kaydedilir; **Nokta işaretle** düğmesiyle videonun üstünde tam bir yere dokunup `(x%, y%)`
+koordinatını da ajana iletebilirsin. `--transcript words.json` eklediğinde sayfada kelimelere tıklayıp üstünü çizerek
 kesim yapabilir, kesilmiş hâlini canlı izleyip kaydedebilir (`node bin/review.mjs AD --cuts`) ve ajana tek satırda iletebilirsin.
 Asistan önce kendi bulduğu hataları yazıp düzeltmek zorundadır; her notunu cevaplamadan da yeni sürümü sayfaya koyamaz.
 
 Ham kamera kayıtlarını hızlıca tek geçişte kurgulamak için (duraksama ve dolgu temizliği, numaralı cümle seçimi, `--focus auto`
-otomatik yüz/konu takipli 9:16 kadraj, `--broll urun.mp4@4-8` B-roll bindirme, aktif kelime vurgulu altyazı, ses temizleme/LUFS ve
+otomatik yüz/konu takipli 9:16 kadraj, `--broll urun.mp4@4-8` B-roll bindirme, `--lut film.cube` sinema rengi, aktif kelime vurgulu altyazı, ses temizleme/LUFS ve
 öncesi/sonrası görsel rapor) `node bin/quick-edit.mjs talk.mp4 --for reels --focus auto --no-pauses --clean -o out.mp4` kullanılır.
 `node bin/pick-cover.mjs out.mp4` en net kapak karesini otomatik seçer; `node bin/interview.mjs split|switch` iki kişilik röportajları
 9:16 bölünmüş ekrana veya konuşana göre otomatik kamera geçişine çevirir; `node bin/repurpose.mjs talk.words.json --lang tr --out-dir pack`

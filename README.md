@@ -75,12 +75,13 @@ timeline, run `bash video/build.sh work/my-video --skip-frames` and repeat the s
 to review the new version. Approved media stays in the data directory's `reviews/` folder.
 
 Films from `video/film/` can be shown on the same page with `node bin/review.mjs NAME --film FILE`. While you watch, write a
-note; it keeps the second at which you began to write. Pass `--transcript words.json` to click words on the page, strike them
+note; it keeps the second at which you began to write, and **Pin spot** (or Shift+click on the video) records the exact `(x%, y%)`
+frame coordinate for the agent. Pass `--transcript words.json` to click words on the page, strike them
 out, preview playback skipping cut stretches, and retrieve the saved ranges with `node bin/review.mjs NAME --cuts`. The
 assistant has to list and fix what it found itself first, and it answers every note before the next version appears.
 
 For fast single-pass edits of raw camera recordings (cutting pauses and fillers, picking numbered sentences, 9:16 framing with
-optional `--focus auto` face/subject tracking, `--broll clip.mp4@4-8` overlays, active-word ASS captions, audio cleanup/LUFS and a
+optional `--focus auto` face/subject tracking, `--broll clip.mp4@4-8` overlays, `--lut film.cube` color grading, active-word ASS captions, audio cleanup/LUFS and a
 before/after report), use `node bin/quick-edit.mjs talk.mp4 --for reels --focus auto --no-pauses --clean -o out.mp4`. Run
 `node bin/pick-cover.mjs out.mp4` to automatically pick the sharpest cover frame, `node bin/interview.mjs split|switch` for
 two-speaker split-screen or active-speaker camera switching, and `node bin/repurpose.mjs talk.words.json --out-dir pack` to turn

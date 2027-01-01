@@ -263,4 +263,20 @@ test("film review page renders clickable transcript words, saves cuts, and print
   const cli = spawnSync(process.execPath, ["bin/review.mjs", "talk", "--cuts"], { env, encoding: "utf8" });
   assert.equal(cli.status, 0, cli.stderr);
   assert.match(cli.stdout, /talk: --cut 0\.80-1\.20/);
+
+  // Test pinning a frame coordinate (x, y) on a review note
+  const noteAction = new URL(html.match(/action="(note\/[^"]+)"/)[1], base);
+  const pinned = await fetch(noteAction, {
+    method: "POST",
+    redirect: "manual",
+    headers: { Origin, "Content-Type": "application/x-www-form-urlencoded" },
+    body: "at=1.2&x=0.35&y=0.62&text=Move+logo+left",
+  });
+  assert.equal(pinned.status, 303);
+  const withPin = await (await fetch(base)).text();
+  assert.match(withPin, /\(35%, 62%\)/);
+
+  const notesCli = spawnSync(process.execPath, ["bin/review.mjs", "talk", "--notes"], { env, encoding: "utf8" });
+  assert.equal(notesCli.status, 0, notesCli.stderr);
+  assert.match(notesCli.stdout, /\(35%, 62%\).*Move logo left/);
 });
