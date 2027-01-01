@@ -2,7 +2,12 @@
 
 Somebody recorded a person who speaks: a lesson, an introduction, a story. This guide turns it into a film that people want to watch. Set up the film folder as in [promo-film.md](promo-film.md) first; everything there about idea, shots, look rounds and delivery holds here too.
 
-**What was asked for?** If the user wants it only shorter, with captions or with cleaner sound, do that and stop: sections 2, 4, 5 and 8, and the picture is the two lines in section 6. "Make it interesting" or "surprise me" means all of it.
+**What was asked for?**
+- If the user wants a **fast turnaround** (cut pauses and fillers, reframe to 9:16, clean the voice, burn in captions, or assemble the best lines from multiple takes) without custom animated scenes, use the single-pass CLI tools directly:
+  - `node bin/quick-edit.mjs talk.mp4 --transcript words.json --no-pauses --no-fillers --for reels --captions auto --clean -o out.mp4` (run `--sentences` first to pick lines with `--keep 1,3,5`, or `--max-seconds 30` to prompt for selection).
+  - `node bin/takes.mjs scan <dir> --lang tr` → `plan --picks "take1:1,take2:2" -o edl.json` → `render edl.json -o out.mp4 --for reels --captions auto --clean` when the speaker recorded several takes.
+  - `node bin/review.mjs NAME --film talk.mp4 --transcript words.json` lets the reviewer click words in the browser to strike them out, preview playback skipping those stretches, and save cuts (`node bin/review.mjs NAME --cuts`).
+- If the user wants a full film ("make it interesting", "surprise me", custom backgrounds, cutouts, props, original score), follow the full `video/film/` studio workflow below.
 
 ## 1. The Person First
 

@@ -75,8 +75,14 @@ timeline, run `bash video/build.sh work/my-video --skip-frames` and repeat the s
 to review the new version. Approved media stays in the data directory's `reviews/` folder.
 
 Films from `video/film/` can be shown on the same page with `node bin/review.mjs NAME --film FILE`. While you watch, write a
-note; it keeps the second at which you began to write. The assistant has to list and fix what it found itself first, and
-it answers every note before the next version appears.
+note; it keeps the second at which you began to write. Pass `--transcript words.json` to click words on the page, strike them
+out, preview playback skipping cut stretches, and retrieve the saved ranges with `node bin/review.mjs NAME --cuts`. The
+assistant has to list and fix what it found itself first, and it answers every note before the next version appears.
+
+For fast single-pass edits of raw camera recordings (cutting pauses and fillers, picking numbered sentences, 9:16 framing,
+active-word ASS captions, audio cleanup/LUFS and a before/after report), use `node bin/quick-edit.mjs talk.mp4 --for reels --no-pauses --clean -o out.mp4`.
+When a speaker records multiple takes, `node bin/takes.mjs scan DIR` groups repeated lines across takes so you can pick the best
+readings (`plan --picks ...`) and render the assembled cut in one pass (`render edl.json -o out.mp4`).
 
 Ask the assistant “What's scheduled for Friday?”, “Move that reel to Saturday at eleven” or “Cancel just X”.
 It uses `node bin/queue.mjs list [YYYY-MM-DD]`, `move ID YYYY-MM-DDTHH:MM` and `cancel ID` in the account time zone.

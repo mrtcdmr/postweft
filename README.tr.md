@@ -71,8 +71,14 @@ ve saati kontrol et, istediğin platformun onay düğmesine dokun. Sunucu açık
 aynı adla hazırlar. Sayfayı yenileyerek dinleyebilirsin. Onaylanan medya veri dizinindeki `reviews/` altında saklanır.
 
 `video/film/` ile yapılan filmler de aynı sayfada görünür: `node bin/review.mjs AD --film DOSYA`. İzlerken not yazarsın, not
-yazmaya başladığın saniyeyle kaydedilir. Asistan önce kendi bulduğu hataları yazıp düzeltmek zorundadır; her notunu
-cevaplamadan da yeni sürümü sayfaya koyamaz.
+yazmaya başladığın saniyeyle kaydedilir. `--transcript words.json` eklediğinde sayfada kelimelere tıklayıp üstünü çizerek
+kesim yapabilir, kesilmiş hâlini canlı izleyip kaydedebilir (`node bin/review.mjs AD --cuts`) ve ajana tek satırda iletebilirsin.
+Asistan önce kendi bulduğu hataları yazıp düzeltmek zorundadır; her notunu cevaplamadan da yeni sürümü sayfaya koyamaz.
+
+Ham kamera kayıtlarını hızlıca tek geçişte kurgulamak için (duraksama ve dolgu temizliği, numaralı cümle seçimi, 9:16 kadraj,
+aktif kelime vurgulu altyazı, ses temizleme/LUFS ve öncesi/sonrası görsel rapor) `node bin/quick-edit.mjs talk.mp4 --for reels --no-pauses --clean -o out.mp4`
+kullanılır. Birden çok çekim (take) varsa `node bin/takes.mjs scan KLASÖR` tekrar eden cümleleri yan yana gruplar; en iyi çekimleri
+seçip (`plan --picks ...`) tek geçişte birleştirebilirsin (`render edl.json -o out.mp4`).
 
 “Cuma ne paylaşacağız?”, “Videoyu cumartesi 11’e taşı” ve “Yalnızca X gönderisini iptal et” diyebilirsin.
 Asistan hesap saat diliminde `node bin/queue.mjs list [YYYY-MM-DD]`, `move ID YYYY-MM-DDTHH:MM` ve `cancel ID`

@@ -217,3 +217,50 @@ test("an approved reel is prepared early, published when due and linked in the s
   assert.equal(current().status, "published");
   assert.match(run(["bin/summary.mjs", "--print"], due), /https:\/\/example\.org\/reel/);
 });
+
+test("film review page renders clickable transcript words, saves cuts, and prints --cut spec", async t => {
+  const home = mkdtempSync(join(tmpdir(), "postweft-review-cuts-"));
+  const env = { ...process.env, POSTWEFT_HOME: home };
+  writeFileSync(join(home, "config.json"), JSON.stringify({ timezone: "UTC" }));
+  const video = join(home, "talk.mp4");
+  const found = join(home, "review.md");
+  const words = join(home, "talk.words.json");
+  writeFileSync(video, "fake video");
+  writeFileSync(found, "- 1.0 s: loud breath → trimmed before review\n");
+  writeFileSync(words, JSON.stringify([
+    { w: "Hello", a: 0.2, b: 0.6 },
+    { w: "um", a: 0.8, b: 1.2 },
+    { w: "world.", a: 1.4, b: 1.9 },
+  ]));
+  const stage = spawnSync(process.execPath, [
+    "bin/review.mjs", "talk", "--film", video, "--found", found, "--transcript", words,
+  ], { env, encoding: "utf8" });
+  assert.equal(stage.status, 0, stage.stderr);
+  assert.match(stage.stdout, /3 words loaded/);
+
+  const child = spawn(process.execPath, ["bin/review.mjs", "talk"], { env, stdio: ["ignore", "pipe", "inherit"] });
+  t.after(async () => {
+    if (child.exitCode === null && child.signalCode === null) { const closed = once(child, "exit"); child.kill(); await closed; }
+    rmSync(home, { recursive: true, force: true });
+  });
+  const base = (await once(child.stdout, "data")).toString().trim();
+  const html = await (await fetch(base)).text();
+  assert.match(html, /class="word" data-a="0\.8" data-b="1\.2">um<\/button>/);
+  const cutAction = new URL(html.match(/action="(cut\/[^"]+)"/)[1], base);
+
+  const Origin = new URL(base).origin;
+  const saved = await fetch(cutAction, {
+    method: "POST",
+    redirect: "manual",
+    headers: { Origin, "Content-Type": "application/x-www-form-urlencoded" },
+    body: "cuts=0.80-1.20",
+  });
+  assert.equal(saved.status, 303);
+
+  const after = await (await fetch(base)).text();
+  assert.match(after, /class="word cut" data-a="0\.8" data-b="1\.2">um<\/button>/);
+
+  const cli = spawnSync(process.execPath, ["bin/review.mjs", "talk", "--cuts"], { env, encoding: "utf8" });
+  assert.equal(cli.status, 0, cli.stderr);
+  assert.match(cli.stdout, /talk: --cut 0\.80-1\.20/);
+});
