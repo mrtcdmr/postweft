@@ -4,8 +4,13 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { blueskyFacets } from "../lib/bluesky.mjs";
 import { captionProblem } from "../lib/text.mjs";
+
+const bootHome = mkdtempSync(join(tmpdir(), "postweft-bsky-boot-"));
+writeFileSync(join(bootHome, "config.json"), JSON.stringify({ timezone: "UTC" }));
+process.env.POSTWEFT_HOME = bootHome;
+const { blueskyFacets } = await import("../lib/bluesky.mjs");
+rmSync(bootHome, { recursive: true, force: true });
 
 test("blueskyFacets computes accurate UTF-8 byte offsets for Turkish text, links, and hashtags", () => {
   const text = "Çok güzel araç: https://example.com #video";

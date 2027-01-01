@@ -4,9 +4,13 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { handleJsonRpc, MCP_TOOLS } from "../lib/mcp-server.mjs";
 
-test("MCP server initializes, lists all 7 tools, and executes find_highlights & export_timeline", async (t) => {
+const isolatedHome = mkdtempSync(join(tmpdir(), "postweft-mcp-home-"));
+writeFileSync(join(isolatedHome, "config.json"), JSON.stringify({ timezone: "UTC" }));
+process.env.POSTWEFT_HOME = isolatedHome;
+const { handleJsonRpc, MCP_TOOLS } = await import("../lib/mcp-server.mjs");
+
+test("MCP server initializes, lists all tools, and executes find_highlights & export_timeline", async (t) => {
   const dir = mkdtempSync(join(tmpdir(), "postweft-mcp-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
 
@@ -53,12 +57,17 @@ test("MCP server initializes, lists all 7 tools, and executes find_highlights & 
   assert.match(expData.content, /Timeline\.1/);
 });
 
-test("bin/mcp.mjs speaks JSON-RPC over stdio", () => {
+test("bin/mcp.mjs speaks JSON-RPC over stdio", (t) => {
+  t.after(() => rmSync(isolatedHome, { recursive: true, force: true }));
   const input = [
     JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} }),
     JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list" }),
   ].join("\n") + "\n";
-  const res = spawnSync(process.execPath, ["bin/mcp.mjs"], { input, encoding: "utf8" });
+  const res = spawnSync(process.execPath, ["bin/mcp.mjs"], {
+    input,
+    encoding: "utf8",
+    env: { ...process.env, POSTWEFT_HOME: isolatedHome },
+  });
   assert.equal(res.status, 0, res.stderr);
   const lines = res.stdout.trim().split("\n").map((l) => JSON.parse(l));
   assert.equal(lines.length, 2);
