@@ -2,14 +2,16 @@
 # the storyboard: every shot as wide as it is long, with its light, its framing and what it wants. With stills of the film the
 # drawn picture stands under the wish, and one can see which of the two is stronger.
 #   { "film": "…one sentence…", "question": "…what the viewer wants to know…", "moment": "turn", "risk": "…",
-#     "shots": [ { "at": 0, "see": "…", "size": "close", "camera": "still", "light": "night", "force": 2, "feel": "…",
+#     "shots": [ { "at": 0, "see": "…", "by": "…", "size": "close", "camera": "still", "light": "night", "force": 2, "feel": "…",
 #                  "link": "but", "sound": "…", "words": "…" } ] }
-# at: seconds or a mark. size: macro, close, medium, wide, vast. force: 1 a breath … 5 the moment. link: "but" or "so" ties the
-# shot to the one before it; when only "and then" fits, leave it out: that is the shot the film can do without
+# at: seconds or a mark. by: what pushes, pulls, throws or lets go whatever moves there; "easing" is not an answer. size: macro,
+# close, medium, wide, vast. force: 1 a breath … 5 the moment. link: "but" or "so" ties the shot to the one before it; when only
+# "and then" fits, leave it out: that is the shot the film can do without
 import json
 import re
 import sys
 import textwrap
+import unicodedata
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
@@ -46,6 +48,8 @@ for k, why in (("film", "the film in one sentence"), ("question", "what does the
         say(f'"{k}" is missing: {why}')
 if l := [i + 1 for i, s in enumerate(shots) if not s.get("feel")]:
     say(f"shot {where(l)}: nobody feels anything here. Give it a feeling or take it out")
+if l := [i + 1 for i, s in enumerate(shots) if not s.get("by") or re.search(r"\b(easing|ease|animation|animasyon|css|keyframes?)\b", s["by"], re.I)]:
+    say(f'shot {where(l)}: who or what moves it? Name it in "by" and show it: what moves without a cause is a box that slides')
 if l := [i + 1 for i, s in enumerate(shots) if i and s.get("link") not in ("but", "so")]:
     say(f'shot {where(l)}: tied to the one before it by neither "but" nor "so". Would anybody miss it?')
 if l := [f"{i + 1} ({m[0]})" for i, s in enumerate(shots) if (m := re.search(WEAK, s.get("see", ""), re.I))]:
@@ -89,9 +93,33 @@ drawn = sorted(Path(sys.argv[2]).glob("*.png")) if len(sys.argv) > 2 else []
 W, H = next(iter(FILM["shapes"].values()))
 W, H = Image.open(drawn[0]).size if drawn else (W, H)
 w = 250 if H > W else 340
-h, cols = w * H // W, min(len(shots), 6 if H > W else 4)
-font, small, big = (ImageFont.load_default(z) for z in (15, 13, 18))
-text = 150
+most = 6 if H > W else 4
+h, cols = w * H // W, -(-len(shots) // -(-len(shots) // most))  # full rows, never one shot alone in the last
+
+
+# the letters that come with Pillow know no ş, ı or ü: take the film's own, or those of the computer
+def letters():
+    yield from sorted((ROOT / "node_modules/@expo-google-fonts" / FILM["fonts"].get("text", "-")).rglob("*400Regular.ttf"))
+    for f in ("DejaVuSans.ttf", "LiberationSans-Regular.ttf", "NotoSans-Regular.ttf", "Arial Unicode.ttf", "Arial.ttf", "arial.ttf"):
+        yield f
+
+
+def load(size):
+    for f in letters():
+        try:
+            return ImageFont.truetype(str(f), size)
+        except OSError:
+            pass
+    return None
+
+
+font, small, big = (load(z) or ImageFont.load_default(z) for z in (15, 13, 18))
+if not load(13):  # nothing found: rather s than an empty box
+    plain = lambda v: unicodedata.normalize("NFKD", v.replace("ı", "i")).encode("ascii", "ignore").decode() if isinstance(v, str) else v
+    p["film"] = plain(p.get("film", ""))
+    for s in shots:
+        s.update({k: plain(s[k]) for k in ("see", "by", "link", "feel", "sound", "words", "camera") if k in s})
+text = 186
 cell = h * (2 if drawn else 1) + text
 rows = -(-len(shots) // cols)
 im = Image.new("RGB", (cols * (w + 14) + 14, 150 + rows * (cell + 16)), "#F6F4EF")
@@ -124,7 +152,7 @@ for i, s in enumerate(shots):
     if drawn and i < len(drawn):
         im.paste(Image.open(drawn[i]).convert("RGB").resize((w, h)), (x, y + h))
     y += h * (2 if drawn else 1) + 4
-    for name, col in (("link", "#B42318"), ("feel", "#0F766E"), ("sound", "#6D28D9"), ("words", "black")):
+    for name, col in (("by", "#9A5B00"), ("link", "#B42318"), ("feel", "#0F766E"), ("sound", "#6D28D9"), ("words", "black")):
         if s.get(name):
             for line in textwrap.wrap(f"{name}: {s[name]}", w // 7)[:2]:
                 d.text((x + 2, y), line, fill=col, font=small)

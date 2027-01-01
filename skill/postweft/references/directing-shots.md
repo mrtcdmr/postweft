@@ -2,7 +2,7 @@
 
 For the shot list (`plan.json`), when the idea is chosen. Look up the **feeling**, not the effect. A card is a starting point: design it once more with things that exist only in this film's world. Two or three cards carry a film; a film made of ten is a showreel.
 
-Every card names the tools of the film studio. `example/` in the film folder is a small scene that uses light, a hand, folding paper and a flight together; read its code before you write your first one.
+Every card names the tools of the film studio. `example/` in the film folder is a small scene that uses light, a hand, folding paper and a flight together; read its code before you write your first one. `example-orchestra/` is a whole film in which a ball plays everything it hits: for metal, cord, paper that tears, and sound that comes out of the picture.
 
 ## Closeness and Tension
 
@@ -53,7 +53,7 @@ Decide before drawing at what hour the film begins and at what hour it ends. If 
 
 ## Somebody Is There
 
-Things that move by themselves are software. Things that are moved are a story. `F.hand` puts, takes, pushes, points and turns pages; often its shadow is enough. Let it come in while it already moves, work with it in the lit part of the picture, and let it leave faster than it came. Give it one detail that tells who it is: a sleeve, flour, ink, a ring, a plaster.
+Things that move by themselves are software. Things that are moved are a story (see the one hard rule in [directing.md](directing.md)). `F.hand` puts, takes, pushes, points and turns pages; often its shadow is enough. Let it come in while it already moves, work with it in the lit part of the picture, and let it leave faster than it came. Give it one detail that tells who it is: a sleeve, flour, ink, a ring, a plaster.
 
 ## When a Shot Does Not Work
 

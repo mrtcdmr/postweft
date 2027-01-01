@@ -1,0 +1,95 @@
+{
+  "name": "postweft-orkestra",
+  "title": {
+    "tr": "PostWeft: bir fikir at, bütün orkestra çalsın"
+  },
+  "seconds": 20,
+  "fps": 60,
+  "languages": [
+    "tr"
+  ],
+  "shapes": {
+    "tall": [
+      1080,
+      1920
+    ]
+  },
+  "colors": {
+    "paper": "#EFE6D5",
+    "ink": "#1E1713",
+    "brass": "#C9963B",
+    "red": "#B83A2D",
+    "glow": "#F0CA74"
+  },
+  "fonts": {
+    "head": "fraunces",
+    "text": "fraunces"
+  },
+  "marks": {
+    "open": 1,
+    "cards": 4,
+    "up": 8,
+    "turn": 9,
+    "close": 15,
+    "logo": 16.5
+  },
+  "sync": [
+    "open",
+    "turn",
+    "close",
+    "logo"
+  ],
+  "silences": [
+    [
+      "up+0.4",
+      "turn-0.03"
+    ]
+  ],
+  "voices": {},
+  "loudness": -14.5,
+  "max_mb": 95,
+  "tunes": [
+    [
+      "open",
+      "A4 D5 F#5 A5",
+      0.5
+    ],
+    [
+      "close",
+      "A4 D5 F#5",
+      0.5
+    ]
+  ],
+  "mix": {
+    "music": [
+      [
+        0,
+        -5
+      ],
+      [
+        "cards",
+        -4.5
+      ],
+      [
+        "up-1",
+        -2.5
+      ],
+      [
+        "up",
+        -1
+      ],
+      [
+        "turn",
+        0.5
+      ],
+      [
+        "close",
+        0.5
+      ],
+      [
+        "close+0.1",
+        -2
+      ]
+    ]
+  }
+}

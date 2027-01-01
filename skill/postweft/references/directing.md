@@ -84,14 +84,16 @@ Even a short film has five things: something odd that stops the thumb, a rule, a
 
 ## 4. Direct It
 
-The shot list comes before drawing, as `plan.json` in the film folder: what is seen, how close, what the camera does, at what hour, how strong, what the viewer feels, what is heard, and whether "but" or "so" ties it to the shot before. The first lines of `checks/plan.py` show the form; [directing-shots.md](directing-shots.md) helps to find the event for a feeling. `python3 make.py plan` says what a director would object to and draws the storyboard. Look at the row of blocks on top of it: if it is flat, the film will be flat. An objection you disagree with may stay, if you can say why in `notes.md`.
+**The one hard rule: slide nothing. If something moves, whatever pushes, pulls or throws it is in the picture too, and the blow leaves its mark on both: one gives way, the other changes its course, and it is heard at that very moment.** Ask of every movement: who did that? If the answer is "easing", the shot is a box that slides, and neither a shadow nor a third dimension will save it. Easing is for what comes after a blow (a card that turns over because it was struck), never in its place.
+
+The shot list comes before drawing, as `plan.json` in the film folder: what is seen, how close, what the camera does, at what hour, how strong, what the viewer feels, what is heard, what makes it move (`by`), and whether "but" or "so" ties it to the shot before. The first lines of `checks/plan.py` show the form; [directing-shots.md](directing-shots.md) helps to find the event for a feeling. `python3 make.py plan` says what a director would object to and draws the storyboard. Look at the row of blocks on top of it: if it is flat, the film will be flat. An objection you disagree with may stay, if you can say why in `notes.md`.
 
 - **Distance is feeling.** Very close: a secret, pressure, touch. Very far: loneliness, size. A film that always stays in the middle looks like a slide show.
 - **The camera has a reason.** It follows something, reveals something or flees. Without a reason it stands still.
 - **One thing matters in a frame.** Light, emptiness, colour or movement leads the eye there.
 - **Save the strongest colour** for the turn. Nobody sees it before.
 - **Things have weight, material and a past.** Light comes from somewhere, an edge is worn, paper is creased. A flawless flat shape looks like a draft.
-- **Nothing simply appears.** It falls, is pulled, pushed, torn, seeps in; there is a force behind it.
+- **Nothing simply appears.** It falls, is pulled, pushed, torn, seeps in.
 - **Enter a scene late, leave it early.**
 - **Know how to stand still.** A big moment is as big as the calm before it.
 - **Let the last frame rest.** An ending nobody has time to look at is forgotten.
@@ -104,9 +106,10 @@ Sound is half of the film and is born with the idea. Let the music come out of w
 
 ## 6. Make It, Then Look Without Mercy
 
-1. **Make the unforgettable moment first.** Do not go on to other scenes until that frame could hang on a wall as a poster. If the moment does not work, the film does not, and it is good to know early.
-2. **See the whole film roughly.** Beautiful stills hide a bad rhythm.
-3. **At least three rounds.** Really open the stills and the draft. Look as if somebody else had made the film and wanted to sell it to you; write down the five weakest things, fix them, look again.
+1. **Prove the world in three seconds.** One thing falls, strikes three others, and three notes sound: with its real material, light and shadow, not with grey boxes that will be made beautiful later. If these three seconds do not please, no further scene will. `example-orchestra/` shows such a world; take its chain of cause and effect, not its ball.
+2. **Make the unforgettable moment first.** Do not go on to other scenes until that frame could hang on a wall as a poster. If the moment does not work, the film does not, and it is good to know early.
+3. **See the whole film roughly.** Beautiful stills hide a bad rhythm.
+4. **At least three rounds.** Really open the stills and the draft. Look as if somebody else had made the film and wanted to sell it to you; write down the five weakest things, fix them, look again.
 
 Ask in every round:
 

@@ -1,0 +1,9 @@
+[
+  { "id": "idea", "at": 0, "until": 2.4, "text": "Ortaya bir fikir at." },
+  { "id": "a", "at": "cards", "until": 5.7, "text": "yazısı," },
+  { "id": "b", "at": "cards+1", "until": 6.7, "text": "görseli," },
+  { "id": "c", "at": "cards+2", "until": 7.7, "text": "videosu…" },
+  { "id": "all", "at": "turn", "until": "turn+2", "text": "bütün orkestra çalsın." },
+  { "id": "name", "at": "logo", "until": 20, "text": "PostWeft" },
+  { "id": "last", "at": "logo+0.5", "until": 20, "text": "Bir fikirden bütün paylaşımlar." }
+]

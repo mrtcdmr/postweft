@@ -194,6 +194,8 @@ F.three(x, { model: "phone", x: 540, y: 1100, h: 1250, turn: -0.5, tilt: 0.1, sc
 | `card` | `w, h, r, thick`, `front`, `back`, `side`, `bend`, `curl`, `rough`, `metal`, `coat` |
 | `letters` | `text`, `role`, `size`, `weight`, `depth`, `bevel`, `col`, `side`, `metal`; `each: [{ y, roll, … }]` her harfi ayrı oynatır |
 | `logo` | `file: "logo.svg"`, `h`, `depth`, `bevel`, `each` |
+| `ball`, `bar` | pirinç bilye: `r`, `col`, `metal`, `rough`; metalofon çubuğu: `w, h, d`, `col` |
+| `string` | iki çivi arasında burgulu ip: `len`, `thick`, `col`, `at` (vurulduğu yer, −0,5…0,5), `bend` (orada kaç piksel esner), `ring` |
 | `file` | `file: "urun.glb"`, `h`: ürünün gerçek modeli (`assets/`) |
 
 Üçüncü değer: `look: "flat"` (çizilmiş bir dünya için düz tonlar), `light: [x, y, z]`, `sun`, `fov`, `shadow: { a, col, soft, gap }` (arkadaki duvar), `{ floor: y }` (zemin) ya da `null`. Dönen, gelen ve giden eşyalarda duvara sabit yer ver (`shadow: { wall: -60 }`), yoksa gölgeler zıplar. Filmin kendi modeli `picture/models/<ad>.js` dosyasıdır: `export default ({ T, paint, mesh, block }, s) => ({ object, move(s) {} })`; ölçüsü pikseldir.
@@ -216,6 +218,8 @@ Bir şey vuruşta ya da kelimede yere değmeliyse saniyeyi sen söyle, yolu film
 const ball = F.bounce("ball", [[0, 250, 130], [0.5, 300, 640, "string"], [1, 760, 880, "bar"], ["turn", 330, 1130]], { r: 34, gravity: 3000 });
 // ball(t) topun yeri; ball.stands her vuruşta orada durması gereken şeyin yeri ve eğimi (turn)
 ```
+
+Bunları bir arada kullanan 20 saniyelik bütün bir film `example-orchestra/` içindedir; nereye bakılacağı oradaki `notes.md` dosyasında yazar.
 
 Ses aynı anları kullanır: `for h in hits("coins"): S.add(drum(700, 0.12, 40), h.t, -20 + h.db, h.pan)`. Bir vuruşta `t`, `db`, `force`, `pan`, `x`, `y`, `i`, `id` vardır. Bütün boyutlarda aynı sayıları kullan; ses tektir.
 

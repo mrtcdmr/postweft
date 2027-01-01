@@ -74,7 +74,7 @@ Each of them is optional and belongs in a film only when the idea asks for it; a
 | The idea needs | Use | File |
 |---|---|---|
 | One cut that is part of the story: paper tears, ink spreads, a curtain opens | `make.py add transitions`, then `make.py transitions 8.7 paper ink` shows the ready ones on the film's own cut. In `film.js`: `{ from: "turn", …, through: "PaperTear", over: 0.7 }`; the scene before runs on until then | `picture/lib/through.js` |
-| The product as a thing: a phone with the real screen, a parcel, a card, solid letters, the logo, a `.glb` of the product | `make.py add three`, `F.three(x, { model: "phone", x, y, h, turn, tilt, screen })`. The film's own models go into `picture/models/` | `picture/lib/solid.js` |
+| The product as a thing: a phone with the real screen, a parcel, a card, solid letters, the logo, a `.glb` of the product | `make.py add three`, `F.three(x, { model: "phone", x, y, h, turn, tilt, screen })`. Also there: `ball` (brass), `string` (a twisted cord between two pegs that bends where it is struck), `bar` (of a glockenspiel). The film's own models go into `picture/models/` | `picture/lib/solid.js` |
 | Things that fall, pile up, or fly apart and come together again | `make.py add physics`, `F.physics("coins", { … })` at the top of the scene file | `picture/lib/physics.js` |
 | Something that lands on the beat or on a word | `F.bounce("ball", [[second, x, y], …])`; `ball.stands` says where a thing must stand, and how it must be turned, to send it on | `picture/lib/physics.js` |
 | A small animation somebody already made (check its license) | `F.lottie(x, "heart.json", t - F.at("like"), cx, cy, h, { colors })` | `picture/lib/lottie.js` |
@@ -84,6 +84,9 @@ Each of them is optional and belongs in a film only when the idea asks for it; a
 | A camera that goes into the picture, past things that are out of focus | `F.depth(x, F.fly(t, stations), planes, { haze, blur })` | `picture/lib/depth.js` |
 | Real instruments | `from orchestra import *`, see section 5 | `sound/orchestra.py` |
 
+- **Two ways to tie picture and sound.** What the eye follows obeys the beat: write the seconds and places of its hits, `F.bounce` finds the way between them and how everything that is hit must stand, and the score takes its notes from `zip(hits("ball"), TUNE)`. A crowd obeys physics: let it fall, and give every hit a note of the chord of that moment. `example-orchestra/` does both; `picture/scenes/world.js` is the place to begin.
+- **Metal is what it mirrors, depth is one shadow.** `metal: 0.95, rough: 0.22` shines because the studio puts a room around it. Give all things of a shot to one `F.three` call, with one light and one wall (`shadow: { wall: -46 }`): a card that rises while it turns then throws a larger, softer shadow without being told.
+- **What was struck swings and dies away:** `a * Math.exp(-4 * u) * Math.sin(2 * Math.PI * 8 * u)`, with the force of the hit in `a`.
 - **One or two transitions in a whole film,** kept for the turning point and chosen by the film's material. All other cuts are cuts. They begin gently; one that comes with a hit in the sound needs `ease: F.E.outQ`, or the picture trails behind it (`sync` in `make.py check` shows by how much).
 - **What is hit is heard.** `for h in hits("coins"): S.add(…, h.t, -20 + h.db, h.pan)` gives every hit its sound, as loud and as far left as it is seen. Take a note of the chord of that moment and the rain of things becomes part of the music.
 - **Put the film's own drawings on the things:** the screen of a phone, the front of a card and the side of a box take any canvas (a small one of its own, not `F.layer`), drawn again in every frame if you like. A Lottie heart drawn on that canvas turns with the phone.

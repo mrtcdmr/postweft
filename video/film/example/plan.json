@@ -7,6 +7,7 @@
     {
       "at": 0,
       "see": "A hand pushes the folded paper out of the dark across the counter",
+      "by": "the hand",
       "size": "medium",
       "camera": "still",
       "light": "night",
@@ -17,6 +18,7 @@
     {
       "at": "open-0.6",
       "see": "The hand is gone. The paper lies there, the tea steams",
+      "by": "only the steam moves: the hand has gone",
       "size": "close",
       "camera": "pulls back",
       "light": "night",
@@ -28,6 +30,7 @@
     {
       "at": "open",
       "see": "The page is turned, light pours out, a town stands up out of the paper",
+      "by": "the hand turns the page, and the fold pulls the town up",
       "size": "wide",
       "camera": "dives in",
       "light": "dawn",
@@ -39,6 +42,7 @@
     {
       "at": "turn",
       "see": "Between the branches, over the roofs, towards the sun",
+      "by": "we go in ourselves, drawn by the light",
       "size": "vast",
       "camera": "flies forward",
       "light": "dawn",
@@ -50,6 +54,7 @@
     {
       "at": "close",
       "see": "The counter in the morning sun. A red leaf from that town drops beside the paper",
+      "by": "the leaf falls; the wind of that town has brought it",
       "size": "close",
       "camera": "pulls back",
       "light": "morning",
