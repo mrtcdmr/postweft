@@ -22,10 +22,12 @@ import { uploadShort, yt } from "../lib/youtube.mjs";
 import { uploadToInbox, inboxStatus } from "../lib/tiktok.mjs";
 import { X_API, xAccessToken } from "../lib/x.mjs";
 import { xTextProblem } from "../lib/x-text.mjs";
+import { publishBluesky } from "../lib/bluesky.mjs";
+import { publishLinkedin } from "../lib/linkedin.mjs";
 
 const log = logger("publish");
 const now = Date.now(), MIN = 60e3;
-const LABEL = { instagram: "Instagram", threads: "Threads", facebook: "Facebook", youtube: "YouTube", tiktok: "TikTok", x: "X" };
+const LABEL = { instagram: "Instagram", threads: "Threads", facebook: "Facebook", youtube: "YouTube", tiktok: "TikTok", x: "X", bluesky: "Bluesky", linkedin: "LinkedIn" };
 if (config.demo === true) { console.log("Account-free demo queue. Publishing is disabled."); process.exit(0); }
 
 const captionOf = (item) => (item.platform === "threads" ? threadsText(item.caption || "") : item.caption || "");
@@ -188,6 +190,27 @@ async function xStep(item) {
   log("published", "x", postLink);
 }
 
+// ---- Bluesky (AT Protocol)
+
+async function blueskyStep(item) {
+  if (!config.bluesky) throw new Error("Bluesky is not enabled in config.json");
+  saveItem({ ...item, status: "publishing" });
+  item.status = "publishing";
+  const images = item.media?.length ? item.media : item.image ? [item.image] : [];
+  const res = await publishBluesky({ text: item.caption || "", images, alt: item.alt || [] });
+  published(item, { id: res.id, link: res.link });
+}
+
+// ---- LinkedIn (Posts REST API)
+
+async function linkedinStep(item) {
+  if (!config.linkedin) throw new Error("LinkedIn is not enabled in config.json");
+  saveItem({ ...item, status: "publishing" });
+  item.status = "publishing";
+  const res = await publishLinkedin({ text: item.caption || "", image: item.image || null, alt: item.alt?.[0] || "" });
+  published(item, { id: res.id, link: res.link });
+}
+
 // ---- What all of them share
 
 const tooLate = (due) => now > due + 3 * 3600e3;
@@ -206,8 +229,8 @@ async function markMissed(item, due) {
 }
 
 async function publishError(item, e, due) {
-  const uncertain = item.platform === "x" && item.status === "publishing", silent = !uncertain && noAnswer(e);
-  item.error = uncertain ? "X publication could not be confirmed. Check the X account before requeueing."
+  const uncertain = ["x", "bluesky", "linkedin"].includes(item.platform) && item.status === "publishing", silent = !uncertain && noAnswer(e);
+  item.error = uncertain ? `${LABEL[item.platform]} publication could not be confirmed. Check the account before requeueing.`
     : silent ? `${LABEL[item.platform]} did not answer (${whyNot(e)})` : e.message;
   if (silent) {
     log("ERROR", item._file, item.error, "- again on the next run");
@@ -232,6 +255,8 @@ async function publishError(item, e, due) {
 const STEP = {
   instagram: containerStep, threads: containerStep, facebook: containerStep, youtube: youtubeStep, tiktok: tiktokStep,
   x: async (item, due) => { if (!(await markMissed(item, due)) && (item.status || "pending") === "pending" && now >= due) await xStep(item); },
+  bluesky: async (item, due) => { if (!(await markMissed(item, due)) && (item.status || "pending") === "pending" && now >= due) await blueskyStep(item); },
+  linkedin: async (item, due) => { if (!(await markMissed(item, due)) && (item.status || "pending") === "pending" && now >= due) await linkedinStep(item); },
 };
 
 async function processItem(item) {

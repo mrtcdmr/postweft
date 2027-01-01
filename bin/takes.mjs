@@ -3,15 +3,17 @@
 //   node bin/takes.mjs scan <dir> [--lang tr] [--json]
 //   node bin/takes.mjs plan <dir> --picks "take1:1,take2:2,take1:3" -o edl.json
 //   node bin/takes.mjs render edl.json -o out.mp4 [--for reels] [--captions auto] [--clean]
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { buildEdl, renderEdl, scanTakes } from "../lib/takes.mjs";
+import { exportFcpxml, exportOtio } from "../lib/nle-export.mjs";
 
 const HELP = `Usage:
   node bin/takes.mjs scan <dir> [--lang tr] [--json]
   node bin/takes.mjs plan <dir> --picks "take1:1,take2:2" [-o edl.json] [--lang tr] [--no-fillers]
   node bin/takes.mjs render <edl.json> -o <out.mp4> [--for reels] [--aspect 9:16] [--captions auto] [--clean] [--title TEXT] [--music FILE]
+  node bin/takes.mjs export <edl.json> --format fcpxml|otio [-o timeline.fcpxml] [--name TITLE] [--fps 30]
 `;
 
 const { values: opt, positionals } = parseArgs({
@@ -34,6 +36,9 @@ const { values: opt, positionals } = parseArgs({
     music: { type: "string" },
     "music-level": { type: "string" },
     "no-report": { type: "boolean" },
+    format: { type: "string" },
+    name: { type: "string" },
+    fps: { type: "string" },
     json: { type: "boolean" },
   },
 });
@@ -109,7 +114,26 @@ try {
     process.exit(res.verify.ok ? 0 : 2);
   }
 
-  console.error(`Unknown subcommand "${cmd}". Use: scan, plan, render`);
+  if (cmd === "export") {
+    const edl = JSON.parse(readFileSync(resolve(target), "utf8"));
+    const fmt = (opt.format || (opt.out?.endsWith(".otio") ? "otio" : "fcpxml")).toLowerCase();
+    const fps = opt.fps ? Number(opt.fps) : 30;
+    const content =
+      fmt === "otio"
+        ? exportOtio(edl, { name: opt.name || "PostWeft Edit", fps })
+        : fmt === "fcpxml"
+          ? exportFcpxml(edl, { name: opt.name || "PostWeft Edit", fps })
+          : (() => { throw new Error(`Unsupported format "${fmt}". Use: fcpxml or otio`); })();
+    if (opt.out) {
+      writeFileSync(resolve(opt.out), content, "utf8");
+      console.log(`Exported ${fmt.toUpperCase()} timeline to ${resolve(opt.out)}`);
+    } else {
+      process.stdout.write(content);
+    }
+    process.exit(0);
+  }
+
+  console.error(`Unknown subcommand "${cmd}". Use: scan, plan, render, export`);
   process.exit(1);
 } catch (err) {
   console.error(err.message);

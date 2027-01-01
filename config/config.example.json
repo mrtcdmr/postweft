@@ -47,6 +47,17 @@
     "redirectUri": "http://127.0.0.1:8766/x-callback"
   },
 
+  "bluesky": {
+    "handle": "example.bsky.social",
+    "service": "https://bsky.social",
+    "langs": ["en"]
+  },
+
+  "linkedin": {
+    "authorUrn": "urn:li:person:EXAMPLE",
+    "visibility": "PUBLIC"
+  },
+
   "media": {
     "mode": "dir",
     "dir": "/var/www/html/media",

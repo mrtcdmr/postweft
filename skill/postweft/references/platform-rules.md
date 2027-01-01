@@ -62,3 +62,13 @@ Limits change; when a publish fails with a limit error, believe the error and up
   Page a Reel gets the label with the post, pictures and texts right after it. YouTube
   also wants it for music made with AI, but not for scripts, captions or a copy of your own voice. TikTok: the switch
   "AI-generated content" in the app; it cannot be removed after posting.
+
+## Bluesky (AT Protocol)
+- Length: max **300 characters** (links and `#hashtags` are encoded as UTF-8 byte-offset facets automatically).
+- Media: text-only or up to **4 images** (`.jpg`, `.png`, `.webp`) with optional `--alt` descriptions.
+- Auth: official AT Protocol (`com.atproto.server.createSession`) with `bluesky.handle` in `config.json` and `BLUESKY_APP_PASSWORD` in `.env` (free, no app review).
+
+## LinkedIn (Posts REST API)
+- Length: max **3,000 characters**.
+- Media: text-only or a single image (`--image` + optional `--alt`).
+- Auth: official LinkedIn REST API (`/rest/posts`) with `linkedin.authorUrn` (`urn:li:person:...` or `urn:li:organization:...`) in `config.json` and `LINKEDIN_TOKEN` in `.env`.

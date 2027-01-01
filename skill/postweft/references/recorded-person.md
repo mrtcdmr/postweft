@@ -4,8 +4,9 @@ Somebody recorded a person who speaks: a lesson, an introduction, a story. This 
 
 **What was asked for?**
 - If the user wants a **fast turnaround** (cut pauses and fillers, reframe to 9:16, clean the voice, burn in captions, or assemble the best lines from multiple takes) without custom animated scenes, use the single-pass CLI tools directly:
-  - `node bin/quick-edit.mjs talk.mp4 --transcript words.json --no-pauses --no-fillers --for reels --captions auto --clean -o out.mp4` (run `--sentences` first to pick lines with `--keep 1,3,5`, or `--max-seconds 30` to prompt for selection).
-  - `node bin/takes.mjs scan <dir> --lang tr` → `plan --picks "take1:1,take2:2" -o edl.json` → `render edl.json -o out.mp4 --for reels --captions auto --clean` when the speaker recorded several takes.
+  - `node bin/quick-edit.mjs talk.mp4 --transcript words.json --no-pauses --no-fillers --for reels --focus auto --captions auto --clean -o out.mp4` (run `--sentences` first to pick lines with `--keep 1,3,5`, or `--max-seconds 30` to prompt for selection; `--focus auto` tracks the speaker's face/subject smoothly).
+  - `node bin/highlights.mjs talk.mp4 --transcript words.json --lang tr --count 3 --render --for reels` to pull the top short clips out of a long recording automatically.
+  - `node bin/takes.mjs scan <dir> --lang tr` → `plan --picks "take1:1,take2:2" -o edl.json` → `render edl.json -o out.mp4 --for reels --captions auto --clean` (or `export edl.json --format fcpxml -o cut.fcpxml` / `--format otio` for DaVinci Resolve, Premiere, or Final Cut).
   - `node bin/review.mjs NAME --film talk.mp4 --transcript words.json` lets the reviewer click words in the browser to strike them out, preview playback skipping those stretches, and save cuts (`node bin/review.mjs NAME --cuts`).
 - If the user wants a full film ("make it interesting", "surprise me", custom backgrounds, cutouts, props, original score), follow the full `video/film/` studio workflow below.
 

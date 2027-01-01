@@ -51,9 +51,14 @@ if (typeof args.media === "string") {
 let kind = args.kind || (media.length ? "carousel" : args.video ? (platform === "threads" ? "video" : "reel") : args.image ? "image" : "text");
 if (["threads", "youtube", "tiktok"].includes(platform) && kind === "reel") kind = "video";
 if (["instagram", "facebook"].includes(platform) && kind === "video") kind = "reel";
-if (!["instagram", "threads", "facebook", "youtube", "tiktok", "x"].includes(platform)) fail("--platform instagram|threads|facebook|youtube|tiktok|x");
+if (!["instagram", "threads", "facebook", "youtube", "tiktok", "x", "bluesky", "linkedin"].includes(platform)) fail("--platform instagram|threads|facebook|youtube|tiktok|x|bluesky|linkedin");
 if (platform === "x" && (kind !== "text" || args.media || args.video || args.image || args.cover || args.title))
   fail("X takes text or links in --caption or --caption-file");
+if (platform === "bluesky" && (args.video || media.some((f) => /\.(mp4|mov)$/i.test(f))))
+  fail("Bluesky currently supports text and up to 4 images (--image or --media with pictures)");
+if (platform === "bluesky" && media.length > 4) fail("Bluesky accepts at most 4 images per post");
+if (platform === "linkedin" && (args.video || media.length > 1))
+  fail("LinkedIn currently supports text or a single image (--image)");
 if (["youtube", "tiktok"].includes(platform) && kind !== "video") fail(`${platform} takes a vertical video: --video file.mp4`);
 if (!["reel", "video", "image", "story", "text", "carousel"].includes(kind)) fail("--kind reel|video|image|story|text|carousel");
 if (platform === "instagram" && kind === "text") fail("Instagram needs an image or a video");

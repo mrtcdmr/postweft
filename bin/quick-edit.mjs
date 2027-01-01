@@ -27,7 +27,7 @@ Framing & look:
   --for PRESET            Platform preset: reels, tiktok, shorts, youtube, x, feed
   --aspect RATIO          Target aspect ratio: 9:16, 16:9, 1:1, 4:5
   --fit MODE              crop (default), blur, or bars
-  --focus POS             center (default), left, right, top, bottom, or x,y
+  --focus POS             center (default), auto (face/subject tracking), left, right, top, bottom, or x,y
   --color-auto            Gentle contrast/saturation boost
   --title TEXT            Opening title overlay (first 3 seconds)
   --captions SOURCE       "auto" (uses --transcript) or path to .srt/.ass/.json

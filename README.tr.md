@@ -75,10 +75,17 @@ yazmaya başladığın saniyeyle kaydedilir. `--transcript words.json` eklediği
 kesim yapabilir, kesilmiş hâlini canlı izleyip kaydedebilir (`node bin/review.mjs AD --cuts`) ve ajana tek satırda iletebilirsin.
 Asistan önce kendi bulduğu hataları yazıp düzeltmek zorundadır; her notunu cevaplamadan da yeni sürümü sayfaya koyamaz.
 
-Ham kamera kayıtlarını hızlıca tek geçişte kurgulamak için (duraksama ve dolgu temizliği, numaralı cümle seçimi, 9:16 kadraj,
-aktif kelime vurgulu altyazı, ses temizleme/LUFS ve öncesi/sonrası görsel rapor) `node bin/quick-edit.mjs talk.mp4 --for reels --no-pauses --clean -o out.mp4`
-kullanılır. Birden çok çekim (take) varsa `node bin/takes.mjs scan KLASÖR` tekrar eden cümleleri yan yana gruplar; en iyi çekimleri
-seçip (`plan --picks ...`) tek geçişte birleştirebilirsin (`render edl.json -o out.mp4`).
+Ham kamera kayıtlarını hızlıca tek geçişte kurgulamak için (duraksama ve dolgu temizliği, numaralı cümle seçimi, `--focus auto`
+otomatik yüz/konu takipli 9:16 kadraj, aktif kelime vurgulu altyazı, ses temizleme/LUFS ve öncesi/sonrası görsel rapor)
+`node bin/quick-edit.mjs talk.mp4 --for reels --focus auto --no-pauses --clean -o out.mp4` kullanılır. Uzun konuşma veya röportajlardan
+en vurucu kısa klipleri otomatik çıkarmak için `node bin/highlights.mjs talk.mp4 --transcript words.json --lang tr --count 3 --render`
+çalıştırılır. Birden çok çekim (take) varsa `node bin/takes.mjs scan KLASÖR` tekrar eden cümleleri yan yana gruplar; en iyi çekimleri
+seçip (`plan --picks ...`) tek geçişte birleştirebilir (`render edl.json -o out.mp4`) ya da DaVinci Resolve / Premiere / Final Cut için
+zaman çizelgesi olarak dışa aktarabilirsin (`export edl.json --format fcpxml|otio`).
+
+Resmî API desteği artık **Bluesky** (AT Protocol, metin + en fazla 4 görsel) ve **LinkedIn** (Posts REST API, metin + görsel)
+platformlarını da kapsar; `node bin/mcp.mjs` ise kuyruk, hızlı kurgu, çoklu çekim, klip bulma ve NLE dışa aktarım araçlarını MCP
+üzerinden sunar (Antigravity `~/.gemini/config/mcp_config.json`, Claude Code/Desktop, Codex `~/.codex/config.toml`, Cursor ve VS Code ile uyumlu).
 
 “Cuma ne paylaşacağız?”, “Videoyu cumartesi 11’e taşı” ve “Yalnızca X gönderisini iptal et” diyebilirsin.
 Asistan hesap saat diliminde `node bin/queue.mjs list [YYYY-MM-DD]`, `move ID YYYY-MM-DDTHH:MM` ve `cancel ID`

@@ -79,10 +79,17 @@ note; it keeps the second at which you began to write. Pass `--transcript words.
 out, preview playback skipping cut stretches, and retrieve the saved ranges with `node bin/review.mjs NAME --cuts`. The
 assistant has to list and fix what it found itself first, and it answers every note before the next version appears.
 
-For fast single-pass edits of raw camera recordings (cutting pauses and fillers, picking numbered sentences, 9:16 framing,
-active-word ASS captions, audio cleanup/LUFS and a before/after report), use `node bin/quick-edit.mjs talk.mp4 --for reels --no-pauses --clean -o out.mp4`.
+For fast single-pass edits of raw camera recordings (cutting pauses and fillers, picking numbered sentences, 9:16 framing with
+optional `--focus auto` face/subject tracking, active-word ASS captions, audio cleanup/LUFS and a before/after report), use
+`node bin/quick-edit.mjs talk.mp4 --for reels --focus auto --no-pauses --clean -o out.mp4`. For long talks or interviews,
+`node bin/highlights.mjs talk.mp4 --transcript words.json --count 3 --render` extracts the top hook-strong short clips locally.
 When a speaker records multiple takes, `node bin/takes.mjs scan DIR` groups repeated lines across takes so you can pick the best
-readings (`plan --picks ...`) and render the assembled cut in one pass (`render edl.json -o out.mp4`).
+readings (`plan --picks ...`), render the assembled cut in one pass (`render edl.json -o out.mp4`), or export the timeline to
+DaVinci Resolve, Premiere Pro or Final Cut Pro (`export edl.json --format fcpxml|otio`).
+
+Official API publishing also supports **Bluesky** (AT Protocol, text + up to 4 images) and **LinkedIn** (Posts REST API, text + image),
+and `node bin/mcp.mjs` exposes PostWeft's queue, quick-edit, multi-take, highlight and NLE export tools over stdio MCP
+(works with Antigravity `~/.gemini/config/mcp_config.json`, Claude Code/Desktop, Codex `~/.codex/config.toml`, Cursor and VS Code).
 
 Ask the assistant “What's scheduled for Friday?”, “Move that reel to Saturday at eleven” or “Cancel just X”.
 It uses `node bin/queue.mjs list [YYYY-MM-DD]`, `move ID YYYY-MM-DDTHH:MM` and `cancel ID` in the account time zone.
