@@ -76,8 +76,11 @@ kesim yapabilir, kesilmiş hâlini canlı izleyip kaydedebilir (`node bin/review
 Asistan önce kendi bulduğu hataları yazıp düzeltmek zorundadır; her notunu cevaplamadan da yeni sürümü sayfaya koyamaz.
 
 Ham kamera kayıtlarını hızlıca tek geçişte kurgulamak için (duraksama ve dolgu temizliği, numaralı cümle seçimi, `--focus auto`
-otomatik yüz/konu takipli 9:16 kadraj, aktif kelime vurgulu altyazı, ses temizleme/LUFS ve öncesi/sonrası görsel rapor)
-`node bin/quick-edit.mjs talk.mp4 --for reels --focus auto --no-pauses --clean -o out.mp4` kullanılır. Uzun konuşma veya röportajlardan
+otomatik yüz/konu takipli 9:16 kadraj, `--broll urun.mp4@4-8` B-roll bindirme, aktif kelime vurgulu altyazı, ses temizleme/LUFS ve
+öncesi/sonrası görsel rapor) `node bin/quick-edit.mjs talk.mp4 --for reels --focus auto --no-pauses --clean -o out.mp4` kullanılır.
+`node bin/pick-cover.mjs out.mp4` en net kapak karesini otomatik seçer; `node bin/interview.mjs split|switch` iki kişilik röportajları
+9:16 bölünmüş ekrana veya konuşana göre otomatik kamera geçişine çevirir; `node bin/repurpose.mjs talk.words.json --lang tr --out-dir pack`
+tek transkriptten Threads, Bluesky, X, LinkedIn, Instagram kaydırmalı ve YouTube bölüm paketi çıkarır. Uzun konuşma veya röportajlardan
 en vurucu kısa klipleri otomatik çıkarmak için `node bin/highlights.mjs talk.mp4 --transcript words.json --lang tr --count 3 --render`
 çalıştırılır. Birden çok çekim (take) varsa `node bin/takes.mjs scan KLASÖR` tekrar eden cümleleri yan yana gruplar; en iyi çekimleri
 seçip (`plan --picks ...`) tek geçişte birleştirebilir (`render edl.json -o out.mp4`) ya da DaVinci Resolve / Premiere / Final Cut için

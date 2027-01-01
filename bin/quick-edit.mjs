@@ -30,6 +30,7 @@ Framing & look:
   --focus POS             center (default), auto (face/subject tracking), left, right, top, bottom, or x,y
   --color-auto            Gentle contrast/saturation boost
   --title TEXT            Opening title overlay (first 3 seconds)
+  --broll FILE@A-B        Overlay B-roll video/photo between seconds A and B (repeatable)
   --captions SOURCE       "auto" (uses --transcript) or path to .srt/.ass/.json
 
 Audio & output:
@@ -67,6 +68,7 @@ const { values: opt, positionals } = parseArgs({
     focus: { type: "string" },
     "color-auto": { type: "boolean" },
     title: { type: "string" },
+    broll: { type: "string", multiple: true },
     captions: { type: "string" },
     clean: { type: "boolean" },
     lufs: { type: "string" },
@@ -106,6 +108,7 @@ try {
     focus: opt.focus,
     colorAuto: opt["color-auto"],
     title: opt.title,
+    broll: opt.broll,
     captions: opt.captions,
     clean: opt.clean,
     lufs: opt.lufs === "none" ? null : opt.lufs != null ? Number(opt.lufs) : undefined,

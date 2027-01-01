@@ -63,5 +63,5 @@ test("bin/mcp.mjs speaks JSON-RPC over stdio", () => {
   const lines = res.stdout.trim().split("\n").map((l) => JSON.parse(l));
   assert.equal(lines.length, 2);
   assert.equal(lines[0].result.serverInfo.name, "postweft");
-  assert.equal(lines[1].result.tools.length, 7);
+  assert.equal(lines[1].result.tools.length, 9);
 });

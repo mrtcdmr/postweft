@@ -80,8 +80,11 @@ out, preview playback skipping cut stretches, and retrieve the saved ranges with
 assistant has to list and fix what it found itself first, and it answers every note before the next version appears.
 
 For fast single-pass edits of raw camera recordings (cutting pauses and fillers, picking numbered sentences, 9:16 framing with
-optional `--focus auto` face/subject tracking, active-word ASS captions, audio cleanup/LUFS and a before/after report), use
-`node bin/quick-edit.mjs talk.mp4 --for reels --focus auto --no-pauses --clean -o out.mp4`. For long talks or interviews,
+optional `--focus auto` face/subject tracking, `--broll clip.mp4@4-8` overlays, active-word ASS captions, audio cleanup/LUFS and a
+before/after report), use `node bin/quick-edit.mjs talk.mp4 --for reels --focus auto --no-pauses --clean -o out.mp4`. Run
+`node bin/pick-cover.mjs out.mp4` to automatically pick the sharpest cover frame, `node bin/interview.mjs split|switch` for
+two-speaker split-screen or active-speaker camera switching, and `node bin/repurpose.mjs talk.words.json --out-dir pack` to turn
+one transcript or article into Threads, Bluesky, X, LinkedIn, carousel slides and YouTube chapters. For long talks or interviews,
 `node bin/highlights.mjs talk.mp4 --transcript words.json --count 3 --render` extracts the top hook-strong short clips locally.
 When a speaker records multiple takes, `node bin/takes.mjs scan DIR` groups repeated lines across takes so you can pick the best
 readings (`plan --picks ...`), render the assembled cut in one pass (`render edl.json -o out.mp4`), or export the timeline to
