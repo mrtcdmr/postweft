@@ -236,9 +236,9 @@ class Version:
         s.look(o, max(0.5, SEC / 60), 0.5)
 
     def look(s, f, every, step, *more):  # runs the checks side by side; prints what they found and which pictures to look at
-        sheet, cuts = (f.with_name(f"{f.stem}-{n}.png") for n in ("sheet", "cuts"))
+        sheet, cuts, blows = (f.with_name(f"{f.stem}-{n}.png") for n in ("sheet", "cuts", "blows"))
         eye = f.with_name(f"{f.stem}-direct.png")
-        jobs = [*more, ("sheet.py", f, sheet, every), ("cuts.py", f, cuts), ("pace.py", f), ("direct.py", f, eye)]
+        jobs = [*more, ("sheet.py", f, sheet, every), ("cuts.py", f, cuts), ("blows.py", f, blows), ("pace.py", f), ("direct.py", f, eye)]
         if (s.work / "speech.json").exists() and (s.work / "vox.npy").exists():
             jobs.append(("person.py", f))
         with ThreadPoolExecutor(4) as p:
@@ -247,7 +247,7 @@ class Version:
             body = p.submit(run, "node", ROOT / "checks/parts.js", env=s.env, quiet=True)
             found = "".join(p.map(lambda j: s.py(ROOT / "checks" / j[0], *j[1:], quiet=True), jobs))
             print(f"{s.name}\n{s.same()}{found}{land.result() if land else ''}{body.result()}{text.result()}look at      {sheet}")
-        for o in (cuts, eye):
+        for o in (cuts, blows, eye):
             if o.exists():
                 print(f"             {o}")
 

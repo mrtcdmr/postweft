@@ -91,6 +91,8 @@ Show what somebody does with the product, not its screens. Put the picture first
 - **Words are for what the picture cannot show.** Delete each sentence and look; if nothing is missing, leave it out. What stays is short and sounds like a person.
 - **The last line does not explain the film.** It gives what happened a new meaning, or only says the name.
 
+**What kind of film is it?** A short for a feed, a launch, an explanation, a how-to and a brand film each want another spine, another proof and another end: [directing-kinds.md](directing-kinds.md) has them, with the way to three lengths and from wide to tall. Read its section before you write the shots.
+
 Even a short film has five things: something odd that stops the thumb, a rule, a break, a turn, a rest. The name usually comes after the turn, as if it were the answer.
 
 ## 4. Direct It
@@ -140,10 +142,11 @@ Ask in every round:
 - With the sound off, is it understood? With the picture off, is it felt?
 - Is the idea still as bold as on paper, or did it shrink while it was made?
 
-Three tools look with you:
+Four tools look with you:
 
 - **`python3 make.py plan drawn`** puts what was drawn under what was wished, shot by shot. Where the sentence is stronger than the picture, the picture is not finished.
 - **`cuts` compares the film with the plan.** A change from one frame to the next that no shot announced is either missing there or a mistake: something jumped, a shadow went out, a letter changed its colour. Look at both pictures.
+- **`…-blows.png` shows what happens at every mark of `sync`,** very near, just before, at and after it. Does the finger touch the button, or stop above it? Does what is struck answer at once, and not a moment too soon? No other picture shows this: it happens in the middle of a shot. So put everything that is pressed, cut or struck into `sync`.
 - **`draft` and `check` end with `directing`:** an empty first picture, one light from beginning to end, a moment that is no greater than the rest or hangs there like a poster afterwards, no breath before it, everything on one side. `…-direct.png` shows the colours, the movement and the loudness of the whole film in one strip.
 
 ### Show It to Somebody Who Knows Nothing
@@ -169,7 +172,7 @@ At the end, hand it over with the part you still find weakest. One last question
 
 ## Where This Comes From
 
-Some of the working rules above were learned from other people's guides for agents and written anew for this studio: the beat method, notes in frames and the round of ideas from [video-director](https://github.com/SallyRS/video-director) (MIT), what a shot has to change and the uneven rhythm from [visual-skills](https://github.com/smixs/visual-skills) by smixs (CC BY 4.0), one language of movement from [motion-skills](https://github.com/iart-ai/motion-skills) (MIT), staging from [DirectorSKILL](https://github.com/wuwangzhang1216/DirectorSKILL) (MIT). They are good further reading.
+Some of the working rules above were learned from other people's guides for agents and written anew for this studio: the beat method, notes in frames, the round of ideas, the kinds of films, time to read and the look at every blow from [video-director](https://github.com/SallyRS/video-director) (MIT), what a shot has to change and the uneven rhythm from [visual-skills](https://github.com/smixs/visual-skills) by smixs (CC BY 4.0), one language of movement from [motion-skills](https://github.com/iart-ai/motion-skills) (MIT), staging from [DirectorSKILL](https://github.com/wuwangzhang1216/DirectorSKILL) (MIT). They are good further reading.
 
 ## Limits
 

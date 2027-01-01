@@ -15,7 +15,7 @@ python3 make.py build --lang all --shape all
 python3 make.py music                     # müzik tek başına (sound'dan sonra), out/music/ içine
 ```
 
-Bitenler `out/` içine, ara dosyalar `build/` içine yazılır. `…-sheet.png` filmi saniye saniye, `…-cuts.png` her kesmenin iki yanını gösterir. Baştaki deneme karesi tempo ölçümünde `<<` alır; o bir film değil, yerine kendi sahnelerin gelecek.
+Bitenler `out/` içine, ara dosyalar `build/` içine yazılır. `…-sheet.png` filmi saniye saniye, `…-cuts.png` her kesmenin iki yanını, `…-blows.png` her `sync` anını yakından gösterir (parmak düğmeye gerçekten değiyor mu?). `reading` satırı, okunmaya vakit bırakmadan giden yazıyı söyler. Baştaki deneme karesi tempo ölçümünde `<<` alır; o bir film değil, yerine kendi sahnelerin gelecek.
 
 | Dosya | İçinde ne var |
 |---|---|

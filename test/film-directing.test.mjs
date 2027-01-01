@@ -139,6 +139,24 @@ test("a jump that no shot of the plan announced is named, a planned cut is not",
   assert.doesNotMatch(cuts(), /<</, "without a plan nobody can know");
 });
 
+test("every blow is shown near: the place where something happens, not where the camera moves", (t) => {
+  if (!python || !ffmpeg) return t.skip("needs ffmpeg and Python with numpy and Pillow (set PYTHON)");
+  const dir = folder(t, { seconds: 4, marks: { press: 1, cut: 3 }, sync: ["press", "cut"] });
+  // a button at the bottom right turns red at 1 s; everything is new at 3 s
+  const graph = "color=0xE0D0B0:s=432x768:r=30:d=3,drawbox=40:60:200:90:0x404040:fill,drawbox=270:570:120:70:0x2050C0:fill:enable='lt(t,1)',drawbox=270:570:120:70:0xE02020:fill:enable='gte(t,1)'[a];color=0x101010:s=432x768:r=30:d=1[b];[a][b]concat=n=2";
+  const made = spawnSync("ffmpeg", ["-v", "error", "-y", "-filter_complex", graph, "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", join(dir, "a.mp4")], { encoding: "utf8" });
+  assert.equal(made.status, 0, made.stderr);
+  const r = py(dir, "checks/blows.py", "a.mp4", "blows.png");
+  assert.equal(r.status, 0, r.stderr);
+  const red = "import sys; from PIL import Image; import numpy as np; im = np.asarray(Image.open(sys.argv[1]).convert('RGB')).astype(int); w = im.shape[1] - 4 * 264; f = lambda i: im[30:260, w + 4 + i * 264 : w + 264 + i * 264]; print(im.shape[0], *[int(100 * ((f(i)[..., 0] > 200) & (f(i)[..., 1] < 80)).mean()) for i in range(4)])";
+  const [high, ...share] = spawnSync(python, ["-c", red, join(dir, "blows.png")], { encoding: "utf8" }).stdout.trim().split(" ").map(Number);
+  assert.equal(high, 260, "one row: a mark that is a cut is on the sheet of the cuts");
+  assert.ok(share[0] === 0 && share[1] === 0 && share[2] > 10 && share[3] > 10, `red before, at and after the blow: ${share}`);
+  writeFileSync(join(dir, "film.json"), JSON.stringify({ ...JSON.parse(readFileSync(join(dir, "film.json"), "utf8")), sync: [] }));
+  assert.equal(py(dir, "checks/blows.py", "a.mp4", "blows.png").status, 0);
+  assert.ok(!existsSync(join(dir, "blows.png")), "an old sheet does not stay");
+});
+
 test("the check sees what a director sees: one light, a poster instead of a moment, no breath", (t) => {
   if (!python || !ffmpeg) return t.skip("needs ffmpeg and Python with numpy and Pillow (set PYTHON)");
   const dir = folder(t, { seconds: 6, marks: { turn: 2 } });

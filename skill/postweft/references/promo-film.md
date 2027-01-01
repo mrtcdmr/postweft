@@ -4,7 +4,7 @@ Use this workflow when the user asks for a flagship product launch film, trailer
 
 The goal is **not** a slideshow that *lists* features, but a short film where the viewer *experiences* the product's promise. Order of work: **idea → words → sound → picture**. Good drawing cannot rescue a weak idea.
 
-**Start with [directing.md](directing.md)**, before you copy the folder or write a line of code: it finds the idea, writes and directs it, and has the questions for every look round. This page is the workshop that builds it.
+**Start with [directing.md](directing.md)**, before you copy the folder or write a line of code: it finds the idea, writes and directs it, and has the questions for every look round; [directing-kinds.md](directing-kinds.md) has the spine for a short, a launch, an explainer, a how-to and a brand film. This page is the workshop that builds it.
 
 ## 1. Setup & Workspace
 
@@ -112,6 +112,8 @@ Run `python3 make.py check` (or `make.py build`) to verify:
 - `text` (`checks/text.js` — flags overlapping labels, text too small on a 390px phone, text clipped by the frame or an inner `ctx.clip()`, text under app controls, obscured words, and repeated title placement) and `ground` (the world ends inside the picture).
 - For a planted character, call `contact(ctx, "rear foot", footY, floorY)` from `picture/lib/layout-audit.js` while the foot should be on its support. Pass coordinates in the current scene transform. Skip a declared jump. Use `widthLimit(ctx, "prop", propWidth, maxScreenPixels)` on a prop with a shot-specific size budget. Both checks report time ranges in the same layout scan as text.
 - Label competing foreground sounds in `Stem.add(..., lead="short name")` (Python keyword argument). `sound` and `build` flag differently labelled parts in the same stem when both stay audible at similar levels for at least 100 ms. Use the same label for one intentional phrase, keep accompaniment unlabelled, and listen to the result.
+- `reading` (`checks/text.js`: a line of three words or more that is gone before a first reader is through with it, unless it is spoken at the same time)
+- `out/<name>-<lang>-<shape>-blows.png` (`checks/blows.py`: the place of every `sync` mark very near, 0.2 and 0.07 s before, at, and 0.07 s after the blow) — look at every row: does the finger really touch, does the thing answer at once?
 - `directing` and `out/<name>-<lang>-<shape>-direct.png` (`checks/direct.py`: the first picture, light and ground, the moment, what lives after it, the breath before it, balance, the last picture). It asks a director's questions, and a good film may answer one of them differently: then write why into `review.md`
 - `parts` (`checks/parts.js` — a character that is in the picture without a part of its list; fix it, or say `hide` when it cannot be seen on purpose; also seconds in which the edge of a recording shows)
 - `jumps` and `lips` (only with a recorded speaker: a jump of the picture that nothing covers, and voice against lips)

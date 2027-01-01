@@ -1,6 +1,6 @@
 // node text.js [step] — looks at the film as a viewer on a phone does, every `step` seconds, and finds
 // words that are too small, cut by the edge, under the buttons of social apps, hidden, or half over another thing;
-// titles that always stand in the same place; and a ground that ends inside the picture.
+// titles that always stand in the same place; lines that are gone before they can be read; and a ground that ends inside the picture.
 const layout = require("../picture/lib/layout-audit");
 const F = require("../picture/base"),
   film = require("../picture/film");
@@ -287,6 +287,43 @@ function title() {
   if (q && (row.startsWith(q.s) || q.s.startsWith(row))) Object.assign(q, { to: t }, row.length > q.s.length && { s: row, y: top.y, px: top.px });
   else titles.push({ s: row, y: top.y, px: top.px, from: t, to: t });
 }
+// Is there time to read? Every line of three words or more, from its first word until it goes. The lines of one title are
+// read one after the other. What is spoken at the same moment is heard as well and needs no time of its own.
+const lines = [];
+function read() {
+  for (const p of words) {
+    if (p.caption || p.k < SMALL * 1.3) continue;
+    const s = p.s.trim(),
+      q = lines.findLast((l) => t - l.to < STEP * 1.5 + 0.1 && (l.s.startsWith(s) || s.startsWith(l.s)) && l.to < t);
+    if (q) Object.assign(q, { to: t }, s.length > q.s.length && { s, y: p.y, px: p.px, loose: p._joined });
+    else if (!lines.some((l) => l.s === s && l.to === t)) lines.push({ s, from: t, to: t, y: p.y, px: p.px, loose: p._joined });
+  }
+}
+function unread() {
+  const plain = (s) => s.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, "").split(/\s+/).filter(Boolean),
+    spoken = (q) => {
+      const said = new Set(Object.values(F.L).filter((l) => l.voice && l.t < q.to + 1 && l.end > q.from - 1).flatMap((l) => plain(l.text ?? l.words.map((w) => w.w).join(" ")))),
+        w = plain(q.s);
+      return w.filter((v) => said.has(v)).length > w.length * 0.6;
+    };
+  const blocks = [],
+    tight = (v) => plain(v).join(""),
+    script = new Set(Object.values(F.L).flatMap((l) => plain(l.words.map((w) => w.w).join(" "))));
+  // letters drawn one by one are a line when the script knows its words; while they fly about, they spell nothing
+  for (const q of lines.filter((l) => tight(l.s).length > 1 && (!l.loose || plain(l.s).every((w) => script.has(w))))) {
+    const b = blocks.findLast((v) => Math.abs(v.to - q.to) < 0.3 && q.from - v.last < 1.2 && Math.abs(q.px / v.px - 1) < 0.1 && Math.abs(q.y - v.y) < 1.5 * q.px);
+    if (b) Object.assign(b, { s: q.y < b.y ? `${q.s} ${b.s}` : `${b.s} ${q.s}`, last: q.from, to: Math.max(b.to, q.to), y: q.y });
+    else blocks.push({ ...q, last: q.from });
+  }
+  const shard = (b) => blocks.some((v) => v.to - v.from > b.to - b.from && tight(v.s).includes(tight(b.s))); // a name that is being put together
+  for (const b of blocks) {
+    const has = Math.min(b.to + STEP, F.film.seconds) - b.from,
+      need = 1 + 0.045 * [...b.s].length;
+    const w = plain(b.s);
+    if (w.length > 2 && has < need * 0.7 && !shard(b) && !spoken(b))
+      seen.push({ row: "reading", s: `"${b.s}"`, from: b.from, to: b.to, least: 0, wrong: `there for ${has.toFixed(1)} s, a first reader needs about ${need.toFixed(1)} s: fewer words or more time` });
+  }
+}
 (async () => {
   await F.load();
   const x = F.createCanvas(W, H).getContext("2d", { willReadFrequently: true });
@@ -311,8 +348,10 @@ function title() {
       }
       for (const g of grounds) edges(g, d);
       title();
+      read();
     }
   }
+  unread();
   const sec = (a, b) => `${a.toFixed(2)}–${Math.min(b + STEP, F.film.seconds).toFixed(2)} s`;
   const list = seen.filter((q) => q.to - q.from >= q.least);
   const print = (row, fine) => {
@@ -328,6 +367,7 @@ function title() {
     if (j - i < 4) continue;
     console.log(`text         ${sec(long[i].from, long[j - 1].to)} ${j - i} titles in a row stand at the same height and size  << let the words change with the shot`);
   }
+  print("reading", "there is time to read every line");
   print("ground", "reaches past the frame everywhere");
   for (const row of ["contact", "layout"])
     if (list.some((q) => q.row === row)) print(row, "");

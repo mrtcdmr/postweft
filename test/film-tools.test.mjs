@@ -209,6 +209,27 @@ test("a ground may be laid from several sheets; one that ends inside the picture
   assert.match(look(), /ground +reaches past the frame everywhere/);
 });
 
+test("a line that is gone before it can be read is named; spoken ones, short ones and letters that fly about are not", (t) => {
+  const word = (l) => l.split(" ").map((w) => ({ w, a: 0, b: 1 }));
+  const { dir, put } = kit(t, { "picture/film.js": `
+    const F = require("./base");
+    const say = (x, s, y, a, b, t) => { if (t >= a && t < b) { x.font = "8px Any"; x.fillStyle = "#000000"; x.fillText(s, 10, y); } };
+    module.exports = { render(x, t) {
+      x.fillStyle = "#ffffff"; x.fillRect(0, 0, F.W, F.H);
+      say(x, "gone far too soon", 40, 0, 1, t); say(x, "Two words", 60, 0, 0.5, t);
+      say(x, "here long enough", 80, 1, 4, t); say(x, "the voice says this", 100, 4, 5, t);
+      for (let i = 0; i < 5; i++) say(x, "abcde"[i], 20 + 31 * i * (1 + t % 1), 2, 2.6, t); // letters in the air
+    } };` });
+  cpSync("video/film/checks", join(dir, "checks"), { recursive: true });
+  put("node_modules/@napi-rs/canvas/index.js", `${CANVAS}\nObject.assign(Object.getPrototypeOf(new Canvas(1, 1).getContext()), { fill() {}, fillText() {}, strokeText() {}, measureText: (s) => ({ width: s.length * 4 }), getImageData() { const c = this.canvas; return { data: c.px }; } });`);
+  const look = (lines) => { put("build/en/cues.json", { lines, marks: { drop: 1 } }); const r = spawnSync(process.execPath, ["checks/text.js", "0.25"], { cwd: dir, encoding: "utf8", env: { ...process.env, FILM_SHAPE: "tall" } }); assert.equal(r.status, 0, r.stderr); return r.stdout.split("\n").filter((l) => l.startsWith("reading")); };
+  const spoken = { id: "a", t: 4, end: 5, until: 5, voice: "1", words: word("The voice says this.") };
+  const found = look([spoken]);
+  assert.equal(found.length, 1, found.join("\n"));
+  assert.match(found[0], /0\.00–1\.00 s "gone far too soon" +<< there for 1\.0 s, a first reader needs about 1\.8 s/);
+  assert.match(look([{ ...spoken, voice: undefined }]).join("\n"), /"the voice says this"/, "without a voice it has to be read");
+});
+
 test("mistakes with depth are named, and make.py knows what it can add", (t) => {
   const { js } = kit(t, { "picture/models/shoe.js": "export default () => {};" });
   const r = js(`
