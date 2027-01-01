@@ -2,11 +2,14 @@
 # the storyboard: every shot as wide as it is long, with its light, its framing and what it wants. With stills of the film the
 # drawn picture stands under the wish, and one can see which of the two is stronger.
 #   { "film": "…one sentence…", "question": "…what the viewer wants to know…", "moment": "turn", "risk": "…",
+#     "proof": "turn+2", "motion": "…how things move in this film…",
 #     "shots": [ { "at": 0, "see": "…", "by": "…", "size": "close", "camera": "still", "light": "night", "force": 2, "feel": "…",
-#                  "link": "but", "sound": "…", "words": "…" } ] }
+#                  "link": "but", "keeps": "…", "sound": "…", "words": "…" } ] }
 # at: seconds or a mark. by: what pushes, pulls, throws or lets go whatever moves there; "easing" is not an answer. size: macro,
 # close, medium, wide, vast. force: 1 a breath … 5 the moment. link: "but" or "so" ties the shot to the one before it; when only
-# "and then" fits, leave it out: that is the shot the film can do without
+# "and then" fits, leave it out: that is the shot the film can do without. keeps: what goes on from the shot before, a thing, a
+# direction, a colour, a sound; "nothing, on purpose" for the one cut that is meant to hurt. proof: where one sees that the promise
+# is true instead of being told. motion: one sentence for the whole film, such as "brass: falls fast, hits in one frame, rings off"
 import json
 import re
 import sys
@@ -43,7 +46,7 @@ for s, e in zip(shots, [*shots[1:], {"t": SEC}]):
     s["len"] = e["t"] - s["t"]
 say = bad.append
 where = lambda l: ", ".join(str(i) for i in l)
-for k, why in (("film", "the film in one sentence"), ("question", "what does the viewer want to know, and gets to know last?"), ("moment", "the mark of the moment to be remembered"), ("risk", "the part that may fail; an idea without one has been seen before")):
+for k, why in (("film", "the film in one sentence"), ("question", "what does the viewer want to know, and gets to know last?"), ("moment", "the mark of the moment to be remembered"), ("risk", "the part that may fail; an idea without one has been seen before"), ("proof", "the second or mark at which one sees that the promise is true. If there is none, the film only claims it"), ("motion", "how do things move in this whole film, heavy or light, with what kind of stop? One manner from the first shot to the last, or it looks as if several people had made it")):
     if not p.get(k):
         say(f'"{k}" is missing: {why}')
 if l := [i + 1 for i, s in enumerate(shots) if not s.get("feel")]:
@@ -52,6 +55,8 @@ if l := [i + 1 for i, s in enumerate(shots) if not s.get("by") or re.search(r"\b
     say(f'shot {where(l)}: who or what moves it? Name it in "by" and show it: what moves without a cause is a box that slides')
 if l := [i + 1 for i, s in enumerate(shots) if i and s.get("link") not in ("but", "so")]:
     say(f'shot {where(l)}: tied to the one before it by neither "but" nor "so". Would anybody miss it?')
+if l := [i + 1 for i, s in enumerate(shots) if i and not s.get("keeps")]:
+    say(f'shot {where(l)}: what goes on from the shot before it ("keeps")? When nothing does, a film turns into a row of slides')
 if l := [f"{i + 1} ({m[0]})" for i, s in enumerate(shots) if (m := re.search(WEAK, s.get("see", ""), re.I))]:
     say(f"shot {where(l)}: nothing comes or goes by itself. What drops, pulls, tears, pushes or opens it?")
 for i in range(len(shots) - 1):
@@ -80,6 +85,11 @@ if p.get("moment"):
         say(f"the moment comes at {100 * m / SEC:.0f} % of the film: between 35 and 85 % there is time to wait for it and to feel it")
     if k and shots[k]["light"] == shots[k - 1]["light"]:
         say("the light does not notice the moment")
+beats = [s["len"] for s in shots[:-1]]  # the last picture rests, whatever the rhythm was
+if len(beats) > 3 and max(beats) < 1.35 * min(beats):
+    say(f"every shot takes about {sum(beats) / len(beats):.1f} s, and the third one is already expected: try long, shorter, shorter still, a pause, the blow")
+if p.get("proof") and not 0 <= at(p["proof"]) < SEC:
+    say("the proof lies outside the film")
 if shots[0]["force"] < 2:
     say("shot 1 is quiet: begin in the middle of an event")
 if (n := sum(len(s.get("words", "").split()) for s in shots)) > 2.2 * SEC:
@@ -118,8 +128,8 @@ if not load(13):  # nothing found: rather s than an empty box
     plain = lambda v: unicodedata.normalize("NFKD", v.replace("ı", "i")).encode("ascii", "ignore").decode() if isinstance(v, str) else v
     p["film"] = plain(p.get("film", ""))
     for s in shots:
-        s.update({k: plain(s[k]) for k in ("see", "by", "link", "feel", "sound", "words", "camera") if k in s})
-text = 186
+        s.update({k: plain(s[k]) for k in ("see", "by", "link", "keeps", "feel", "sound", "words", "camera") if k in s})
+text = 218
 cell = h * (2 if drawn else 1) + text
 rows = -(-len(shots) // cols)
 im = Image.new("RGB", (cols * (w + 14) + 14, 150 + rows * (cell + 16)), "#F6F4EF")
@@ -152,7 +162,7 @@ for i, s in enumerate(shots):
     if drawn and i < len(drawn):
         im.paste(Image.open(drawn[i]).convert("RGB").resize((w, h)), (x, y + h))
     y += h * (2 if drawn else 1) + 4
-    for name, col in (("by", "#9A5B00"), ("link", "#B42318"), ("feel", "#0F766E"), ("sound", "#6D28D9"), ("words", "black")):
+    for name, col in (("by", "#9A5B00"), ("link", "#B42318"), ("keeps", "#1D4ED8"), ("feel", "#0F766E"), ("sound", "#6D28D9"), ("words", "black")):
         if s.get(name):
             for line in textwrap.wrap(f"{name}: {s[name]}", w // 7)[:2]:
                 d.text((x + 2, y), line, fill=col, font=small)

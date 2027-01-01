@@ -14,7 +14,7 @@ geçiş de yapabilirsin.
   seslendirme (ElevenLabs, OpenAI, Gemini, Piper, Ahenk, Edge TTS ya da yerel program) ve kelime kelime altyazı içerir.
 - **[Film stüdyosu](skill/postweft/references/promo-film.md).** Önce [anlatmaya değer bir fikir](skill/postweft/references/directing.md) arayan, storyboard'u yönetmen sorularıyla denetlenen, kare kare çizilip sahne gibi ışıklandırılan, kendi müziği olan tanıtım filmleri; birkaç farklı açılış, tarayıcıda canlı
   önizleme ve tempo, okunaklılık, ses-görüntü uyumu denetimleri. Fikir isterse 500 hazır geçiş, gerçek derinliği olan telefon, kutu ve harfler, düşen ve
-  yere değdiği an sesi çıkan eşyalar, Lottie animasyonları ve gerçek orkestra kayıtları.
+  yere değdiği an sesi çıkan eşyalar, Lottie animasyonları, gerçek orkestra kayıtları ve kesme kâğıttan nakışa sekiz [hazır tarz](docs/looks.jpg).
   [Konuşan birinin kaydını](skill/postweft/references/recorded-person.md) da kurgular: sözlerine göre keser, istersen "ııı"ları atar,
   altyazı ekler, rengini ve sesini düzeltir, istersen kişiyi odasından ayırıp çizilmiş bir sahneye koyar. Kayıt bilgisayarından çıkmaz.
 - **En iyi saatlerde paylaşım kuyruğu.** Her paylaşım küçük bir JSON dosyasıdır. Senin "en iyi saatler" tablondaki ilk

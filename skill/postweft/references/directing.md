@@ -69,6 +69,17 @@ Show the user three ideas that really differ, each with:
 
 Say which one you would take and why, then wait for the choice. If the user said "you decide" or "surprise me", do not wait: take the boldest one that passes the tests and give the reason in one sentence.
 
+### From a Claim to a Picture
+
+Once the idea stands, every sentence about the product still wants to become an icon. Do this for each of them, and above all for the **proof**, the one shot in which the viewer sees that the promise is true:
+
+1. Ask what the thing **does** in that sentence: connects, piles up, runs out, comes back, turns into something.
+2. Write eight pictures for it, one line each. Look in four places: the action itself, the real things and places it is about, a sign everybody can already read (a fuel gauge, a queue, a till), a way of drawing from another trade (a map, a wiring plan, a score). The first three are usually the same picture.
+3. Cover the sentence and ask what the picture says alone. Scattered things say "many". Lines that run into one point say "everything comes through here". If it says something else than the sentence, or would suit any product with other labels, it is out. So is a picture of a **word** instead of an event: a rocket for "launch", a bulb for "idea".
+4. Prefer **one thing whose state changes** to several things that appear: a light that goes out and comes back, a pile that shrinks.
+
+Show what somebody does with the product, not its screens. Put the picture first and the word half a second later, when it can still add something.
+
 ## 3. Write It
 
 - **Put a question into the viewer's head** and delay the answer. A film is watched for as long as that question lives.
@@ -86,8 +97,18 @@ Even a short film has five things: something odd that stops the thumb, a rule, a
 
 **The one hard rule: slide nothing. If something moves, whatever pushes, pulls or throws it is in the picture too, and the blow leaves its mark on both: one gives way, the other changes its course, and it is heard at that very moment.** Ask of every movement: who did that? If the answer is "easing", the shot is a box that slides, and neither a shadow nor a third dimension will save it. Easing is for what comes after a blow (a card that turns over because it was struck), never in its place.
 
+**One world, one way of moving.** Before the first shot, decide in one sentence each, and keep to it until the end:
+
+- **What is everything made of?** The world comes from the product. When nothing suggests itself, `python3 make.py looks` draws one small scene in eight ready worlds (cut paper, poster, black type, stickers, chalk, blueprint, two-ink print, embroidery). Take one as material, not as an idea: an embroidered slide show is still a slide show.
+- **How does everything move?** (`motion` in the plan) Heavy or light, how it stops, how long the blow rings. Calm and soft, calm and hard, lively and soft or lively and hard: one of the four, chosen for the feeling.
+- **What is the one "wow"?** Everything else holds back for it. Two are none.
+
 The shot list comes before drawing, as `plan.json` in the film folder: what is seen, how close, what the camera does, at what hour, how strong, what the viewer feels, what is heard, what makes it move (`by`), and whether "but" or "so" ties it to the shot before. The first lines of `checks/plan.py` show the form; [directing-shots.md](directing-shots.md) helps to find the event for a feeling. `python3 make.py plan` says what a director would object to and draws the storyboard. Look at the row of blocks on top of it: if it is flat, the film will be flat. An objection you disagree with may stay, if you can say why in `notes.md`.
 
+- **Something survives every cut** (`keeps` in the plan): a thing, a direction, a colour, a place in the frame, a sound. What leaves on the right comes in from the left. The eye lands where it was looking. This is what makes a film out of pictures. One cut in a film may break it, where it is meant to hurt.
+- **Every shot changes something:** the feeling, the event, or the pressure. A shot that changes none of them is decoration, however beautiful it is.
+- **Cut for the feeling first,** then for the story, then for the rhythm, and only then for a movement that fits exactly.
+- **Rhythm is uneven:** long, shorter, shorter still, a pause, the blow. The key moment gets twice the time you would give it.
 - **Distance is feeling.** Very close: a secret, pressure, touch. Very far: loneliness, size. A film that always stays in the middle looks like a slide show.
 - **The camera has a reason.** It follows something, reveals something or flees. Without a reason it stands still.
 - **One thing matters in a frame.** Light, emptiness, colour or movement leads the eye there.
@@ -119,9 +140,10 @@ Ask in every round:
 - With the sound off, is it understood? With the picture off, is it felt?
 - Is the idea still as bold as on paper, or did it shrink while it was made?
 
-Two tools look with you:
+Three tools look with you:
 
 - **`python3 make.py plan drawn`** puts what was drawn under what was wished, shot by shot. Where the sentence is stronger than the picture, the picture is not finished.
+- **`cuts` compares the film with the plan.** A change from one frame to the next that no shot announced is either missing there or a mistake: something jumped, a shadow went out, a letter changed its colour. Look at both pictures.
 - **`draft` and `check` end with `directing`:** an empty first picture, one light from beginning to end, a moment that is no greater than the rest or hangs there like a poster afterwards, no breath before it, everything on one side. `…-direct.png` shows the colours, the movement and the loudness of the whole film in one strip.
 
 ### Show It to Somebody Who Knows Nothing
@@ -134,9 +156,20 @@ You cannot see your own film: you see what you meant. `python3 make.py viewers` 
 
 Change what the answers show and ask another fresh viewer. Stop when two in a row can retell the film.
 
+### When Somebody Gives You a Note
+
+1. **Find it in the frames first.** Look at the strip around that second (`make.py strip 35.2 36.1`) and say in one sentence what is wrong there. A note names where it hurts, seldom what causes it: "boring" is often a shot before with nothing in it.
+2. Repair the cause, as a still first. Then look for the same mistake in the rest of the film.
+3. Write note, cause and decision into `notes.md`, so that round five does not undo round two.
+4. After every third round of repairs, do one **round of ideas** instead: which shot has become correct and dull? Write eight pictures for it again. Repairs alone only make a film smoother.
+
 If a scene is among the weakest twice, stop polishing and think it up again. The checks say that a film is not broken, never that it is good.
 
 At the end, hand it over with the part you still find weakest. One last question: *would somebody who has nothing to do with this product send it to a friend?* If not, you know what is missing; go back.
+
+## Where This Comes From
+
+Some of the working rules above were learned from other people's guides for agents and written anew for this studio: the beat method, notes in frames and the round of ideas from [video-director](https://github.com/SallyRS/video-director) (MIT), what a shot has to change and the uneven rhythm from [visual-skills](https://github.com/smixs/visual-skills) by smixs (CC BY 4.0), one language of movement from [motion-skills](https://github.com/iart-ai/motion-skills) (MIT), staging from [DirectorSKILL](https://github.com/wuwangzhang1216/DirectorSKILL) (MIT). They are good further reading.
 
 ## Limits
 

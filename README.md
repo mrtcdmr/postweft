@@ -13,7 +13,7 @@ Run a small brand's Instagram, Threads, Facebook Page, YouTube Shorts, TikTok an
   voice-over from ElevenLabs, OpenAI, Gemini, Piper, Ahenk, Edge TTS or a local TTS, and word-by-word captions.
 - **[Film studio](skill/postweft/references/promo-film.md).** Launch films that start with [an idea worth telling](skill/postweft/references/directing.md), planned as a storyboard that is checked with a director's questions, drawn frame by frame and lit like a set, with their own score, several openings, a live preview in the
   browser and checks for pace, readable text and sync. When an idea needs them: 500 ready transitions, phones, parcels and letters with real depth, things that
-  fall and are heard when they land, Lottie animations and a recorded orchestra. It also edits
+  fall and are heard when they land, Lottie animations, a recorded orchestra and eight [ready looks](docs/looks.jpg) from cut paper to embroidery. It also edits
   [a recording of somebody who speaks](skill/postweft/references/recorded-person.md): by its words, without the "um"s if you like, with captions, better colours
   and a cleaner voice, in their room or cut out into a drawn world. The recording stays on your machine.
 - **Posting queue with best times.** Each post is a small JSON file. It goes into the next free slot from your own

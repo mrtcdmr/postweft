@@ -112,7 +112,7 @@ i = n - 1
 while i > 0 and (np.abs(grey[i - 1] - grey[-1]) > 12).mean() < 0.05:
     i -= 1
 rest = (n - i) / FPS
-row("last picture", f"rests for {rest:.1f} s", "over before it has been seen" if rest < 0.8 else "stays too long" if rest > 5 else "")
+row("last picture", f"rests for {rest:.1f} s", "over before it has been seen" if rest < 0.8 else f"nothing happens in the last {100 * rest / sec:.0f} % of the film: end earlier, or let one thing in it live on" if rest > max(2.5, min(5, 0.17 * sec)) else "")
 print("directing\n" + "\n".join(found))
 
 # the picture

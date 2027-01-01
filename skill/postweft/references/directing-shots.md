@@ -58,3 +58,20 @@ Things that move by themselves are software. Things that are moved are a story (
 ## When a Shot Does Not Work
 
 Go up this ladder and stop where it gets better: timing → size and framing → light → what happens before it → the event itself. If the same shot is among the weakest after three attempts, the event is wrong. Find another one with the same feeling, or cut it.
+
+## Two Things in One Frame
+
+A product film rarely has two actors, but it nearly always has two things: the work and the one who has it, the mess and the box, the old way and the new one. Where they stand tells who is stronger before anything happens.
+
+| What they are to each other | How they stand | What can change |
+|---|---|---|
+| Opponents | At both edges, the same size, emptiness between them | One crosses the middle |
+| One is stronger | One near and cut by the frame, the other small behind it | The small one comes forward until it fills the picture |
+| A threat | The one whose size grows from shot to shot while the other keeps its place | It stops at the last moment, or passes by |
+| Separated | Something between them: a door, a counter, the edge of the paper | It is opened from the side nobody expected |
+| Together | The same direction, the same speed, one light on both | One falls behind; the other waits |
+| A secret | One in front, its back to us; the other sees what we do not | It turns round |
+| A way to go | One at the bottom, the goal at the top, steps in between | Every step costs more; the last one is missing |
+| A passage | The camera stands still, one comes out of the depth, passes very near and is gone | What is left behind it |
+
+Keep them on their sides of the frame from cut to cut. Whoever walked to the right goes on to the right, until the turn of the story also turns the direction.

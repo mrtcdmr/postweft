@@ -3,6 +3,8 @@
   "question": "What is in this paper?",
   "moment": "open",
   "risk": "The flight must feel like going into the paper, not like another film.",
+  "proof": "open",
+  "motion": "Paper and a hand: pushed, it stops at once; folded, it swings over and lies down. Nothing bounces.",
   "shots": [
     {
       "at": 0,
@@ -25,6 +27,7 @@
       "force": 1,
       "feel": "waiting",
       "link": "but",
+      "keeps": "the paper, where the hand left it",
       "sound": "nothing"
     },
     {
@@ -37,6 +40,7 @@
       "force": 5,
       "feel": "wonder",
       "link": "so",
+      "keeps": "the same page under the same hand",
       "sound": "page, then the first chord"
     },
     {
@@ -49,6 +53,7 @@
       "force": 4,
       "feel": "freedom",
       "link": "so",
+      "keeps": "the light that came out of the fold, now in front of us",
       "sound": "the whole tune"
     },
     {
@@ -61,6 +66,7 @@
       "force": 3,
       "feel": "it was real",
       "link": "but",
+      "keeps": "the sun of that town, now on the counter",
       "sound": "one last note"
     }
   ]

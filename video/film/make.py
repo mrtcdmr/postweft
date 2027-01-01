@@ -6,6 +6,8 @@
                                         and a storyboard; "drawn" puts the pictures of the film under the wishes
   python3 make.py still 3.2             one full-size frame; several times give one sheet of small frames
   python3 make.py still 4..8            the same sheet, with every half second from 4 to 8
+  python3 make.py looks [paper chalk …] one small scene in the ready looks (paper, poster, black, sticker, chalk, blueprint, print,
+                                        thread), to choose the world of the film
   python3 make.py preview               the film in your browser while you make it: follows every file you save, plays with the
                                         sound; --lang all --shape all to choose there, --host for others in your network
   python3 make.py draft                 the whole film small and at ten frames a second, before the full render: its pace,
@@ -163,6 +165,13 @@ class Version:
         OUT.mkdir(exist_ok=True)
         o = OUT / f"transitions-{s.name}.png"
         run("node", PIC / "through_sheet.js", o, *what, env=s.env)
+        print(f"look at {o}")
+
+    def looks(s, what):  # the same scene in every look: in which world does this film play?
+        s.timing()
+        OUT.mkdir(exist_ok=True)
+        o = OUT / f"looks-{s.name}.png"
+        run("node", PIC / "looks_sheet.js", o, *what, env=s.env)
         print(f"look at {o}")
 
     def sound(s, score=True):
@@ -370,8 +379,8 @@ def pack():
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("step", choices="setup plan viewers add still preview draft sound music picture master check cover build pack transitions recording words cutout strip".split())
-    p.add_argument("what", nargs="*", help="times for still and strip, chunk numbers for picture, names for music and add, a second and words for transitions, a file for recording, a clip and a file for words")
+    p.add_argument("step", choices="setup plan viewers add still preview draft sound music picture master check cover build pack transitions looks recording words cutout strip".split())
+    p.add_argument("what", nargs="*", help="times for still and strip, chunk numbers for picture, names for music, looks and add, a second and words for transitions, a file for recording, a clip and a file for words")
     p.add_argument("--lang", default=FILM["languages"][0])
     p.add_argument("--shape", default=next(iter(FILM["shapes"])))
     p.add_argument("--opening", default=next(iter(OPENINGS), ""))
@@ -427,6 +436,8 @@ def main():
                     v.plan(a.what) if a.step == "plan" else v.viewers()
                 if a.step == "transitions":
                     v.through(a.what)
+                if a.step == "looks":
+                    v.looks(a.what)
                 if a.step == "draft":
                     v.draft()
                 if a.step == "cutout" and i == 0:
@@ -439,7 +450,7 @@ def main():
                 for k in ("master", "check", "cover"):
                     if a.step in (k, "build"):
                         getattr(v, k)()
-    if a.step not in ("still", "strip", "transitions", "plan", "viewers"):
+    if a.step not in ("still", "strip", "transitions", "looks", "plan", "viewers"):
         print(f"{a.step}: {time.time() - start:.0f} s")
 
 

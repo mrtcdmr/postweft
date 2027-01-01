@@ -80,11 +80,11 @@ test("paper keeps its length however it is folded, and hands know their poses", 
 
 const SHOTS = [
   { at: 0, see: "A hand pushes a letter through the slot", by: "the hand", size: "medium", camera: "still", light: "night", force: 3, feel: "curiosity", sound: "paper" },
-  { at: 3, see: "The letter lies in the dark, the hand is gone", by: "nothing moves", size: "macro", camera: "still", light: "night", force: 1, feel: "waiting", link: "but" },
-  { at: "turn", see: "A dog tears it open, the street falls out", by: "the dog", size: "wide", camera: "dives in", light: "morning", force: 5, feel: "wonder", link: "so" },
-  { at: 9, see: "One lamp of that street still burns on the mat", by: "the flame, in the draught", size: "close", camera: "still", light: "dusk", force: 2, feel: "it was real", link: "but" },
+  { at: 3, see: "The letter lies in the dark, the hand is gone", by: "nothing moves", size: "macro", camera: "still", light: "night", force: 1, feel: "waiting", link: "but", keeps: "the letter" },
+  { at: "turn", see: "A dog tears it open, the street falls out", by: "the dog", size: "wide", camera: "dives in", light: "morning", force: 5, feel: "wonder", link: "so", keeps: "the letter, in its teeth" },
+  { at: 9, see: "One lamp of that street still burns on the mat", by: "the flame, in the draught", size: "close", camera: "still", light: "dusk", force: 2, feel: "it was real", link: "but", keeps: "a lamp of that street" },
 ];
-const PLAN = { film: "A letter brings the street into the house.", question: "What is in it?", moment: "turn", risk: "The street must fit through a slot.", shots: SHOTS };
+const PLAN = { film: "A letter brings the street into the house.", question: "What is in it?", moment: "turn", risk: "The street must fit through a slot.", proof: "turn", motion: "Paper: falls slowly, lies at once.", shots: SHOTS };
 
 test("a plan that is a film gets no objection, a plan that is a list of effects gets them all", (t) => {
   if (!python) return t.skip("needs Python with numpy and Pillow (set PYTHON)");
@@ -96,12 +96,19 @@ test("a plan that is a film gets no objection, a plan that is a list of effects 
 
   const dull = [0, 2, 4, "turn", 11].map((at, i) => ({ at, see: ["The logo appears", "Icons fade in", "Yazı belirir", "The card glows", "The logo"][i], by: i ? undefined : "easing", size: "medium", camera: i === 2 ? "zooms and pans" : "still", light: "night", force: 3, words: "one two three four five six seven" }));
   const b = py(folder(t, {}, { moment: "turn", shots: dull }), "checks/plan.py", "plan.png").stdout;
-  for (const what of [/"film" is missing/, /"risk" is missing/, /shot 1, 2, 3, 4, 5: nobody feels anything/, /neither "but" nor "so"/, /shot 1, 2, 3, 4, 5: who or what moves it/, /1 \(appears\), 2 \(fade in\), 3 \(belirir\), 4 \(glows\)/, /shots 1 and 2 are both medium/, /fewer than three distances/, /one light for the whole film/, /shot 3: one movement of the camera/, /more than one shot has force 3/, /no breath before the moment/, /the light does not notice the moment/, /35 words in 12 s/, /last shot is over/])
+  for (const what of [/"film" is missing/, /"risk" is missing/, /"proof" is missing/, /"motion" is missing/, /shot 2, 3, 4, 5: what goes on from the shot before it/, /shot 1, 2, 3, 4, 5: nobody feels anything/, /neither "but" nor "so"/, /shot 1, 2, 3, 4, 5: who or what moves it/, /1 \(appears\), 2 \(fade in\), 3 \(belirir\), 4 \(glows\)/, /shots 1 and 2 are both medium/, /fewer than three distances/, /one light for the whole film/, /shot 3: one movement of the camera/, /more than one shot has force 3/, /no breath before the moment/, /the light does not notice the moment/, /35 words in 12 s/, /last shot is over/])
     assert.match(b, what);
   const wrong = structuredClone(PLAN);
   wrong.shots[1].size = "huge";
   assert.match(py(folder(t, {}, wrong), "checks/plan.py", "plan.png").stderr, /size of shot 2 is one of macro, close/);
   assert.match(py(folder(t), "checks/plan.py", "plan.png").stderr, /there is no plan\.json yet/);
+});
+
+test("a plan in which every shot is equally long is a metronome", (t) => {
+  if (!python) return t.skip("needs Python with numpy and Pillow (set PYTHON)");
+  const even = [0, 2, 4, "turn", 8].map((at, i) => ({ ...SHOTS[i % 4], at }));
+  assert.match(py(folder(t, {}, { ...PLAN, shots: even }), "checks/plan.py", "plan.png").stdout, /every shot takes about 2\.0 s/);
+  assert.match(py(folder(t, {}, { ...PLAN, proof: 20 }), "checks/plan.py", "plan.png").stdout, /proof lies outside the film/);
 });
 
 // two films of six seconds, made by ffmpeg. The poster: one dark ground, a card that jumps in, then only the camera moves on it.
@@ -116,6 +123,21 @@ function clip(file, dull) {
   const r = spawnSync("ffmpeg", ["-v", "error", "-y", "-filter_complex", graph, "-f", "lavfi", "-i", `aevalsrc='${tone}':s=8000:d=6`, "-t", "6", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", file], { encoding: "utf8" });
   assert.equal(r.status, 0, r.stderr);
 }
+
+test("a jump that no shot of the plan announced is named, a planned cut is not", (t) => {
+  if (!python || !ffmpeg) return t.skip("needs ffmpeg and Python with numpy and Pillow (set PYTHON)");
+  const plan = (shots) => ({ ...PLAN, shots }), dir = folder(t, { seconds: 6, marks: { turn: 2 } }, plan([{ at: 0 }, { at: "turn" }]));
+  // a cut at 2 s, and a square that is somewhere else from 4 s on
+  const graph = "color=0x202020:s=216x384:r=30:d=2[a];color=0xE0D0B0:s=216x384:r=30:d=4,drawbox=10:20:150:150:black:fill:enable='lt(t,2)',drawbox=50:210:150:150:black:fill:enable='gte(t,2)'[b];[a][b]concat=n=2";
+  const made = spawnSync("ffmpeg", ["-v", "error", "-y", "-filter_complex", graph, "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", join(dir, "a.mp4")], { encoding: "utf8" });
+  assert.equal(made.status, 0, made.stderr);
+  const cuts = () => py(dir, "checks/cuts.py", "a.mp4", "cuts.png").stdout;
+  assert.match(cuts(), /cuts +2: 2\.0 4\.0\n +<< 4\.00 s: no shot of plan\.json begins here/);
+  writeFileSync(join(dir, "plan.json"), JSON.stringify(plan([{ at: 0 }, { at: "turn", cuts: ["turn+2"] }])));
+  assert.doesNotMatch(cuts(), /<</, "a cut inside a shot can be announced too");
+  rmSync(join(dir, "plan.json"));
+  assert.doesNotMatch(cuts(), /<</, "without a plan nobody can know");
+});
 
 test("the check sees what a director sees: one light, a poster instead of a moment, no breath", (t) => {
   if (!python || !ffmpeg) return t.skip("needs ffmpeg and Python with numpy and Pillow (set PYTHON)");
@@ -157,7 +179,10 @@ test("the example is a whole film: its plan holds, and it draws with the real to
   for (const f of ["light", "hand", "fold", "depth", "fly", "mood"]) assert.match(readFileSync(join(dir, "picture/scenes/morning.js"), "utf8"), new RegExp(`F\\.${f}\\(`));
   if (python) assert.equal(py(dir, "checks/plan.py", "plan.png").status, 0);
   const home = ["node_modules", "video/film/node_modules"].find((m) => ["@napi-rs/canvas", "opentype.js", "@expo-google-fonts/fraunces"].every((p) => existsSync(join(m, p))));
-  if (!home) return; // drawing it needs what "make.py setup" installs
+  if (!home || !python) return; // drawing it needs what "make.py setup" installs
+  for (const f of ["timing.py", "speech.py", "clips.py", "color.py"]) cpSync(join("video/film", f), join(dir, f));
+  const time = spawnSync(python, ["-B", "timing.py"], { cwd: dir, encoding: "utf8", env: { ...process.env, FILM_SHAPE: "tall" } });
+  assert.equal(time.status, 0, time.stderr);
   rmSync(join(dir, "node_modules"), { recursive: true });
   symlinkSync(resolve(home), join(dir, "node_modules"));
   const r = spawnSync(process.execPath, ["picture/still.js", "a.png", "0.4", "5", "11", "--width=108"], { cwd: dir, encoding: "utf8", env: { ...process.env, FILM_SHAPE: "tall" } });
@@ -174,7 +199,7 @@ test("the film of the orchestra: its ball lands on the beat, and there is a note
     const { bounce } = require("./picture/lib/physics.js"), H = ${JSON.stringify(hits)}, ball = bounce("ball", [[0.25, 300, 700], ...H.map((h) => [h.s, h.x, h.y, h.what])], { r: 34, gravity: 5200 });
     console.log(JSON.stringify(H.map((h, i) => ({ miss: Math.hypot(ball(h.s).x - h.x, ball(h.s).y - h.y), side: Math.hypot(ball.stands[i].x - h.x, ball.stands[i].y - h.y) }))));`);
   for (const h of r) { near(h.miss, 0, 0.01, "the ball is there in time"); near(h.side, 34, 0.01, "what it strikes touches its skin"); }
-  for (const m of ["ball", "string", "bar"]) assert.ok(existsSync(`video/film/picture/models/${m}.js`));
+  for (const m of ["ball", "string", "bar", "finger"]) assert.ok(existsSync(`video/film/picture/models/${m}.js`));
   cpSync(from, dir, { recursive: true });
   if (!python) return;
   const plan = py(dir, "checks/plan.py", "plan.png");

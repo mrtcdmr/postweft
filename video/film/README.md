@@ -6,6 +6,7 @@ Her karesi ve her sesi kodla üretilen bir film. Gerekenler: Node 20+, Python 3.
 python3 make.py setup                     # bir kez: paketler ve yazı tipleri
 python3 make.py plan                      # film kâğıt üzerinde: plan.json'a yönetmen gözüyle itirazlar ve storyboard
 python3 make.py still 1 2.5 4             # birkaç kare yan yana (4..8: yarım saniyede bir)
+python3 make.py looks [paper chalk …]     # aynı küçük sahne sekiz hazır tarzda: film hangi dünyada geçsin?
 python3 make.py preview                   # film tarayıcıda, sesiyle; kaydettiğin her değişiklik hemen görünür
 python3 make.py draft                     # bütün film küçük ve seyrek: tempo, yazılar, kesmeler; tam üretimden önce
 python3 make.py build                     # ses, görüntü, birleştirme, denetim, kapak
@@ -22,6 +23,7 @@ Bitenler `out/` içine, ara dosyalar `build/` içine yazılır. `…-sheet.png` 
 | `script/<dil>.json` | Ekrandaki ve sesteki sözler, zamanlarıyla |
 | `picture/film.js`, `picture/scenes/` | Sahneler ve sıraları |
 | `picture/cover.js` | Kapak |
+| `picture/looks/` | Hazır tarzlar: kâğıt, afiş, siyah, çıkartma, tebeşir, teknik çizim, baskı, nakış, aşağıda |
 | `picture/models/`, `picture/transitions/` | İsteğe bağlı: filmin kendi üç boyutlu modelleri ve geçişleri, aşağıda |
 | `sound/music.py`, `sound/sfx.py` | Müzik ve efektler |
 | `sound/instruments.py`, `sound/players.py` | Hazır çalgılar ve sesler: ilki temel takım, ikincisi sahne, sokak ve mutfak (klarnet, darbuka, alkış, perde, kırılan vazo…) |
@@ -105,6 +107,37 @@ Sözler kendi hızında akar. Aradaki duraklama kısalır ya da uzar; bu göze b
 - `F.K.captions(x, t, F.L, { y, size: 84, col, hl, box })`: konuşulanın altyazısı. O an söylenen birkaç kelime durur, söylenen kelime `hl` renginde; `box` arkasındaki levha.
 - Film hızı (`fps`) kaydın hızı ya da iki katı olsun; `recording` hangisinin uyduğunu söyler.
 - `check`: `jumps` açıkta kalan sıçramayı, `lips` dudakla ses arasındaki farkı, `parts` kaydın görünen kenarını söyler.
+
+## Hazır tarzlar
+
+Ürünün kendi dünyası yoksa `python3 make.py looks` aynı küçük sahneyi sekiz malzemede çizer; biri seçilir, bütün film onunla yapılır. Tarz fikir değildir, yalnız malzemedir.
+
+| Ad | Ne | Neye yakışır | Yazı tipi |
+|---|---|---|---|
+| `paper` | Makasla kesilmiş kâğıt; parça masaya düşer | sıcak, insanlı hikâyeler | `young-serif` |
+| `poster` | Üç renk, büyük saf biçimler; parça ayağının üstünde devrilip dikilir | düzen, tasarım, belirgin ritim | `archivo-black` |
+| `black` | Siyah, beyaz ve tek renk; söz resmin kendisidir | tek keskin iddia | `anton` |
+| `sticker` | Kalın beyaz kenarlı çıkartma; bastırılınca yapışır | neşeli, hızlı anlatım | `baloo-2` |
+| `chalk` | Silinmiş kara tahta; tebeşir çizmeden hiçbir şey yoktur | adım adım düşünce, hesap | `patrick-hand` |
+| `blueprint` | Mavi üstüne teknik çizim; ölçü oku `P.measure` | bir şey nasıl yapılır, doğru sayılar | `ibm-plex-mono` |
+| `print` | Üst üste iki mürekkep, biraz kaymış, noktalı gölge | kültür, müzik, küçük dükkân | `bricolage-grotesque` |
+| `thread` | Nakış; iğne ilmek ilmek işler | el emeği, sabır, aile | `fraunces` |
+
+Yazı tiplerinin hepsinde ş, ğ, ı, İ var. Seçtiğini `film.json` → `fonts.head` alanına yaz, `make.py setup` çalıştır.
+
+```js
+const P = F.look("paper", { main: "#2457C5" });            // renkler değişebilir: ground, ink, main, second, third, pale
+module.exports = (x, t) => {
+  P.ground(x, t);
+  const u = F.M.inv(0.4, 1, P.beat(t));                    // 0…1: ne kadar yerine geldi
+  P.put(x, u, 540, 900, (o) => P.piece(x, P.disc(0, 0, 160), P.C.main, o));   // P.box(x, y, en, boy, köşe) ya da kendi noktaların
+  P.line(x, [[100, 1200], [980, 1180]], P.C.ink, 10, u);
+  P.words(x, "Tek iplik", 540, 400, 170, { al: "center", maxW: 900, u });
+  P.finish(x, t);
+};
+```
+
+`P.put` şeyi bu malzemede nasıl gelirse öyle getirir: kâğıt düşer, afiş devrilir, tebeşir çizer, iğne işler. `foot: [x, y]` (ortadan ayağa) bastığı yer, `i` kaçıncı parça olduğu. Filmin kendi tarzı için `picture/looks/` içindeki bir dosyayı kopyalayıp değiştir; adı dosyanın adıdır. Hangi malzemelerin işe yaradığı fikri [reel-skills](https://github.com/satyaxbt/reel-skills) (MIT) derlemesinden; çizimler bu kit için yeniden yazıldı.
 
 ## Farklı açılışlar
 
@@ -195,6 +228,7 @@ F.three(x, { model: "phone", x: 540, y: 1100, h: 1250, turn: -0.5, tilt: 0.1, sc
 | `letters` | `text`, `role`, `size`, `weight`, `depth`, `bevel`, `col`, `side`, `metal`; `each: [{ y, roll, … }]` her harfi ayrı oynatır |
 | `logo` | `file: "logo.svg"`, `h`, `depth`, `bevel`, `each` |
 | `ball`, `bar` | pirinç bilye: `r`, `col`, `metal`, `rough`; metalofon çubuğu: `w, h, d`, `col` |
+| `finger` | basan bir işaret parmağı: `x, y` ucunun yeridir, `press` 0…1 basınca uç yassılır, `len`, `wide`, `col`, `nail`; `roll` ile eğilir |
 | `string` | iki çivi arasında burgulu ip: `len`, `thick`, `col`, `at` (vurulduğu yer, −0,5…0,5), `bend` (orada kaç piksel esner), `ring` |
 | `file` | `file: "urun.glb"`, `h`: ürünün gerçek modeli (`assets/`) |
 

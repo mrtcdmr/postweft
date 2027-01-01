@@ -17,7 +17,8 @@ const frame = require("./lib/frame"),
   { light, mood } = require("./lib/light"),
   space = require("./lib/depth"),
   { fold, trace } = require("./lib/fold"),
-  { hand } = require("./lib/hand");
+  { hand } = require("./lib/hand"),
+  { look } = require("./lib/look");
 const { film, WORK, W, H } = frame;
 const ROOT = path.join(__dirname, "..");
 const read = (f) => JSON.parse(fs.readFileSync(path.join(ROOT, "build", WORK, f), "utf8"));
@@ -304,6 +305,7 @@ module.exports = {
   fold,
   trace,
   hand,
+  look,
   gpu,
   shot,
   view,

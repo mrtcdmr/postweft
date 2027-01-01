@@ -216,7 +216,7 @@ test("mistakes with depth are named, and make.py knows what it can add", (t) => 
     F.three(x, [{ model: "shoe", x: 20, y: 30 }, { model: "phone", h: 90 }]);
     console.log(JSON.stringify({ there: [30 * 108 + 20, 96 * 108 + 54].map((i) => x.canvas.px[i * 4 + 1]), wrong: [${failing('F.three(x, { model: "fone", h: 9 })')}, ${failing('F.three(x, { model: "phone" })')}] }));`);
   assert.deepEqual(r.there, [255, 255], "a check that only counts sees that something is there");
-  assert.match(r.wrong[0], /no model "fone"; there are: phone, box, card, letters, logo, file, ball, bar, shoe, string/);
+  assert.match(r.wrong[0], /no model "fone"; there are: phone, box, card, letters, logo, file, ball, bar, finger, shoe, string/);
   assert.match(r.wrong[1], /the phone needs its height/);
   const add = spawnSync("python3", ["-B", "video/film/make.py", "add", "wings"], { encoding: "utf8" });
   if (!add.error) assert.match(add.stderr, /there is no wings: add takes transitions, three, physics/);

@@ -1,12 +1,17 @@
 # the last picture before every cut next to the first one after it: cuts.py film.mp4 out.png
 # What the hero carries on the left must still be there on the right: a stamp, a new part, its place, its mood. The sheet also
 # shows cuts into an empty picture, shots that follow one another with the same framing, and grounds that end too early.
+# With a plan.json it also names the cuts that nobody planned: either a shot is missing there, or something jumps in one frame.
+import json
 import subprocess
 import sys
 from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from config import ROOT, at
 
 f, out = sys.argv[1], Path(sys.argv[2])
 out.unlink(missing_ok=True)
@@ -30,6 +35,12 @@ cuts = [i for i in range(1, len(a)) if d[i + 1] > max(6, near(i))]
 if not cuts:
     sys.exit(print("cuts         none"))
 print(f"cuts         {len(cuts)}: " + " ".join(f"{i / fps:.1f}" for i in cuts))
+if (ROOT / "plan.json").exists():
+    shots = json.loads((ROOT / "plan.json").read_text(encoding="utf-8")).get("shots", [])
+    known = [at(q.get("at", 0)) for q in shots] + [at(c) for q in shots for c in q.get("cuts", [])]
+    large = lambda i: (np.abs(a[i].astype(np.int16) - a[i - 1]) > 8).mean() > 0.3  # a sheet of paper that lands is no cut
+    if odd := [f"{i / fps:.2f}" for i in cuts if large(i) and min((abs(i / fps - k) for k in known), default=9) > 1.5 / fps + 0.05]:
+        print(f'  << {", ".join(odd)} s: no shot of plan.json begins here. Look at the two pictures: does something jump, go out or change its colour from one frame to the next? A cut that is meant belongs into the plan (a shot, or "cuts": [{odd[0]}] in the shot it is in)')
 for w in (240, 210, 180, 160, 140, 120, 100, 80):  # as large as fits into one sheet that can still be read
     w = w if H > W else w * 3 // 2
     h, cols = w * H // W, 1800 // (2 * w + 14)
