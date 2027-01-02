@@ -104,6 +104,36 @@ test("a plan that is a film gets no objection, a plan that is a list of effects 
   assert.match(py(folder(t), "checks/plan.py", "plan.png").stderr, /there is no plan\.json yet/);
 });
 
+test("the brief asks its questions, names what nobody could draw, and lets the one in the guide pass", (t) => {
+  if (!python) return t.skip("needs Python with numpy and Pillow (set PYTHON)");
+  const dir = folder(t, { title: { en: "Night bus" } }), file = join(dir, "brief.md"), run = () => py(dir, "checks/brief.py");
+  assert.match(run().stdout, /has its questions now/);
+  const empty = readFileSync(file, "utf8"), heads = [...empty.matchAll(/^## (.+)$/gm)].map((m) => m[1]);
+  assert.match(empty, /^# Night bus/);
+  assert.equal(heads.length, 9);
+  assert.equal(run().stdout.match(/nothing is written here yet/g).length, 9, "its own questions are no answers");
+  assert.equal(readFileSync(file, "utf8"), empty, "what is there is never written over");
+
+  const quote = readFileSync("skill/postweft/references/directing-examples.md", "utf8").split("\n").filter((l) => l.startsWith("> **"));
+  const good = quote.map((l) => l.match(/^> \*\*(.+?)\.\*\* (.+)$/).slice(1));
+  assert.deepEqual(good.map(([h]) => h), heads, "the example answers the same questions in the same order");
+  const write = (change = {}) => writeFileSync(file, "# x\n\n" + good.map(([h, b]) => `## ${h}\n\n${change[h] ?? b}\n`).join("\n"));
+  write();
+  const fine = run();
+  assert.equal(fine.status, 0, fine.stderr);
+  assert.doesNotMatch(fine.stdout, /<</);
+  assert.match(fine.stdout, /wait for a yes/);
+
+  write({ "The blow": "A stunning reveal.", "The wait": "Tension builds.", "What follows": "Maybe the camera goes up.", "The secret": "None, because the viewers know it all." });
+  const bad = run().stdout;
+  assert.match(bad, /The blow: "stunning" is praise/);
+  assert.match(bad, /The wait: in seconds/);
+  assert.match(bad, /What follows: "Maybe" is not decided/);
+  assert.doesNotMatch(bad, /The secret:|wait for a yes/);
+  writeFileSync(file, "# x\n\n## One\n\ntwo\n");
+  assert.match(run().stderr, /1 sections instead of 9/);
+});
+
 test("a camera that always goes in and a film in which everything is strong are named", (t) => {
   if (!python) return t.skip("needs Python with numpy and Pillow (set PYTHON)");
   const run = (plan) => py(folder(t, {}, plan), "checks/plan.py", "plan.png");

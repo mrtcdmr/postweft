@@ -4,6 +4,7 @@ Her karesi ve her sesi kodla üretilen bir film. Gerekenler: Node 20+, Python 3.
 
 ```
 python3 make.py setup                     # bir kez: paketler ve yazı tipleri
+python3 make.py brief                     # fikir seçilince: yönetmen tarifi, dokuz kısa soru. Doldurulunca eksik ve muğlak yerlerini söyler; kullanıcı onaylayınca plana geçilir
 python3 make.py plan                      # film kâğıt üzerinde: plan.json'a yönetmen gözüyle itirazlar ve storyboard
 python3 make.py still 1 2.5 4             # birkaç kare yan yana (4..8: yarım saniyede bir)
 python3 make.py looks [paper chalk …]     # aynı küçük sahne sekiz hazır tarzda: film hangi dünyada geçsin?

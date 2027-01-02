@@ -81,6 +81,16 @@ A film is believed for the one thing we see near. Draw that one three times as r
 - **Details where the eye rests:** the mark of a maker, rivets, weave, a worn edge. Three places, not everywhere.
 - Look at it alone and large before it moves (`still 1 --crop=x,y,w,h`). A weak drawing does not get better by moving.
 
+## The Last Picture
+
+It is seen longest, it is the one people take a screenshot of, and it is usually built last and tired. Go through it once as if it were a photograph:
+
+- **Everything rests on something.** What fell lies flat or leans against something that can hold it. Balancing on one corner is over when the film is.
+- **Whoever speaks is there.** The tail of a speech bubble ends at the one who says it. A bubble that points at the wallpaper is a label.
+- **The same air on both sides.** No hero is cut by the edge while the other side is empty, unless it is going that way.
+- **The name stands alone.** One thing above or below it, never three sentences in a pile.
+- **Something is still alive:** steam, a tail, a light. And one of them looks at us.
+
 ## Light Tells the Hour
 
 Decide before drawing at what hour the film begins and at what hour it ends. If both are the same, the film has not gone anywhere.

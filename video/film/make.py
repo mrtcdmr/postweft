@@ -148,6 +148,8 @@ class Version:
             with ThreadPoolExecutor(3) as p:  # each shot when it has been on for two thirds of its time
                 list(p.map(lambda i: run("node", PIC / "still.js", box / f"{i:02d}.png", f"{t[i] + (t[i + 1] - t[i]) * 0.65:.3f}", env=s.env), range(len(t) - 1)))
         print(s.py(ROOT / "checks/plan.py", o, *[box] * bool(what), quiet=True), end="")
+        if not (ROOT / "brief.md").exists():
+            print("  << there is no brief.md: python3 make.py brief. Shots are easy to change, the film they belong to is not")
         print("look at", o)
 
     def viewers(s):  # somebody who has never heard of the film, and must not hear of it either
@@ -389,7 +391,7 @@ def pack():
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("step", choices="setup deal plan viewers add still blows preview draft sound music picture master check cover build pack transitions looks recording words cutout strip".split())
+    p.add_argument("step", choices="setup deal brief plan viewers add still blows preview draft sound music picture master check cover build pack transitions looks recording words cutout strip".split())
     p.add_argument("what", nargs="*", help="times for still and strip, chunk numbers for picture, names for music, looks and add, a second and words for transitions, a file for recording, a clip and a file for words")
     p.add_argument("--lang", default=FILM["languages"][0])
     p.add_argument("--shape", default=next(iter(FILM["shapes"])))
@@ -406,6 +408,9 @@ def main():
         return add(a.what)
     if a.step == "deal":
         run(sys.executable, "-B", ROOT / "checks/deal.py", *a.what)
+        return
+    if a.step == "brief":
+        run(sys.executable, "-B", ROOT / "checks/brief.py", env=dict(FILM_LANG=FILM["languages"][0] if a.lang == "all" else a.lang))
         return
     if a.step == "transitions" and not a.what:
         sys.exit("at which cut? python3 make.py transitions 8.7 paper")

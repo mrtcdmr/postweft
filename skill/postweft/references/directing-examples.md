@@ -25,6 +25,30 @@ The viewer understands at the fourth line and smiles at "cot". Nobody said "two 
 
 **Risk.** The words must be read. So: at most two words a line, and the camera travels down with them.
 
+## A Director's Brief: an App That Wakes You One Stop Before Yours
+
+The chosen idea was one sentence: *"We look at a strange dark picture, and it is the inside of somebody's eyelids."* What `brief.md` made of it (film of 8 seconds, tall):
+
+> **The film.** Somebody sleeps on the night bus, and we sleep with them: the phone opens their eyes, and ours, one stop before home.
+>
+> **The secret.** Until second 4.2 nobody may notice that we are behind closed eyes. It looks like a dark red, moving pattern: warm stripes that wander from right to left.
+>
+> **The wait.** The stripes get slower, the hum of the engine gets deeper, a far voice says the name of a street and swallows the end. Then 0.4 seconds of silence and only dark red.
+>
+> **The blow.** The phone buzzes twice against a thigh. On the first buzz the dark tears open along a line across the whole picture: two eyelids. On the second one they are wide open, and the street lamps behind the wet window were the stripes.
+>
+> **What follows.** The eyes jump to the sign above the door, then down to the phone: *Next stop.* A hand comes from below and presses the red button on the pole. The sign lights up, its bell is the first note of the tune. No cut; the eyes are the camera.
+>
+> **The last picture.** We stand at the open door. On the seat behind us, in the reflection of the door, somebody else is still asleep, head against the glass, and on their knee a phone begins to shine. The name stands on the sign above the door, as if the bus were going there.
+>
+> **Where the care goes.** The window: drops that run together, a smear where a sleeve wiped it, the lamps broken in every drop. The button: scratched red, a worn rim, a screw that does not match.
+>
+> **The hardest moment.** The eyelids. They are built first: curved edges, lashes out of focus, one blink that fails before they stay open. The stripes before and the lamps after must be at the same places with the same speed.
+>
+> **Not in this film.** No alarm clock, no map with a dot, no face from outside. No words before the phone speaks.
+
+What the brief added to the sentence: the stripes turned out to be something (the lamps), the brand got a place in that world (the sign above the door), the ending tells the promise a second time without a word (the other sleeper). None of it was in the idea, and all of it would have been missing in the code.
+
 ## From What It Does to What Happens
 
 | Product | First thought | The question that opened the door | Event |

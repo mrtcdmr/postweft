@@ -90,6 +90,19 @@ Show the user three ideas that really differ. Three looks of one idea are one id
 
 Say which one you would take and why, then wait for the choice. If the user said "you decide" or "surprise me", do not wait: take the boldest one that passes the tests and give the reason in one sentence.
 
+### The Director's Brief: the Chosen Idea, Moment by Moment
+
+Between "I take the third one" and the first line of code lies the step that is skipped most often, and most films shrink exactly there. One sentence leaves everything open, and what is left open is filled with the first thing that comes to mind. So direct the film on one page before you build it.
+
+`python3 make.py brief` writes `brief.md` with nine questions: the film, the secret, the wait, the blow, what follows, the last picture, where the care goes, the hardest moment, what is not in this film. Answer them in the user's language, in 150 to 400 words, then run it again: it names what is empty, undecided, or praise instead of a picture. There is a finished one in [directing-examples.md](directing-examples.md).
+
+- **Write what one sees and hears,** not how it should feel. "An exciting reveal" is a wish. "The string snaps, and in the same frame the curtain falls" is a brief.
+- **One cause for everything.** At the blow, name what moves first and what answers. Two things that happen at the same time without a cause look like two films.
+- **Improve the idea while you write.** Ask at each answer: could the brand do this work instead of a prop? Could the sign, the button, the name be the thing that moves? One such find is worth more than three more effects.
+- **Forbid something.** The easy way out, and the trick of the film before. A series wants the same rule and another surprise.
+
+Show the brief to the user as it is and wait for a yes. It is the cheapest moment to change the film. If they left the film to you, go on, but write it all the same: in every round of looking, compare what was drawn with it.
+
 ### From a Claim to a Picture
 
 Once the idea stands, every sentence about the product still wants to become an icon. Do this for each of them, and above all for the **proof**, the one shot in which the viewer sees that the promise is true:

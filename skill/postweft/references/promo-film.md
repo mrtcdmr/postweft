@@ -30,7 +30,7 @@ Read the product's docs, UI, repo, and name/logo story. **Collect the product's 
 
 ## 3. Idea & Script (Make the Promise Happen to the Film)
 
-The idea comes from [directing.md](directing.md): the truth, 12 ideas through different doors, the tests, three ideas for the user to choose from (or the boldest one, if the user leaves it to you). Put the chosen idea, its unforgettable moment and its riskiest part at the top of `notes.md`, and compare the film with them in every look round: ideas shrink while they are built. Then:
+The idea comes from [directing.md](directing.md): the truth, 12 ideas through different doors, the tests, three ideas for the user to choose from (or the boldest one, if the user leaves it to you). When it is chosen, direct it on one page: `python3 make.py brief`, show the answers to the user, and compare the film with `brief.md` in every look round: ideas shrink while they are built. Then:
 - Avoid: *"Tired of X? Meet Y!"*, opening with a logo, bulleted feature lists, *"game-changer"*, *"not just a tool, a companion"*, or cramming two ideas into one film.
 - Structure (15s / 30s / 60s): **Hook** (something unexpected in the first 2s, no product name) → **World** (viewer feels the problem) → **Turn** (the promise happens inside the film, preceded by a beat of silence/pause) → **Proof** (at most 3 concrete beats, shown not listed) → **Name** (brand, 1 sentence, where to find it, held ≥ 3s).
 - Name key moments in `film.json` under `marks` (`"turn": 8.7`) so picture, sound, and sync checks all reference the same timeline.
