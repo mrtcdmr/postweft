@@ -2,6 +2,8 @@
 """One command for every step of the film:
 
   python3 make.py setup                 install the packages and the fonts named in film.json
+  python3 make.py deal                  before the ideas: three cards, each with another way of telling, another door and another
+                                        place in the brand to begin with; every call deals new ones
   python3 make.py plan [drawn]          the film on paper, before anything is drawn: what a director would object to in plan.json,
                                         and a storyboard; "drawn" puts the pictures of the film under the wishes
   python3 make.py still 3.2             one full-size frame; several times give one sheet of small frames
@@ -379,7 +381,7 @@ def pack():
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("step", choices="setup plan viewers add still preview draft sound music picture master check cover build pack transitions looks recording words cutout strip".split())
+    p.add_argument("step", choices="setup deal plan viewers add still preview draft sound music picture master check cover build pack transitions looks recording words cutout strip".split())
     p.add_argument("what", nargs="*", help="times for still and strip, chunk numbers for picture, names for music, looks and add, a second and words for transitions, a file for recording, a clip and a file for words")
     p.add_argument("--lang", default=FILM["languages"][0])
     p.add_argument("--shape", default=next(iter(FILM["shapes"])))
@@ -394,6 +396,9 @@ def main():
         return setup() if a.step == "setup" else pack()
     if a.step == "add":
         return add(a.what)
+    if a.step == "deal":
+        run(sys.executable, "-B", ROOT / "checks/deal.py", *a.what)
+        return
     if a.step == "transitions" and not a.what:
         sys.exit("at which cut? python3 make.py transitions 8.7 paper")
     if a.step == "recording":

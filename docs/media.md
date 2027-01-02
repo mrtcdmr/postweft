@@ -16,6 +16,10 @@ node bin/generate-media.mjs --dir work/demo --type music --prompt "Quiet piano l
 | clip | lyria-3-clip-preview | $0.04 per 30-second instrumental MP3 loop |
 | video | gemini-omni-1.2-flash | $0.42 for 6 seconds of vertical 720p MP4 plus input |
 
+The quote of an image, a cutout or a video reads the prompt as well. What contradicts itself or is missing comes back as `check`, a list of
+sentences; it is absent when there is nothing to say. Change the prompt then, before you approve: that is free. The same check for prompts
+you take to another tool: `node bin/check-prompts.mjs clips.md`.
+
 Voice-over, caption timings, reply checks and video scoring are in [gemini.md](gemini.md).
 Check [Google pricing](https://ai.google.dev/gemini-api/docs/pricing) before approval.
 Estimates are not spending caps. Approved prompts go to Google. Keep secrets out of prompts.

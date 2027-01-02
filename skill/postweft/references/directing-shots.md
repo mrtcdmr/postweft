@@ -42,6 +42,20 @@ Every card names the tools of the film studio. `example/` in the film folder is 
 - **The same shape** on both sides of the cut (a cup from above, then the sun) ties two worlds together without a transition.
 - **The sound comes first.** Let the next place be heard half a second before it is seen.
 
+## One Thing That Means Something
+
+The strongest thread through a film is one simple thing from the product, a ring, a thread, a dot, a card, whose **states mean something**, always the same. Write them down before the first shot:
+
+| State | Means | In shot |
+|---|---|---|
+| the ring is open | somebody is still waiting | 1, 3 |
+| the ring closes | it has arrived | 5 |
+| the ring closes around the name | that is who did it | 7 |
+
+The second time the viewers have learnt it, the third time it needs no words. Something that only floats along is decoration: give it a state or take it out. The same goes for the ground. Write its row down (dark, dark, light, dark, light) and let it turn with the story, not for variety.
+
+After a picture full of things comes one that is nearly empty, with one line or one thing in it. Two crowded ones in a row are one too many.
+
 ## Light Tells the Hour
 
 Decide before drawing at what hour the film begins and at what hour it ends. If both are the same, the film has not gone anywhere.

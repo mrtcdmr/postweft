@@ -2,14 +2,15 @@
 # the storyboard: every shot as wide as it is long, with its light, its framing and what it wants. With stills of the film the
 # drawn picture stands under the wish, and one can see which of the two is stronger.
 #   { "film": "…one sentence…", "question": "…what the viewer wants to know…", "moment": "turn", "risk": "…",
-#     "proof": "turn+2", "motion": "…how things move in this film…",
+#     "way": "case", "own": "…what no competitor could take over…", "proof": "turn+2", "motion": "…how things move in this film…",
 #     "shots": [ { "at": 0, "see": "…", "by": "…", "size": "close", "camera": "still", "light": "night", "force": 2, "feel": "…",
 #                  "link": "but", "keeps": "…", "sound": "…", "words": "…" } ] }
 # at: seconds or a mark. by: what pushes, pulls, throws or lets go whatever moves there; "easing" is not an answer. size: macro,
 # close, medium, wide, vast. force: 1 a breath … 5 the moment. link: "but" or "so" ties the shot to the one before it; when only
 # "and then" fits, leave it out: that is the shot the film can do without. keeps: what goes on from the shot before, a thing, a
 # direction, a colour, a sound; "nothing, on purpose" for the one cut that is meant to hurt. proof: where one sees that the promise
-# is true instead of being told. motion: one sentence for the whole film, such as "brass: falls fast, hits in one frame, rings off"
+# is true instead of being told. way: the way of telling, one of WAYS in deal.py. own: the part of the idea that only this product
+# has, its logo, its one control, its material, its way of talking. motion: one sentence for the whole film, such as "brass: falls fast, hits in one frame, rings off"
 import json
 import re
 import sys
@@ -21,6 +22,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from config import FILM, ROOT, at
+from deal import WAYS
 
 SIZES = ["macro", "close", "medium", "wide", "vast"]
 HOURS = {"night": "#1C2A4A", "blue hour": "#4A5F8C", "dawn": "#E39B78", "morning": "#F0D7A8", "noon": "#F3F3EF", "afternoon": "#E2B87C", "dusk": "#A6576A", "lamp": "#B8763A", "storm": "#66747C", "stage": "#17141C"}
@@ -44,9 +46,11 @@ for i, s in enumerate(shots):
     s["force"] = max(1, min(5, int(s.get("force", 2))))
 for s, e in zip(shots, [*shots[1:], {"t": SEC}]):
     s["len"] = e["t"] - s["t"]
+if p.get("way") and p["way"] not in WAYS:
+    sys.exit(f'plan.json: "way" is one of {", ".join(WAYS)}')
 say = bad.append
 where = lambda l: ", ".join(str(i) for i in l)
-for k, why in (("film", "the film in one sentence"), ("question", "what does the viewer want to know, and gets to know last?"), ("moment", "the mark of the moment to be remembered"), ("risk", "the part that may fail; an idea without one has been seen before"), ("proof", "the second or mark at which one sees that the promise is true. If there is none, the film only claims it"), ("motion", "how do things move in this whole film, heavy or light, with what kind of stop? One manner from the first shot to the last, or it looks as if several people had made it")):
+for k, why in (("film", "the film in one sentence"), ("question", "what does the viewer want to know, and gets to know last?"), ("moment", "the mark of the moment to be remembered"), ("risk", "the part that may fail; an idea without one has been seen before"), ("way", f"in which way is it told: {', '.join(WAYS)}? (make.py deal explains them)"), ("own", "what in it could no competitor take over? If the film works with another logo and other colours, it is not the film of this product yet"), ("proof", "the second or mark at which one sees that the promise is true. If there is none, the film only claims it"), ("motion", "how do things move in this whole film, heavy or light, with what kind of stop? One manner from the first shot to the last, or it looks as if several people had made it")):
     if not p.get(k):
         say(f'"{k}" is missing: {why}')
 if l := [i + 1 for i, s in enumerate(shots) if not s.get("feel")]:
@@ -70,6 +74,10 @@ if len({s["light"] for s in shots}) < 2:
     say("one light for the whole film: at what hour does it begin, and at what hour does it end?")
 if len(moves := {s.get("camera", "still") for s in shots}) < 2:
     say(f"the camera always does the same ({', '.join(moves)})")
+if (n := sum(bool(re.search(r"\b(push\w*|zoom\w*|doll(y|ies)|moves?|dives?) (slowly )?in\b", s.get("camera", ""), re.I)) for s in shots)) > max(2, len(shots) / 2):
+    say(f"the camera goes in {n} times in {len(shots)} shots: once it means something, always it is a habit")
+if (n := sum(s["force"] >= 4 for s in shots)) > max(2, len(shots) / 3):
+    say(f"{n} of {len(shots)} shots want to be strong (force 4 or 5): a third at most, or nothing arrives")
 if l := [i + 1 for i, s in enumerate(shots) if len(re.findall(r"[,+;&]| and | then | ve | sonra ", s.get("camera", ""))) > 0]:
     say(f"shot {where(l)}: one movement of the camera and one event per shot are enough")
 if p.get("moment"):

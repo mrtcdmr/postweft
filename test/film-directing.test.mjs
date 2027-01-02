@@ -84,7 +84,7 @@ const SHOTS = [
   { at: "turn", see: "A dog tears it open, the street falls out", by: "the dog", size: "wide", camera: "dives in", light: "morning", force: 5, feel: "wonder", link: "so", keeps: "the letter, in its teeth" },
   { at: 9, see: "One lamp of that street still burns on the mat", by: "the flame, in the draught", size: "close", camera: "still", light: "dusk", force: 2, feel: "it was real", link: "but", keeps: "a lamp of that street" },
 ];
-const PLAN = { film: "A letter brings the street into the house.", question: "What is in it?", moment: "turn", risk: "The street must fit through a slot.", proof: "turn", motion: "Paper: falls slowly, lies at once.", shots: SHOTS };
+const PLAN = { film: "A letter brings the street into the house.", question: "What is in it?", moment: "turn", risk: "The street must fit through a slot.", way: "one shot", own: "Only this post office still has a slot for letters.", proof: "turn", motion: "Paper: falls slowly, lies at once.", shots: SHOTS };
 
 test("a plan that is a film gets no objection, a plan that is a list of effects gets them all", (t) => {
   if (!python) return t.skip("needs Python with numpy and Pillow (set PYTHON)");
@@ -96,12 +96,35 @@ test("a plan that is a film gets no objection, a plan that is a list of effects 
 
   const dull = [0, 2, 4, "turn", 11].map((at, i) => ({ at, see: ["The logo appears", "Icons fade in", "Yazı belirir", "The card glows", "The logo"][i], by: i ? undefined : "easing", size: "medium", camera: i === 2 ? "zooms and pans" : "still", light: "night", force: 3, words: "one two three four five six seven" }));
   const b = py(folder(t, {}, { moment: "turn", shots: dull }), "checks/plan.py", "plan.png").stdout;
-  for (const what of [/"film" is missing/, /"risk" is missing/, /"proof" is missing/, /"motion" is missing/, /shot 2, 3, 4, 5: what goes on from the shot before it/, /shot 1, 2, 3, 4, 5: nobody feels anything/, /neither "but" nor "so"/, /shot 1, 2, 3, 4, 5: who or what moves it/, /1 \(appears\), 2 \(fade in\), 3 \(belirir\), 4 \(glows\)/, /shots 1 and 2 are both medium/, /fewer than three distances/, /one light for the whole film/, /shot 3: one movement of the camera/, /more than one shot has force 3/, /no breath before the moment/, /the light does not notice the moment/, /35 words in 12 s/, /last shot is over/])
+  for (const what of [/"film" is missing/, /"risk" is missing/, /"way" is missing.*case, one shot, joke/, /"own" is missing/, /"proof" is missing/, /"motion" is missing/, /shot 2, 3, 4, 5: what goes on from the shot before it/, /shot 1, 2, 3, 4, 5: nobody feels anything/, /neither "but" nor "so"/, /shot 1, 2, 3, 4, 5: who or what moves it/, /1 \(appears\), 2 \(fade in\), 3 \(belirir\), 4 \(glows\)/, /shots 1 and 2 are both medium/, /fewer than three distances/, /one light for the whole film/, /shot 3: one movement of the camera/, /more than one shot has force 3/, /no breath before the moment/, /the light does not notice the moment/, /35 words in 12 s/, /last shot is over/])
     assert.match(b, what);
   const wrong = structuredClone(PLAN);
   wrong.shots[1].size = "huge";
   assert.match(py(folder(t, {}, wrong), "checks/plan.py", "plan.png").stderr, /size of shot 2 is one of macro, close/);
   assert.match(py(folder(t), "checks/plan.py", "plan.png").stderr, /there is no plan\.json yet/);
+});
+
+test("a camera that always goes in and a film in which everything is strong are named", (t) => {
+  if (!python) return t.skip("needs Python with numpy and Pillow (set PYTHON)");
+  const run = (plan) => py(folder(t, {}, plan), "checks/plan.py", "plan.png");
+  const loud = [0, 1, 4, "turn", 11].map((at, i) => ({ ...SHOTS[i % 4], at, camera: i < 4 ? "slow push in" : "still", force: i < 3 ? 4 : 5 }));
+  const out = run({ ...PLAN, shots: loud }).stdout;
+  assert.match(out, /the camera goes in 4 times in 5 shots/);
+  assert.match(out, /5 of 5 shots want to be strong/);
+  assert.match(run({ ...PLAN, way: "epic" }).stderr, /"way" is one of case, one shot, joke/);
+});
+
+test("the deal puts other cards on the table every time, until all have been there", (t) => {
+  if (!python) return t.skip("needs Python with numpy and Pillow (set PYTHON)");
+  const dir = folder(t), ways = [];
+  for (let i = 0; i < 3; i++) {
+    const r = py(dir, "checks/deal.py");
+    assert.equal(r.status, 0, r.stderr);
+    const now = [...r.stdout.matchAll(/way of telling +([a-z ]+):/g)].map((m) => m[1]);
+    assert.equal(now.length, 3);
+    ways.push(...now);
+  }
+  assert.equal(new Set(ways).size, 9, "nine ways of telling in three deals, none of them twice");
 });
 
 test("a plan in which every shot is equally long is a metronome", (t) => {

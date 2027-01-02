@@ -79,6 +79,7 @@ note; it keeps the second at which you began to write, and **Pin spot** (or Shif
 frame coordinate for the agent. Pass `--transcript words.json` to click words on the page, strike them
 out, preview playback skipping cut stretches, and retrieve the saved ranges with `node bin/review.mjs NAME --cuts`. The
 assistant has to list and fix what it found itself first, and it answers every note before the next version appears.
+What you say about a film as a whole is kept in your own words (`node bin/taste.mjs`) and read before the next idea.
 
 For fast single-pass edits of raw camera recordings (cutting pauses and fillers, picking numbered sentences, 9:16 framing with
 optional `--focus auto` face/subject tracking, `--broll clip.mp4@4-8` overlays, `--lut film.cube` color grading, active-word ASS captions, audio cleanup/LUFS and a
@@ -302,6 +303,8 @@ OpenAI/Gemini/Edge TTS (`voice`), Ahenk (`style`) and `command`.
 | `node bin/insights.mjs [--days 60] [--weekly] [--json]` | best posts, formats, days/hours and weekly experiments (read-only) |
 | `node bin/analyze-posts.mjs [--dry] [--all]` | 72-hour results next to the account's median for the same kind of post; a style of post (at least five posts) that clearly gets more or fewer views becomes a lesson to approve, a single post never does |
 | `node bin/analyze-posts.mjs --recheck [--dry]` | once after an update: rate the saved posts again by their own kind, measure again what was saved without views, list the lessons that rest on a single post |
+| `node bin/check-prompts.mjs clips.md [--write]` | finds contradictions and gaps in the prompts of generated clips before they cost credits, and writes every recurring person and place out in full |
+| `node bin/taste.mjs [add FILM "words" "what about" --liked\|--disliked]` | what you liked and did not like in earlier films, in your own words, with your notes from the review page |
 | `node bin/memory.mjs [summary\|approve\|reject\|add-lesson]` | inspect and approve/reject shared learning memory (hooks, topics, lessons) |
 | `node bin/scan-niche.mjs [--dry] [--no-ai]` | scan niche Business/Creator Reels via official Business Discovery API for `>= 3x` outliers |
 | `node bin/verify-copy.mjs [--platform <p>] [--ad-safe] [--timeline <dir>] [--ai] <file\|text>` | guardrail, ad-safety ("yellow-dollar") and optional AI claim check before TTS or publishing |

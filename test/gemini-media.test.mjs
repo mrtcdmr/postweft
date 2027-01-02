@@ -127,6 +127,15 @@ test("invalid arguments and missing credentials stop before transport", async ()
     { runPaid: execute, apiKey: "", fetchImpl: assert.fail }), /GEMINI_API_KEY/);
 });
 
+test("the quote of a clip names what is wrong with the prompt, the approved run does not", async () => {
+  const bad = { ...args, type: "video", prompt: "Static camera, slow push-in at night in bright sunlight" };
+  const quoted = await generateMedia(bad, { runPaid: quote, apiKey: "" });
+  assert.match(quoted.check.join("\n"), /night and day at once[^]*goes in and stands still/);
+  assert.equal("check" in await generateMedia({ ...bad, type: "music" }, { runPaid: quote, apiKey: "" }), false);
+  const done = await generateMedia(bad, { apiKey: "", runPaid: async () => ({ id: "x", summary: "cached", completed: true }) });
+  assert.equal("check" in done, false);
+});
+
 test("CLI emits a single safe JSON failure", () => {
   const result = spawnSync(process.execPath, ["bin/generate-media.mjs", "--unknown", mockKey], { encoding: "utf8" });
   assert.equal(result.status, 1);

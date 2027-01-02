@@ -16,6 +16,10 @@ Do not try to be all of them at once; each asks something else.
 
 The programmer is the fourth, and enters when the shot list is finished. Until then nobody says "that is hard to draw". The hard part is often the part that makes the film.
 
+## 0. What Does This User Like?
+
+`node bin/taste.mjs` prints what the user said about earlier films, in their own words, and the notes they left on the review page. Read it before the first idea. When they react to a film, good or bad, write it down the same minute: `node bin/taste.mjs add FILM "their words" "what they were looking at, and what follows" --liked` (or `--disliked`). Keep the lesson as narrow as the moment was: "the joke about the cat worked" does not mean that every film needs a cat.
+
 ## 1. Find the Truth
 
 Ideas need material. Study the product, what its owner says, the story of its name and logo, a day of the person who uses it. Then write four sentences into `notes.md`:
@@ -25,13 +29,27 @@ Ideas need material. Study the product, what its owner says, the story of its na
 - **Feeling:** What does the person feel in that moment, and what afterwards? "Convenience" is not a feeling. Relief, shame, curiosity, pride and longing are.
 - **Material:** Which things, textures, sounds and lights belong to this world? A till roll, flour, chalk, the sound of a lift, the only lit window at four in the morning.
 
+Then look at what the brand already owns. The best idea is often lying there, and no competitor has it. One line for each, "nothing" is an answer too:
+
+| Look at | Ask |
+|---|---|
+| The shape of the logo | What thing or movement does it look like? A switch, a knot, a page that turns? Could it do that thing's work in the film? |
+| The one control people touch | A button, a field, a slider: can the whole cause and effect hang on it? |
+| What the product is full of | Receipts, songs, parcels, maps, messages: that is the material of the world |
+| The moment in which it has worked | What exactly is to be seen then? Build the film backwards from there |
+| Its way of talking | Read the buttons and headings aloud: dry, warm, cheeky, exact? The film talks and times itself like that |
+| What its colours mean | Which one says "on", "mine", "wrong"? They mean the same in the film |
+| What it would never do | A calm brand does not shake, a playful one wears no black tie |
+
+The stage, the light, the picture for the idea may be invented. Logo, interface, words and behaviour of the product may not. A logo that only comes at the end as a sticker has been wasted.
+
 Every claim that is spoken or shown must be true. Imagination is for the way it is told, not for things the product cannot do.
 
 ## 2. Find the Idea
 
 A topic or a visual style is not an idea. An idea is **an event** that fits into one sentence. "A modern, dynamic promo" is not one. "The whole film takes place on a single receipt coming out of a printer" is.
 
-Write 12 ideas, through at least four of these doors:
+Models and people in a hurry find the same three ideas for everything. So begin with `python3 make.py deal`: three cards, each with another way of telling, another door and another place in the brand. Find one idea for each card, then go on to twelve, through at least four of these doors:
 
 1. **Let it happen to the film itself.** The problem breaks the film, and what the product does saves it.
 2. **Take the figure of speech literally.** If somebody is "drowning in receipts", the room really fills with them. Set the rule and follow it to the end.
@@ -52,13 +70,16 @@ Out from the start: a turning phone as the whole idea, flying icons, feature car
 - **No words:** Take all text away. Is there still an event? Does it work with the sound off?
 - **Guess:** Do I know the ending in the third second? Out.
 - **Tomorrow:** Which single moment will somebody remember tomorrow? No answer, no film.
+- **Habit:** Put another logo and other colours on it. Is it the film I would make for any brand? Then it is my film, not theirs.
 - **Product:** Does the event need the product, or is the product glued to the end?
+
+**The second default.** Whoever is told "be bold, no slides" falls into the next pattern: one giant word cut by the frame, a colour that floods the picture at every cut, a dot that turns into the full stop and then into the logo, a picture inside the letters, a chain in which everything becomes the next thing, and not one moment of rest. Each of them is right when it *is* the idea. As proof of effort they are the new template.
 
 Do not hide the risky part of an idea; name it. An idea without a risky part has probably been seen before.
 
 ### Bring Three Ideas, Then Stop
 
-Show the user three ideas that really differ, each with:
+Show the user three ideas that really differ. Three looks of one idea are one idea: let them differ in the **way of telling** (a real case, a single shot, a joke, words, a collection, stillness, a chain, a letter, a trial), or in what the viewer knows and when. An archive can swallow a letter until we lose it, or the camera stays with the letter while the archive grows around it: the same things, another story. Each with:
 
 - the film in one sentence
 - the first two seconds: what do I see, and why do I keep looking?
@@ -85,6 +106,8 @@ Show what somebody does with the product, not its screens. Put the picture first
 - **Put a question into the viewer's head** and delay the answer. A film is watched for as long as that question lives.
 - **Join scenes with "but" and "therefore", never with "and then".** A scene that can be taken out without breaking anything is one too many.
 - **Set a rule, use it, break it.** The viewers learn the rule of the world in the first seconds, guess right once, and are wrong the next time.
+- **What is begun gets its answer.** A question that is typed, a switch that is thrown, a promise: the picture of what comes of it follows at once. A film that starts five things and finishes none only looks busy.
+- **The cause is seen before the reaction.** If everything flinches at the moment of the blow, nobody has seen the blow. Let the eye find it, then let the world answer. The other way round only to make somebody curious.
 - **Sow first, harvest later.** What matters at the end looks unimportant at the beginning.
 - **Give two plus two; let the viewer find four.** People remember what they worked out and forget what they were told.
 - **Raise it every time.** If something happens three times, each time costs more.
@@ -113,6 +136,7 @@ The shot list comes before drawing, as `plan.json` in the film folder: what is s
 - **Rhythm is uneven:** long, shorter, shorter still, a pause, the blow. The key moment gets twice the time you would give it.
 - **Distance is feeling.** Very close: a secret, pressure, touch. Very far: loneliness, size. A film that always stays in the middle looks like a slide show.
 - **The camera has a reason.** It follows something, reveals something or flees. Without a reason it stands still.
+- **Go nearer instead of making it larger.** An interface keeps its real proportions; the camera goes to the one line that counts and lets the rest run out of the frame. Enlarged buttons on a small card look like a slide.
 - **One thing matters in a frame.** Light, emptiness, colour or movement leads the eye there.
 - **Save the strongest colour** for the turn. Nobody sees it before.
 - **Things have weight, material and a past.** Light comes from somewhere, an edge is worn, paper is creased. A flawless flat shape looks like a draft.
@@ -136,6 +160,7 @@ Sound is half of the film and is born with the idea. Let the music come out of w
 
 Ask in every round:
 
+- For each picture of the sheet, in one sentence: what is to be seen, and who is the hero? Would it pass as a slide or as the top of a website? Is there still a picture when the words are covered?
 - What looks like a template, and why?
 - Where did my eye wander, where was I bored?
 - Where do words do the work the picture should do?
@@ -172,7 +197,7 @@ At the end, hand it over with the part you still find weakest. One last question
 
 ## Where This Comes From
 
-Some of the working rules above were learned from other people's guides for agents and written anew for this studio: the beat method, notes in frames, the round of ideas, the kinds of films, time to read and the look at every blow from [video-director](https://github.com/SallyRS/video-director) (MIT), what a shot has to change and the uneven rhythm from [visual-skills](https://github.com/smixs/visual-skills) by smixs (CC BY 4.0), one language of movement from [motion-skills](https://github.com/iart-ai/motion-skills) (MIT), staging from [DirectorSKILL](https://github.com/wuwangzhang1216/DirectorSKILL) (MIT). They are good further reading.
+Some of the working rules above were learned from other people's guides for agents and written anew for this studio: the beat method, notes in frames, the round of ideas, the kinds of films, time to read and the look at every blow from [video-director](https://github.com/SallyRS/video-director) (MIT), what a shot has to change and the uneven rhythm from [visual-skills](https://github.com/smixs/visual-skills) by smixs (CC BY 4.0), the look into what a brand owns, the second default, reactions as memory and the camera that goes nearer from [motionmaxxing](https://github.com/Tejashmakwana/motionmaxxing) (Apache 2.0), cause before reaction and what the viewer knows when from [motion-design](https://github.com/Dankosik/motion-design) by Dankosik (MIT), the dealt cards, the thing with states and the plan of grounds from [unparalleled-motion-design](https://github.com/Phantom-Con-Artist/unparalleled-motion-design) (MIT), one language of movement from [motion-skills](https://github.com/iart-ai/motion-skills) (MIT), staging from [DirectorSKILL](https://github.com/wuwangzhang1216/DirectorSKILL) (MIT). They are good further reading.
 
 ## Limits
 

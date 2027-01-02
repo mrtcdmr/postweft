@@ -75,6 +75,7 @@ yazmaya başladığın saniyeyle kaydedilir; **Nokta işaretle** düğmesiyle vi
 koordinatını da ajana iletebilirsin. `--transcript words.json` eklediğinde sayfada kelimelere tıklayıp üstünü çizerek
 kesim yapabilir, kesilmiş hâlini canlı izleyip kaydedebilir (`node bin/review.mjs AD --cuts`) ve ajana tek satırda iletebilirsin.
 Asistan önce kendi bulduğu hataları yazıp düzeltmek zorundadır; her notunu cevaplamadan da yeni sürümü sayfaya koyamaz.
+Bir filmin bütünü için söylediklerin kendi cümlelerinle saklanır (`node bin/taste.mjs`) ve sonraki fikirden önce okunur.
 
 Ham kamera kayıtlarını hızlıca tek geçişte kurgulamak için (duraksama ve dolgu temizliği, numaralı cümle seçimi, `--focus auto`
 otomatik yüz/konu takipli 9:16 kadraj, `--broll urun.mp4@4-8` B-roll bindirme, `--lut film.cube` sinema rengi, aktif kelime vurgulu altyazı, ses temizleme/LUFS ve

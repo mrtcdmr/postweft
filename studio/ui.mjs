@@ -520,7 +520,13 @@ $("generation").onsubmit = event => {
         message("Generation complete.");
       });
     };
-    card.append(el("h3", "Cost quote"), el("p", result.summary), button);
+    card.append(el("h3", "Cost quote"), el("p", result.summary));
+    if (result.check) {
+      const list = el("ul");
+      for (const line of result.check) list.append(el("li", line));
+      card.append(el("p", "Worth changing in the prompt first:"), list);
+    }
+    card.append(button);
     quoteBox.append(card);
     message("Review the quote to continue.");
   });

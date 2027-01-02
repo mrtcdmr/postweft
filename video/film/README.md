@@ -7,6 +7,7 @@ python3 make.py setup                     # bir kez: paketler ve yazı tipleri
 python3 make.py plan                      # film kâğıt üzerinde: plan.json'a yönetmen gözüyle itirazlar ve storyboard
 python3 make.py still 1 2.5 4             # birkaç kare yan yana (4..8: yarım saniyede bir)
 python3 make.py looks [paper chalk …]     # aynı küçük sahne sekiz hazır tarzda: film hangi dünyada geçsin?
+python3 make.py deal                      # fikirden önce: üç kart, her biri başka bir anlatış, başka bir kapı, markada başka bir başlangıç yeri
 python3 make.py preview                   # film tarayıcıda, sesiyle; kaydettiğin her değişiklik hemen görünür
 python3 make.py draft                     # bütün film küçük ve seyrek: tempo, yazılar, kesmeler; tam üretimden önce
 python3 make.py build                     # ses, görüntü, birleştirme, denetim, kapak

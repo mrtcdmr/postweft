@@ -3,6 +3,8 @@
   "question": "How far does this little ball get?",
   "moment": "turn",
   "risk": "If a single string does not stand where the ball needs it, nobody believes the rest.",
+  "way": "chain",
+  "own": "The name is about weaving: the ball runs along the threads that later become the logo.",
   "proof": "turn+2",
   "motion": "Brass in free fall: fast, hits within one frame, and what was hit swings and rings off.",
   "shots": [
