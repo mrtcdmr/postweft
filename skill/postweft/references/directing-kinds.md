@@ -24,6 +24,16 @@ If a film seems to be two of them, it is two films.
 
 **One film, three lengths.** Build it from units, not from scenes. For a shorter version take away from the middle: first the beats in which it gets bigger, then the situation. Never the hook, never the payoff. Six seconds are hook, one picture, payoff. Shorten the words; never make them smaller or faster.
 
+**Five seconds are one sentence with a turn.** One shot, one thing, one surprise:
+
+| Second | What happens |
+|---|---|
+| 0–1 | a hand does the one thing people do in the product |
+| 1–2 | something is wound up; everything holds its breath, the last third of a second is silent |
+| 2–2.5 | the blow: the answer comes as a sound that is also a thing |
+| 2.5–3.5 | the world it belongs to, in one movement of the camera |
+| 3.5–5 | the name; one small living thing notices us |
+
 **From wide to tall is a new drawing.** A tall cut-out keeps a third of a wide picture, and bars make the words half as large. One subject per shot, the line above it, helpers above and below instead of beside. What moved sideways often works better up and down.
 
 ## Launch

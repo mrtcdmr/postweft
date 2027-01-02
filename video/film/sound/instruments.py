@@ -609,6 +609,26 @@ def metal(f=420, d=1.1, seed=0):  # a heavy piece that lands: stamp, lock, tool
     return y * 0.5 + hit + 1.2 * np.sin(TAU * 70 * t) * np.exp(-t * 22)
 
 
+@named
+def dome(f=1400, d=1.6, back=0, seed=0):  # a small brass bell that is struck: counter, door, tram; back=1 for the blow on the way back
+    # a dome never rings quite round: every tone comes twice, a few Hz apart, and the two beat against each other
+    r = np.random.default_rng(seed + 7 * back)
+    t = tt(d)
+    y = sum(
+        (b if back else a) * (np.sin(p := TAU * f * q * t + r.uniform(0, TAU)) + 0.36 * np.sin(p + TAU * s * t)) * np.exp(-k * t)
+        for q, s, k, a, b in [
+            (0.5, 2.8, 8, 0.34, 0.14),
+            (1, 4.1, 3.9, 1, 0.5),
+            (1.26, 5.7, 3.5, 0.36, 1),
+            (2.3, 8.1, 7.5, 0.25, 0.28),
+            (3.4, 9.7, 12, 0.17, 0.26),
+            (4.85, 13, 24, 0.09, 0.15),
+        ]
+    )
+    y += 1.2 * bp(r.standard_normal(len(t)), 1450, 7450) * np.exp(-t * 220) + 0.6 * np.sin(TAU * 307 * t) * np.exp(-t * 76)
+    return fade(y * 0.5, 0.0006, 0.1)
+
+
 def click(up=0, seed=4):  # a button; up=1 for its release
     r = np.random.default_rng(seed + up)
     t = tt(0.05)

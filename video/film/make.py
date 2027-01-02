@@ -235,12 +235,20 @@ class Version:
         sound = ["-i", mix, "-c:a", "aac"] if mix.exists() else []
         src = ["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", box / "list.txt"]
         run(*src, *sound, "-c:v", "copy", "-t", SEC, o)
-        s.look(o, max(0.5, SEC / 60), 0.5)
+        s.look(o, max(0.5, SEC / 60), 0.5, draft=True)
 
-    def look(s, f, every, step, *more):  # runs the checks side by side; prints what they found and which pictures to look at
+    def blows(s):  # does the finger touch it? The moments of "sync" very near, drawn now, without the film
+        s.timing()
+        s.cutout(*[q for m in FILM.get("sync", []) for q in (max(0, at(m) - 0.2), at(m), at(m) + 0.07)])
+        OUT.mkdir(exist_ok=True)
+        o = OUT / f"{s.file.stem}-blows.png"
+        print(s.py(ROOT / "checks/blows.py", "--drawn", o, quiet=True), end="")
+        print(f"look at {o}" if o.exists() else 'no blow to show: name what is pressed, cut or struck in film.json "sync"')
+
+    def look(s, f, every, step, *more, draft=False):  # runs the checks side by side; prints what they found and which pictures to look at
         sheet, cuts, blows = (f.with_name(f"{f.stem}-{n}.png") for n in ("sheet", "cuts", "blows"))
         eye = f.with_name(f"{f.stem}-direct.png")
-        jobs = [*more, ("sheet.py", f, sheet, every), ("cuts.py", f, cuts), ("blows.py", f, blows), ("pace.py", f), ("direct.py", f, eye)]
+        jobs = [*more, ("sheet.py", f, sheet, every), ("cuts.py", f, cuts), ("blows.py", "--drawn" if draft else f, blows), ("pace.py", f), ("direct.py", f, eye)]
         if (s.work / "speech.json").exists() and (s.work / "vox.npy").exists():
             jobs.append(("person.py", f))
         with ThreadPoolExecutor(4) as p:
@@ -381,7 +389,7 @@ def pack():
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("step", choices="setup deal plan viewers add still preview draft sound music picture master check cover build pack transitions looks recording words cutout strip".split())
+    p.add_argument("step", choices="setup deal plan viewers add still blows preview draft sound music picture master check cover build pack transitions looks recording words cutout strip".split())
     p.add_argument("what", nargs="*", help="times for still and strip, chunk numbers for picture, names for music, looks and add, a second and words for transitions, a file for recording, a clip and a file for words")
     p.add_argument("--lang", default=FILM["languages"][0])
     p.add_argument("--shape", default=next(iter(FILM["shapes"])))
@@ -443,6 +451,8 @@ def main():
                     v.through(a.what)
                 if a.step == "looks":
                     v.looks(a.what)
+                if a.step == "blows":
+                    v.blows()
                 if a.step == "draft":
                     v.draft()
                 if a.step == "cutout" and i == 0:

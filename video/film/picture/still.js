@@ -1,11 +1,14 @@
 // node still.js out.png t [t …] [--width=480] [--cols=4] [--crop=x,y,w,h]  — one time: the full frame; several: a sheet
 // node still.js out.png --cover                                             — the cover
+// node still.js --raw t [t …]                                              — the full frames as bytes (RGBA) on standard output
 const fs = require("fs");
 const F = require("./base"),
   film = require("./film");
 const args = process.argv.slice(2),
   opt = Object.fromEntries(args.filter((a) => a.startsWith("--")).map((a) => a.slice(2).split("="))),
-  [out, ...times] = args.filter((a) => !a.startsWith("--"));
+  words = args.filter((a) => !a.startsWith("--")),
+  [out, ...times] = "raw" in opt ? ["", ...words] : words;
+if ("raw" in opt) console.log = console.error; // what a scene prints must not get between the pictures
 const frame = (t) => {
   const c = F.createCanvas(F.W, F.H),
     x = c.getContext("2d");
@@ -16,6 +19,15 @@ const frame = (t) => {
 (async () => {
   await F.load();
   const ts = times.map(F.at);
+  if ("raw" in opt) {
+    for (const t of ts) {
+      const x = frame(t).getContext("2d");
+      F.reset(x);
+      const d = x.getImageData(0, 0, F.W, F.H).data;
+      if (!process.stdout.write(Buffer.from(d.buffer, d.byteOffset, d.byteLength))) await new Promise((r) => process.stdout.once("drain", r));
+    }
+    return;
+  }
   let o;
   if (ts.length < 2) {
     o = frame("cover" in opt ? undefined : ts[0]);

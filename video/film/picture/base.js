@@ -183,6 +183,25 @@ function masked(x, mask) {
   x.drawImage(mask, 0, 0, W, H);
   x.restore();
 }
+// something lies over the picture and opens: draw the world, then F.hole(x, 540, 960, u, () => cover). u 0 closed, 1 all of it
+// gone; what was there all the time appears around (cx, cy). Returns the radius, for a ring along the edge. Draw after it what is
+// in both worlds, so that it stays while everything around it changes.
+function hole(x, cx, cy, u, cover) {
+  const r = Math.max(0, u) * Math.hypot(Math.max(cx, W - cx), Math.max(cy, H - cy));
+  if (u >= 1) return r;
+  x.save();
+  x.setTransform(1, 0, 0, 1, 0, 0);
+  if (r > 0) {
+    x.beginPath();
+    x.rect(0, 0, W, H);
+    x.moveTo(cx + r, cy);
+    x.arc(cx, cy, r, 0, Math.PI * 2, true);
+    x.clip("evenodd");
+  }
+  cover(r);
+  x.restore();
+  return r;
+}
 // one world, many shots: [{ at: 0, x: 960, y: 540, z: 2, r: 0, to: { z: 2.4 } }, …]. (x, y) is the spot of the world in
 // the middle of the picture, z its size, r its tilt; `at` is seconds or a mark. A shot drifts to `to` until the next cuts in.
 function shot(t, list, end = film.seconds) {
@@ -320,6 +339,7 @@ module.exports = {
   layer,
   blit,
   masked,
+  hole,
   reset,
   createCanvas,
   Path2D,

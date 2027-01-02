@@ -180,6 +180,40 @@ test("every blow is shown near: the place where something happens, not where the
   assert.ok(!existsSync(join(dir, "blows.png")), "an old sheet does not stay");
 });
 
+test("places say where to look at a blow, and then even a cut is shown", (t) => {
+  if (!python || !ffmpeg) return t.skip("needs ffmpeg and Python with numpy and Pillow (set PYTHON)");
+  const film = { seconds: 2, marks: { tap: 1 }, sync: ["tap"] }, dir = folder(t, film);
+  // a large sign appears at the top; the small touch is at the bottom left, in a clip half as large as the film
+  const graph = "color=0xE0D0B0:s=540x960:r=30:d=2,drawbox=300:60:200:200:0x2050C0:fill:enable='gte(t,1)',drawbox=90:790:40:40:0xE02020:fill:enable='gte(t,1)'";
+  const made = spawnSync("ffmpeg", ["-v", "error", "-y", "-filter_complex", graph, "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", join(dir, "a.mp4")], { encoding: "utf8" });
+  assert.equal(made.status, 0, made.stderr);
+  const count = "import sys; from PIL import Image; import numpy as np; im = np.asarray(Image.open(sys.argv[1]).convert('RGB')).astype(int); w = im.shape[1] - 4 * 264; p = im[:, w + 4 + 528 : w + 264 + 528]; print(im.shape[0], *[int(1000 * ((q[30:, :, 0] > 200) & (q[30:, :, 1] < 80)).mean()) for q in (p[:260], p[-260:])])";
+  const look = (places) => {
+    writeFileSync(join(dir, "film.json"), JSON.stringify({ ...JSON.parse(readFileSync(join(dir, "film.json"), "utf8")), places }));
+    const r = py(dir, "checks/blows.py", "a.mp4", "blows.png");
+    assert.equal(r.status, 0, r.stderr);
+    return [r.stdout, ...spawnSync(python, ["-c", count, join(dir, "blows.png")], { encoding: "utf8" }).stdout.trim().split(" ").map(Number)];
+  };
+  assert.deepEqual(look({}).slice(1), [260, 0, 0], "without help it looks at the sign");
+  assert.ok(look({ tap: [220, 1620] })[2] > 10, "the touch, in pixels of the film");
+  assert.ok(look({ tap: { tall: [220, 1620], wide: [1, 1] } })[2] > 10, "one place for each shape");
+  const [said, high, sign, touch] = look({ tap: [[800, 320], [220, 1620]], tab: [1, 1] });
+  assert.ok(high === 528 && sign === 0 && touch > 10, `two rows: ${high} ${sign} ${touch}`);
+  assert.match(said, /places: tab is not in "sync"/);
+});
+
+test("in a draft a button that goes down is no cut, another place is one", (t) => {
+  if (!python || !ffmpeg) return t.skip("needs ffmpeg and Python with numpy and Pillow (set PYTHON)");
+  const dir = folder(t, { seconds: 3, marks: {} });
+  const graph = "color=0xE0D0B0:s=270x480:r=10:d=2,drawbox=40:200:190:60:0x202020:fill:enable='lt(t,1)',drawbox=40:225:190:60:0x202020:fill:enable='gte(t,1)'[a];color=0x203060:s=270x480:r=10:d=1[b];[a][b]concat=n=2";
+  const made = spawnSync("ffmpeg", ["-v", "error", "-y", "-filter_complex", graph, "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", join(dir, "a.mp4")], { encoding: "utf8" });
+  assert.equal(made.status, 0, made.stderr);
+  const cuts = () => py(dir, "checks/cuts.py", "a.mp4", "cuts.png").stdout;
+  assert.match(cuts(), /cuts +1: 2\.0/);
+  writeFileSync(join(dir, "plan.json"), JSON.stringify({ ...PLAN, shots: [{ at: 0 }, { at: 1 }, { at: 2 }] }));
+  assert.match(cuts(), /cuts +2: 1\.0 2\.0/, "unless the plan says that a shot begins there");
+});
+
 test("the check sees what a director sees: one light, a poster instead of a moment, no breath", (t) => {
   if (!python || !ffmpeg) return t.skip("needs ffmpeg and Python with numpy and Pillow (set PYTHON)");
   const dir = folder(t, { seconds: 6, marks: { turn: 2 } });

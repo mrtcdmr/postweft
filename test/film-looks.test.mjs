@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 
@@ -68,4 +68,28 @@ test("a look draws the same frame whatever was drawn before, in every material",
   assert.match(r.name, /no look "glass"; there are: black, blueprint/);
   assert.match(r.colour, /no colour "glow"; it has: ground, ink/);
   assert.equal(r.own, "#123456");
+});
+
+test("a hole shows what was under the cover all the time, and the blows are drawn without a film", { skip: !home && "needs what make.py setup installs" }, (t) => {
+  const dir = folder(t);
+  mkdirSync(join(dir, "build/tr"), { recursive: true });
+  writeFileSync(join(dir, "build/tr/cues.json"), '{ "marks": {}, "lines": [] }');
+  const r = js(dir, `
+    const F = require("./picture/base"), { createCanvas } = F, out = [];
+    for (const u of [0, 0.5, 1]) {
+      const x = createCanvas(F.W, F.H).getContext("2d");
+      x.fillStyle = "#00ff00"; x.fillRect(0, 0, F.W, F.H);
+      x.translate(50, 50); x.scale(3, 3);
+      const edge = F.hole(x, 270, 480, u, () => { x.fillStyle = "#ff0000"; x.fillRect(0, 0, F.W, F.H); });
+      const at = (a, b) => (x.getImageData(a, b, 1, 1).data[1] ? "world" : "cover");
+      out.push([Math.round(edge), at(270, 480), at(2, 2), x.getTransform().a]);
+    }
+    console.log(JSON.stringify(out));`);
+  assert.deepEqual(r, [[0, "cover", "cover", 3], [275, "world", "cover", 3], [551, "world", "world", 3]]);
+  writeFileSync(join(dir, "picture/film.js"), `module.exports = { render(x, t) { console.log("drawing", t); x.fillStyle = t < 1 ? "#ff0000" : "#00ff00"; x.fillRect(0, 0, 540, 960); } };`);
+  const raw = spawnSync(process.execPath, ["picture/still.js", "--raw", "0.5", "1"], { cwd: dir, maxBuffer: 2 ** 27, env: { ...process.env, FILM_LANG: "tr", FILM_SHAPE: "tall", FILM_OPENING: "" } });
+  assert.equal(raw.status, 0, String(raw.stderr));
+  const size = 540 * 960 * 4;
+  assert.equal(raw.stdout.length, 2 * size, "only pictures, nothing a scene prints");
+  assert.deepEqual([...raw.stdout.subarray(0, 3), ...raw.stdout.subarray(size, size + 3)], [255, 0, 0, 0, 255, 0]);
 });

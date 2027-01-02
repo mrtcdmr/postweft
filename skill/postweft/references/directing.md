@@ -171,7 +171,7 @@ Four tools look with you:
 
 - **`python3 make.py plan drawn`** puts what was drawn under what was wished, shot by shot. Where the sentence is stronger than the picture, the picture is not finished.
 - **`cuts` compares the film with the plan.** A change from one frame to the next that no shot announced is either missing there or a mistake: something jumped, a shadow went out, a letter changed its colour. Look at both pictures.
-- **`…-blows.png` shows what happens at every mark of `sync`,** very near, just before, at and after it. Does the finger touch the button, or stop above it? Does what is struck answer at once, and not a moment too soon? No other picture shows this: it happens in the middle of a shot. So put everything that is pressed, cut or struck into `sync`.
+- **`…-blows.png` shows what happens at every mark of `sync`,** very near, just before, at and after it. Does the finger touch the button, or stop above it? Does what is struck answer at once, and not a moment too soon? No other picture shows this: it happens in the middle of a shot. So put everything that is pressed, cut or struck into `sync`, and where it touches into `places`. `python3 make.py blows` draws only these moments, in seconds and without the film: repair, look again, repair.
 - **`draft` and `check` end with `directing`:** an empty first picture, one light from beginning to end, a moment that is no greater than the rest or hangs there like a poster afterwards, no breath before it, everything on one side. `…-direct.png` shows the colours, the movement and the loudness of the whole film in one strip.
 
 ### Show It to Somebody Who Knows Nothing

@@ -22,6 +22,7 @@ Every card names the tools of the film studio. `example/` in the film folder is 
 | Relief | The light comes back | `F.mood(t, [["turn", "night"], ["turn+1.2", "morning"]])`, a window or a door that opens | Dark long enough before, or nobody notices |
 | Shock | The sound is cut and one thing lands | `silences`, then one hit; `F.bounce` or a hand that puts it down | Once in a film |
 | Being caught | The shadow is there before the one who throws it | `F.light` with `shade: [{ up: 200, draw: hand }]`, the hand itself a second later | The shadow must be readable: a simple outline |
+| Recognition | What we took for a sign of the app was a real thing all along: it makes its sound, and the world it belongs to opens around it | One thing in two worlds, see below | The thing itself may not jump, fade or be swapped while the world changes |
 | Triumph | What was small fills the picture, and the camera has to step back | The hero grows out of the frame, then a cut to `vast` | Needs a small one before it |
 | Irony | The picture does the opposite of the sentence | Words and event fall apart on the same beat | Never explain it |
 
@@ -55,6 +56,30 @@ The strongest thread through a film is one simple thing from the product, a ring
 The second time the viewers have learnt it, the third time it needs no words. Something that only floats along is decoration: give it a state or take it out. The same goes for the ground. Write its row down (dark, dark, light, dark, light) and let it turn with the story, not for variety.
 
 After a picture full of things comes one that is nearly empty, with one line or one thing in it. Two crowded ones in a row are one too many.
+
+## One Thing in Two Worlds
+
+The best surprise of a short film: the basket on a button fills up, and it is the basket on somebody's arm at the market. Nothing is explained, because the sound and the picture keep the same secret. Look for it where the product uses a **word or a sign that is also a thing**: bell, basket, key, drawer, thread, board, stamp.
+
+1. Draw the whole last picture first, with the thing where it really belongs. It is one drawing from the first frame to the last, in the measures of that world.
+2. Put the camera so near that only the thing fits in, about ten times. Go back with `F.shot` (its zoom is even to the eye) or with keys on the logarithm of the zoom.
+3. Lay the first world over the other one: `F.hole(x, cx, cy, u, () => cover(x))`, and after it draw the thing **once more at the same place**. What holds it (bar, hook, hand) stays under the cover, or the secret is out in the first second.
+4. Let the blow open the hole. A ring along its edge is the sound made visible.
+5. Show the other world once before, small and where nobody looks for it: as a reflection in the metal, a colour, a pattern.
+6. Move the background less than the thing while the camera goes back, and keep the thing in the picture until the eye has found its new place.
+
+**Two blows, two jobs.** If something rings, knocks or stamps twice, the first says *what* happened (a number, a mark), the second changes the world. Put the strongest change of the picture on the second mark itself; a change that gathers speed slowly is seen a tenth of a second late.
+
+## Draw the One Thing with Care
+
+A film is believed for the one thing we see near. Draw that one three times as richly as the rest, and everything that stands next to it with the same line.
+
+- **Lines twice:** every bar, wire and tube is the same path three times: dark and wide, then its colour, then a thin light line moved a little towards the light. Outline, body and shine without a filter.
+- **Metal is contrast:** a gradient across the form with five to eight stops in which dark and light alternate sharply. Two stops look like plastic.
+- **Light in hard shapes:** clip to the body and lay large shapes of three tones over it, one nearly white spot, and a reflection of the place it stands in.
+- **It has to work:** a pin it turns on, a spring, a screw, a cable that ends somewhere. Parts keep their length. Work out the angle at which it touches from its measures; do not try it by eye.
+- **Details where the eye rests:** the mark of a maker, rivets, weave, a worn edge. Three places, not everywhere.
+- Look at it alone and large before it moves (`still 1 --crop=x,y,w,h`). A weak drawing does not get better by moving.
 
 ## Light Tells the Hour
 

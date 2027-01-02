@@ -9,6 +9,7 @@ python3 make.py still 1 2.5 4             # birkaç kare yan yana (4..8: yarım 
 python3 make.py looks [paper chalk …]     # aynı küçük sahne sekiz hazır tarzda: film hangi dünyada geçsin?
 python3 make.py deal                      # fikirden önce: üç kart, her biri başka bir anlatış, başka bir kapı, markada başka bir başlangıç yeri
 python3 make.py preview                   # film tarayıcıda, sesiyle; kaydettiğin her değişiklik hemen görünür
+python3 make.py blows                     # yalnızca `sync` anları, çok yakından: parmak değiyor mu? Filmi üretmeden, birkaç saniyede
 python3 make.py draft                     # bütün film küçük ve seyrek: tempo, yazılar, kesmeler; tam üretimden önce
 python3 make.py build                     # ses, görüntü, birleştirme, denetim, kapak
 python3 make.py viewers                   # filmi hiç bilmeyen birine verilecek klasör: kareler ve yedi soru
@@ -46,6 +47,7 @@ Gerisi ortak altyapıdır; çoğu filmde dokunmak gerekmez.
 | `fonts` | Rol → Google Fonts adı (küçük harf, tireli). Değişince `make.py setup` |
 | `marks` | Önemli anlar: saniye ya da başka bir işarete göre (`"turn+2"`) |
 | `sync` | Ses ile görüntünün aynı anda vurması gereken işaretler: basılan, kesilen, çarpan her şey |
+| `places` | İsteğe bağlı: `sync` anında temasın olduğu yer, filmin piksel ölçüsüyle: `{ "tap": [837, 1180] }`. İki nokta: `[[x, y], [x, y]]`; boyuta göre: `{ "tall": […], "wide": […] }`. Yazılmazsa en çok değişen yer büyütülür |
 | `tunes` | Bitmiş filmde duyulması gereken ezgiler: `[["tink", "F5 A5 - C6", 0.25]]` (işaret, notalar, aralık) |
 | `silences` | Tam sessizlik aralıkları: `[["dur", "devam"]]` |
 | `voices` | Sesin rengi: `{ "1": { "tone": "warm", "room": "hall", "level": -17 } }`. Kayıtta konuşan kişi için anahtar klibin adıdır; `"hiss": 12` hışırtının en çok kaç dB kısılacağı (0: dokunma) |

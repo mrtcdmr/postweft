@@ -31,15 +31,18 @@ a = read(w, h, "", "gray", ())
 d = [np.abs(np.diff(a[i : i + 401].astype(np.int16), axis=0)).mean((1, 2)) for i in range(0, len(a) - 1, 400)]
 d = np.concatenate([[0, 0], *d, [0, 0]])  # d[i + 1]: from picture i - 1 to i
 near = lambda i: max(d[i - 1], d[i], d[i + 2], d[i + 3], 0.05) * 4 if fps > 12 else max(d[i], d[i + 2], 0.05) * 1.5  # draft
+large = lambda i: (np.abs(a[i].astype(np.int16) - a[i - 1]) > 8).mean() > 0.3  # a sheet of paper that lands is no cut
+plan = json.loads((ROOT / "plan.json").read_text(encoding="utf-8")).get("shots", []) if (ROOT / "plan.json").exists() else []
+known = [at(q.get("at", 0)) for q in plan] + [at(c) for q in plan for c in q.get("cuts", [])]
+meant = lambda i, by: min((abs(i / fps - k) for k in known), default=9) <= by
 cuts = [i for i in range(1, len(a)) if d[i + 1] > max(6, near(i))]
+if fps <= 12:  # in a draft a button that goes down jumps as well: only what changes much of the picture, or is planned, is a cut
+    cuts = [i for i in cuts if large(i) or meant(i, 1 / fps + 0.01)]
 if not cuts:
     sys.exit(print("cuts         none"))
 print(f"cuts         {len(cuts)}: " + " ".join(f"{i / fps:.1f}" for i in cuts))
 if (ROOT / "plan.json").exists():
-    shots = json.loads((ROOT / "plan.json").read_text(encoding="utf-8")).get("shots", [])
-    known = [at(q.get("at", 0)) for q in shots] + [at(c) for q in shots for c in q.get("cuts", [])]
-    large = lambda i: (np.abs(a[i].astype(np.int16) - a[i - 1]) > 8).mean() > 0.3  # a sheet of paper that lands is no cut
-    if odd := [f"{i / fps:.2f}" for i in cuts if large(i) and min((abs(i / fps - k) for k in known), default=9) > 1.5 / fps + 0.05]:
+    if odd := [f"{i / fps:.2f}" for i in cuts if large(i) and not meant(i, 1.5 / fps + 0.05)]:
         print(f'  << {", ".join(odd)} s: no shot of plan.json begins here. Look at the two pictures: does something jump, go out or change its colour from one frame to the next? A cut that is meant belongs into the plan (a shot, or "cuts": [{odd[0]}] in the shot it is in)')
 for w in (240, 210, 180, 160, 140, 120, 100, 80):  # as large as fits into one sheet that can still be read
     w = w if H > W else w * 3 // 2
